@@ -1,0 +1,14 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Copyright (C) 2026 locke-explorations
+// Joins the light engine to the Game Boy core: takes pixels, labels and register writes over from the
+// core's clock (16.8 MHz) to the memory clock (67.1 MHz). Both come from the same clock source.
+module light_tap(input wire hclk, input wire clk, input wire rst,
+  input wire lcd_clkena, input wire [14:0] lcd_data, input wire [6:0] lcd_tag, input wire lcd_vsync, input wire lt_wr, input wire [7:0] lt_a, input wire [7:0] lt_d,
+  output wire on, output wire busy, output wire out_valid, output wire [17:0] out_rgb,
+  output wire m_req, output wire m_rnw, output wire [22:0] m_addr, output wire [10:0] m_len, output wire [15:0] m_din, input wire m_wnext, input wire m_done, input wire m_dvalid, input wire [15:0] m_dout);
+  reg pt=0; reg [14:0] pd; reg [6:0] pg; reg vs; always @(posedge hclk) begin vs<=lcd_vsync; if(lcd_clkena) begin pt<=~pt; pd<=lcd_data; pg<=lcd_tag; end end
+  reg [2:0] ps,vq,wq; reg [14:0] pd2; reg [6:0] pg2; reg pv,fs,rw; reg [7:0] ra; reg [7:0] rd;
+  always @(posedge clk) begin ps<={ps[1:0],pt}; vq<={vq[1:0],vs}; wq<={wq[1:0],lt_wr}; pv<=ps[2]^ps[1]; pd2<=pd; pg2<=pg; fs<=vq[1]&~vq[2]; rw<=wq[2]^wq[1]; ra<=lt_a; rd<=lt_d; end
+  chromatic_light l(.clk(clk),.rst(rst),.reg_we(rw),.reg_a(ra),.reg_d(rd),.on(on),.busy(busy),.fstart(fs),.px_valid(pv),.px_c(pd2),.px_tag(pg2),.out_valid(out_valid),.out_rgb(out_rgb),
+    .m_req(m_req),.m_rnw(m_rnw),.m_addr(m_addr),.m_len(m_len),.m_din(m_din),.m_wnext(m_wnext),.m_done(m_done),.m_dvalid(m_dvalid),.m_dout(m_dout));
+endmodule

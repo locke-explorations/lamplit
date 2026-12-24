@@ -1,0 +1,54 @@
+
+24. Printing statistics.
+
+=== chromatic ===
+
+        +----------Local Count, excluding submodules.
+        | 
+    25009 wires
+    53184 wire bits
+    25009 public wires
+    53184 public wire bits
+       91 ports
+      129 port bits
+    31734 cells
+      161   $scopeinfo
+        1   ADC
+     4149   ALU
+        1   CLKDIV
+     2104   DFF
+       11   DFFC
+      454   DFFCE
+       43   DFFN
+        4   DFFPE
+     5736   DFFRE
+      320   DFFSE
+        1   DHCE
+       38   DPB
+       15   DPX9B
+        1   ELVDS_IOBUF
+        1   GND
+       39   IBUF
+        1   IDES16
+        9   IDES4
+       25   IOBUF
+     1367   LUT1
+     3458   LUT2
+     4326   LUT3
+     6701   LUT4
+        5   MULT12X12
+       14   MULTALU27X18
+     2126   MUX2_LUT5
+      302   MUX2_LUT6
+      121   MUX2_LUT7
+       40   MUX2_LUT8
+       65   OBUF
+        1   ODDR
+        1   OSER16
+       11   OSER4
+        2   PLLA
+       77   RAM16SDP4
+        1   SDPX9B
+        1   SPX9
+        1   VCC
+

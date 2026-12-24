@@ -1,0 +1,642 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Lamplit: light your game</title>
+<meta name="description" content="Open your Game Boy Color game, click what glows and what blocks light, and see it lit. Everything runs in this page.">
+<link rel="icon" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAABABAMAAABYR2ztAAAAGFBMVEUYDiJ4Si7ocB7/vkb/9sgAAAAAAAAAAABPJGsBAAAACHRSTlP//////wAAAPM/dMYAAABbSURBVHjaY2AYeMCIzBGE0u+RxJgImUC5AmQXCGKy6OKGwaCAET0eGNDigw5uYIG5QBBD6j2d3YAeEu/pGRcsgyBfjCoYPApYGLCmxIFyw/uRXEYxDoLyYTAAAMcqCajPm/X+AAAAAElFTkSuQmCC">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Lamplit: light your game">
+<meta property="og:description" content="Open your Game Boy Color game, click a lamp, click a wall, and see it lit.">
+<meta property="og:image" content="https://locke-explorations.github.io/lamplit/media/social-preview.png">
+<meta property="og:image:alt" content="A pink sunset behind trees by a lake, in Game Boy Color pixels">
+<meta property="og:url" content="https://locke-explorations.github.io/lamplit/kit/editor.html">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+:root{color-scheme:dark;--ground:#14302a;--panel:#1d4038;--line:#3d6b5e;--ink:#fff6df;--soft:#c3d6c6;--hat:#ff8266;--hatink:#2a0d06}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--ground);color:var(--ink);font:16px/1.5 "Avenir Next",Avenir,"Segoe UI",Nunito,system-ui,sans-serif;overflow-x:clip}
+h1{font-size:30px;line-height:1.05;margin:0;font-weight:700}
+h2{font-size:19px;line-height:1.2;margin:0 0 8px;font-weight:700}
+p{margin:0 0 10px;max-width:60ch}
+header{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center;padding:16px clamp(16px,3vw,40px) 14px}
+header h1{margin-right:auto}
+main{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(320px,1fr);gap:24px;padding:0 clamp(16px,3vw,40px) 40px;max-width:1320px;margin:auto}
+#stage{position:relative;width:100%;aspect-ratio:160/144;background:#000;border-radius:6px;overflow:hidden;touch-action:manipulation}
+#stage canvas{position:absolute;inset:0;width:100%;height:100%;image-rendering:pixelated}
+#marks{pointer-events:none}
+#stage.frozen{cursor:crosshair;touch-action:none}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.under{margin-top:12px;justify-content:space-between}
+button,.file{min-height:44px;padding:8px 16px;border:1px solid var(--line);border-radius:6px;background:var(--panel);color:var(--ink);font:inherit;font-weight:600;cursor:pointer;display:inline-flex;align-items:center}
+button:hover,.file:hover{border-color:var(--ink)}
+button.main,.file.main{background:var(--hat);border-color:var(--hat);color:var(--hatink)}
+button:disabled{opacity:.45;cursor:default}
+:focus-visible,.file:focus-within{outline:3px solid var(--ink);outline-offset:2px}
+.file input{position:absolute;opacity:0;width:1px;height:1px}
+.pick{display:inline-flex;border:1px solid var(--line);border-radius:6px;overflow:hidden}
+.pick label{position:relative;min-height:44px;padding:8px 14px;display:flex;align-items:center;cursor:pointer;font-weight:600;text-align:center}
+.pick label+label{border-left:1px solid var(--line)}
+.pick input{position:absolute;opacity:0}
+.pick label:has(:checked){background:var(--ink);color:var(--ground)}
+.pick label:has(:focus-visible){outline:3px solid var(--hat);outline-offset:-3px}
+#which{display:grid;grid-template-columns:1fr 1fr;width:100%;margin-bottom:8px}#which label{justify-content:center}#split{margin-bottom:12px}#split p{margin:0}
+.tick{display:flex;gap:10px;align-items:center;min-height:44px;cursor:pointer}.tick input{width:20px;height:20px;accent-color:var(--hat);flex:none;margin:0}
+#boxes h3{font-size:16px;margin:0;font-weight:600}#boxes .head{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:14px}#boxes button{min-height:36px;padding:4px 12px;font-size:15px;flex:none}
+#kind{display:grid;grid-template-columns:1fr 1fr;width:100%}
+#kind label{justify-content:center}#kind label:nth-child(3){border-left:0}#kind label:nth-child(n+3){border-top:1px solid var(--line)}
+section{border-top:1px solid var(--line);padding:18px 0}
+aside section:first-child{border-top:0;padding-top:0}
+.who{display:flex;gap:12px;align-items:center;margin-bottom:12px}
+.who i{width:44px;height:44px;border-radius:6px;border:2px solid var(--ink);flex:none}
+.who b{display:block;line-height:1.25}
+.who span{color:var(--soft);font-size:15px}
+.slide{display:grid;grid-template-columns:7.2em 1fr 2em;gap:10px;align-items:center;min-height:44px}
+.slide output{text-align:right;font-variant-numeric:tabular-nums}
+input[type=range]{width:100%;accent-color:var(--hat);height:32px;margin:0}
+input[type=text]{min-height:44px;font:inherit;color:var(--ink);background:var(--ground);border:1px solid var(--line);border-radius:6px;padding:8px 12px;width:100%}
+.note{background:var(--panel);border-radius:6px;padding:12px 14px;margin-top:12px}
+.note p:last-child{margin:0}
+.note .row{margin-top:8px}
+pre{overflow-x:auto;background:#0d221d;border-radius:6px;padding:12px 14px;font:13.5px/1.5 ui-monospace,Menlo,Consolas,monospace;margin:8px 0;tab-size:4}
+.soft{color:var(--soft)}
+#grid{display:grid;grid-template-columns:auto repeat(4,1fr) repeat(4,1fr);gap:3px;font-size:14px;align-items:center}
+#grid b{grid-column:span 4;font-weight:600;padding-left:4px}
+#grid button{min-height:30px;padding:0;border-radius:3px;justify-content:center;font-size:13px;border:1px solid #0004;font-weight:700}
+#grid button.on{outline:3px solid var(--ink);outline-offset:0;z-index:1}
+#pad{display:none}
+#say{min-height:1.5em;color:var(--soft)}
+summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:600}
+summary::before{content:"+";width:1.2em}details[open]>summary::before{content:"\2212"}
+.drop #stage{outline:4px dashed var(--hat)}
+@media(max-width:860px){main{grid-template-columns:minmax(0,1fr)}}
+@media(pointer:coarse){#pad{display:grid;grid-template-columns:repeat(3,48px) 1fr 56px 56px;gap:4px;margin-top:12px;touch-action:none;user-select:none}#pad button{padding:0;justify-content:center;-webkit-user-select:none}#keys{display:none}}
+[hidden]{display:none!important}
+</style></head><body>
+<header>
+  <h1>Lamplit: light your game</h1>
+  <button id="undo" disabled>Undo</button>
+  <button id="sample">Open the garden example</button>
+  <label class="file main">Open your game<input type="file" id="rom" accept=".gbc,.gb,.cgb"></label>
+</header>
+<main>
+  <div>
+    <div id="stage"><canvas id="pic" width="160" height="144" aria-label="The game"></canvas><canvas id="marks" width="960" height="864"></canvas></div>
+    <div class="row under">
+      <button id="freeze" class="main">Freeze the picture</button>
+      <div class="pick" id="view" role="radiogroup" aria-label="Show">
+        <label><input type="radio" name="view" value="lit" checked>With the light</label>
+        <label><input type="radio" name="view" value="plain">Without the light</label>
+      </div>
+    </div>
+    <div id="pad">
+      <span></span><button data-k="4" aria-label="Up">&#9650;</button><span></span><span></span><span></span><span></span>
+      <button data-k="2" aria-label="Left">&#9664;</button><span></span><button data-k="1" aria-label="Right">&#9654;</button><span></span><button data-k="32">B</button><button data-k="16">A</button>
+      <span></span><button data-k="8" aria-label="Down">&#9660;</button><span></span><span></span><button data-k="64" aria-label="Select">Sel</button><button data-k="128" aria-label="Start">Start</button>
+    </div>
+    <p id="keys" class="soft" style="margin-top:10px">Arrow keys walk. X is A, Z is B, Enter is Start, Shift is Select. Space freezes the picture.</p>
+    <p id="say" role="status"></p>
+    <p id="whose" class="soft"></p>
+    <div class="note" id="unsaved" hidden><p><b id="unsavedname"></b> is ready to open, but you have marks you haven’t saved.</p>
+      <div class="row"><button id="keepmarks" class="main">Open it and keep my marks</button><button id="dropmarks">Open it without them</button><button id="stay">Don’t open it</button></div></div>
+    <details id="all"><summary>Every color in the game</summary>
+      <p class="soft">G gives light, B blocks light, P is plain. The second set is for tiles and sprites with bit 4 set in their attribute byte.</p>
+      <div id="grid"></div>
+    </details>
+  </div>
+  <aside>
+    <section id="hello"><h2>Click what should glow</h2><p>Play to a scene, freeze it, then click a lamp, a wall or a text box in the picture. For several tiles at once, drag a box around them.</p></section>
+    <section id="one" hidden>
+      <div class="who"><i id="swatch"></i><div><b id="name"></b><span id="count"></span></div></div>
+      <div id="split"><div class="pick" id="which" role="radiogroup" aria-label="What to change">
+        <label><input type="radio" name="which" value="all">Everything outlined</label>
+        <label><input type="radio" name="which" value="one"><span id="onename"></span></label>
+      </div><p id="splitsay" class="soft"></p></div>
+      <div class="pick" id="kind" role="radiogroup" aria-label="What this color does">
+        <label><input type="radio" name="kind" value="none">Nothing</label>
+        <label><input type="radio" name="kind" value="glow">Gives light</label>
+        <label><input type="radio" name="kind" value="block">Blocks light</label>
+        <label><input type="radio" name="kind" value="plain">Always plain</label>
+      </div>
+      <div class="slide" id="glowrow"><label for="glow">Brightness</label><input type="range" id="glow" min="1" max="15"><output id="glowout"></output></div>
+      <div class="slide" id="blockrow"><label for="block">Blocks</label><input type="range" id="block" min="0" max="14"><output id="blockout"></output></div>
+      <label class="tick" id="tickrow"><input type="checkbox" id="tick"><span id="ticksay"></span></label>
+      <p id="kindnote" class="soft"></p>
+    </section>
+    <section>
+      <h2>Light that is everywhere</h2>
+      <div class="row" id="moods" style="margin-bottom:8px"><button data-m="255,255,255">Day</button><button data-m="92,52,46">Dusk</button><button data-m="9,12,26">Night</button><button data-m="0,0,0">Pitch dark</button></div>
+      <div class="slide"><label for="r">Red</label><input type="range" id="r" min="0" max="255"><output></output></div>
+      <div class="slide"><label for="g">Green</label><input type="range" id="g" min="0" max="255"><output></output></div>
+      <div class="slide"><label for="b">Blue</label><input type="range" id="b" min="0" max="255"><output></output></div>
+    </section>
+    <section>
+      <h2>Put it in your game</h2>
+      <div class="row" style="margin-bottom:10px">
+        <div class="pick" id="kit" role="radiogroup" aria-label="Your toolkit"><label><input type="radio" name="kit" value="gbdk" checked>GBDK (C)</label><label><input type="radio" name="kit" value="rgbds">RGBDS (assembly)</label></div>
+      </div>
+      <label for="label">Name of this scene's light</label>
+      <input type="text" id="label" value="my_light" spellcheck="false" autocomplete="off">
+      <div class="row" style="margin-top:10px"><button id="save" class="main">Save the light table</button><button id="copy">Copy it</button></div>
+      <p id="saved" class="soft" style="margin-top:8px"></p>
+      <div id="boxes"></div>
+      <details><summary>Other files</summary>
+        <p class="soft">Night colors are for ordinary consoles, where the light does nothing. A .table file lights up a game that has no table of its own, in an emulator with the light part.</p>
+        <div class="row"><button id="savenight">Save night colors</button><button id="savetable">Save a .table file</button></div>
+      </details>
+    </section>
+  </aside>
+</main>
+<script>/*LIGHTCORE*/</script>
+<script>const GARDEN='/*GARDEN*/'</script>
+<script>
+{
+const $ = id => document.getElementById(id), W = 160, H = 144
+const PLAIN = 15, SPLIT = 64
+let core, gb, frozen = false, held = 0, selected = null, clicked = null
+let edits = new Map(), splits = new Map()     // table address -> mark. tile or sprite -> what it was when it was split off
+let past = [], shot = null                    // undo steps. the picture being shown
+let color = true                              // is it a Game Boy Color game?
+let dirty = false, waiting = null, hush = 0   // marks not saved yet. a file waiting to be opened. hides the outline while you judge the light
+
+/* ---- the table: what the game wrote, or a moonlit night, with your changes on top */
+const START = (() => { const t = new Uint8Array(132); t.fill(PLAIN, 0, 64); t.set([9, 12, 26, 3], 128); return t })()
+function table() { // as you see it now
+  const own = gb.getTable(), t = brought(own) ? own.slice() : START.slice()
+  if (!(t[131] & 2)) t.fill(PLAIN, 0, 64) // the game doesn't use the second set yet
+  if (edits.size || splits.size) t[131] |= 3
+  // your changes stand, except where the game has changed a mark since: a lamp it switches off goes off here too
+  for (const [at, v] of edits) if (!base || own[at] == base[at] || own[at] == seen.get(at)) t[at] = v
+  return t
+}
+function saved() { // as it goes in the file: the table the game handed over, with your changes, but not what the game did since
+  const t = (base || START).slice(); if (!(t[131] & 2)) t.fill(PLAIN, 0, 64)
+  for (const [at, v] of edits) t[at] = v
+  t[131] |= 3
+  return t
+}
+const brought = own => own.some(v => v) // the game handed over a table
+/* after every picture: did the game hand over a table, or only change a few marks? A table is in its ROM, byte for byte */
+let base = null, marksWere = '', rom = '', again = false
+function follow() {
+  const own = gb.getTable(); if (!brought(own)) { base = null; marksWere = ''; return }
+  const all = String.fromCharCode(...own), marks = all.slice(0, 128)
+  if (again) { again = false; base = own.slice() } // the picture may have ended halfway through the table
+  if (marks == marksWere) return
+  let n = 0; for (let i = 0; i < 128; i++) n += marks[i] != marksWere[i]
+  marksWere = marks
+  if (!base || n > 15 || rom.includes(all) || !(own[131] & 2) && rom.includes(all.slice(64))) { base = own.slice(); again = true }
+}
+const seen = new Map()                        // what the game had there when you changed it
+const edit = (at, v) => { edits.set(at, v); seen.set(at, gb.getTable()[at]) }
+/* a color is its label: palette*4 + color, +32 for a sprite, +64 in the second set. Its place in the table: */
+const place = label => label & SPLIT ? label & 63 : 64 + label
+const remember = () => { dirty = true; past.push([new Map(edits), new Map(splits), selected, clicked && {...clicked}]); if (past.length > 200) past.shift(); $('undo').disabled = false }
+
+/* ---- which tile or sprite made a pixel */
+function scene() {
+  const io = gb.memory('io'), vram = gb.memory('vram'), oam = gb.memory('oam')
+  return {lcdc: io[0x40], scy: io[0x42], scx: io[0x43], wy: io[0x4a], wx: io[0x4b], vram, oam}
+}
+function tileAt(s, x, y) {
+  const window = s.lcdc & 0x20 && y >= s.wy && x >= s.wx - 7
+  const row = window ? y - s.wy : y + s.scy & 255, col = window ? x - s.wx + 7 : x + s.scx & 255
+  const at = (s.lcdc & (window ? 0x40 : 0x08) ? 0x9c00 : 0x9800) + (row >> 3) * 32 + (col >> 3)
+  return {key: 'tile ' + at, at, tile: s.vram[at - 0x8000], attribute: s.vram[at - 0x8000 + 0x2000]}
+}
+function spriteAt(s, x, y, palette) {
+  const tall = s.lcdc & 4 ? 16 : 8
+  for (let i = 0; i < 40; i++) {
+    const [oy, ox, tile, attribute] = s.oam.subarray(i * 4, i * 4 + 4)
+    if (y >= oy - 16 && y < oy - 16 + tall && x >= ox - 8 && x < ox && (attribute & 7) == palette) return {key: 'sprite ' + i, sprite: i, tile, attribute}
+  }
+}
+const thingAt = (s, x, y, label) => label & 32 ? spriteAt(s, x, y, label >> 2 & 7) : tileAt(s, x, y)
+const isSplit = t => { const was = t && splits.get(t.key); return !!was && (t.sprite != null || was.tile == t.tile) && (was.attribute & 7) == (t.attribute & 7) }
+
+/* ---- the picture */
+function look() {
+  const labels = gb.labels(), colors = gb.pixels(), s = scene(), second = new Set()
+  for (const l of labels) if (l & SPLIT) second.add(l & 60) // palettes whose second set the game itself uses here
+  if (splits.size) for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const i = y * W + x; if (!(labels[i] & SPLIT) && isSplit(thingAt(s, x, y, labels[i]))) labels[i] |= SPLIT }
+  shot = {labels, colors, s, second}
+}
+function draw() {
+  if (!shot) return
+  const plain = $('view').querySelector(':checked').value == 'plain'
+  const rgba = plain ? gb.plain() : core.render(shot.colors, shot.labels, table())
+  $('pic').getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(rgba), W, H), 0, 0)
+}
+function outline() {
+  const c = $('marks').getContext('2d'); c.clearRect(0, 0, 960, 864)
+  if (!frozen || selected == null || !shot || hush) return
+  const on = (x, y) => x >= 0 && y >= 0 && x < W && y < H && shot.labels[y * W + x] == selected
+  c.lineCap = 'square'
+  for (const [color, width] of [['#000', 5], ['#fff', 2]]) {
+    c.strokeStyle = color; c.lineWidth = width; c.beginPath()
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (on(x, y)) {
+      const a = x * 6, b = y * 6
+      if (!on(x - 1, y)) { c.moveTo(a, b); c.lineTo(a, b + 6) }
+      if (!on(x + 1, y)) { c.moveTo(a + 6, b); c.lineTo(a + 6, b + 6) }
+      if (!on(x, y - 1)) { c.moveTo(a, b); c.lineTo(a + 6, b) }
+      if (!on(x, y + 1)) { c.moveTo(a, b + 6); c.lineTo(a + 6, b + 6) }
+    }
+    c.stroke()
+  }
+}
+
+/* ---- the panel */
+const css = c => `rgb(${[c & 31, c >> 5 & 31, c >> 10 & 31].map(v => v << 3 | v >> 2)})`
+const kindOf = m => m == PLAIN ? 'plain' : m >> 4 ? 'glow' : m ? 'block' : 'none'
+const nameOf = l => `${l & 32 ? 'Sprite' : 'Background'} palette ${l >> 2 & 7}, color ${l & 3}${l & SPLIT ? ', second set' : ''}`
+const NOTE = {none: 'Light falls on it and passes over it.', glow: 'It shines in its own color, so a warm yellow gives warm light. Black can\u2019t shine.',
+  block: 'Light stops here and leaves a shadow. Leaves are about 3, a wall about 10.', plain: 'It keeps its own color, day and night. For text and menus.'}
+const TOGETHER = {none: true, glow: false, block: true, plain: true} // does the mark also go on the thing's other colors?
+const slider = (id, v) => { $(id).value = v; const o = $(id).parentElement.querySelector('output'); if (o) o.textContent = v }
+function panel() {
+  const t = table();
+  ['r', 'g', 'b'].forEach((id, i) => slider(id, t[128 + i]))
+  $('hello').hidden = selected != null; $('one').hidden = selected == null
+  if (selected != null) {
+    const m = t[place(selected)], kind = kindOf(m), colors = gb.palettes()
+    $('swatch').style.background = css(colors[selected & 63])
+    $('name').textContent = nameOf(selected)
+    const n = shot.labels.reduce((n, l) => n + (l == selected), 0)
+    $('count').textContent = n ? `${n.toLocaleString('en')} dots in this picture` : 'Not in this picture'
+    $('kind').querySelector(`[value=${kind}]`).checked = true
+    $('glowrow').hidden = kind != 'glow'; $('blockrow').hidden = kind != 'block' && kind != 'glow'
+    slider('glow', m >> 4 || 8); slider('block', m == PLAIN ? 0 : m & 15)
+    const n4 = others(kind).length
+    $('tickrow').hidden = !n4 || kind == 'none'; $('tick').checked = together(kind)
+    $('ticksay').textContent = kind == 'plain' ? `The other ${n4 > 1 ? n4 + ' colors' : 'color'} of this palette too` : `Its other ${n4 > 1 ? n4 + ' colors' : 'color'} too`
+    const c = colors[selected & 63], strongest = Math.max(c & 31, c >> 5 & 31, c >> 10 & 31)
+    $('kindnote').textContent = kind == 'glow' && strongest < 9 ? 'This color is almost black, so it hardly shines. Click the bright part of the lamp instead.' : NOTE[kind]
+    splitPanel()
+  }
+  grid(t); outline(); code(); whose()
+}
+/* the other colors of the thing you clicked that had the same mark as this one when you clicked, so they can change with it */
+function others(kind) {
+  if (!clicked) return []
+  const c = selected & 3
+  return [0, 1, 2, 3].filter(o => o != c && clicked.marks[o] == clicked.marks[c] && (clicked.uses[o] || kind == 'plain' && !(selected & 32)))
+}
+const together = kind => clicked && clicked.tick != null ? clicked.tick : TOGETHER[kind]
+/* give the selected color a mark, and its companions too. The rest go back to what they were */
+function put(v) {
+  const kind = kindOf(v), base = selected & ~3, with_ = together(kind) ? others(kind) : []
+  if (clicked) for (const o of [0, 1, 2, 3]) if (o != (selected & 3) && table()[place(base + o)] != clicked.marks[o]) edit(place(base + o), clicked.marks[o])
+  for (const o of with_) edit(place(base + o), v)
+  edit(place(selected), v)
+}
+/* a palette has one second set. Is something else using this one's already? */
+function taken(t) {
+  const base = selected & 60, keys = new Set(t.group.map(o => o.key))
+  return [0, 1, 2, 3].some(c => table()[base + c] != PLAIN) || [...splits].some(([k, o]) => !keys.has(k) && (o.sprite != null) == !!(selected & 32) && (o.attribute & 7) == (base >> 2 & 7)) || shot.second.has(base)
+}
+function splitPanel() {
+  const t = clicked, off = t && isSplit(t); $('split').hidden = true
+  if (!t || !frozen || selected & SPLIT && !off) return
+  const say = $('splitsay'), what = t.area ? `area (${t.group.length} tile${t.group.length > 1 ? 's' : ''})` : t.sprite != null ? 'sprite' : t.group.length > 1 ? `object (${t.group.length} tiles)` : 'tile'
+  if (!off && (t.attribute & 7) != (selected >> 2 & 7)) {
+    $('split').hidden = false; $('which').hidden = true
+    say.textContent = 'Everything outlined changes together. This game scrolls part of the screen on its own, so I can\u2019t tell which tile this is.'; return
+  }
+  const alone = !off && !elsewhere(t)
+  $('split').hidden = alone; $('which').hidden = false
+  $('onename').textContent = `Only this ${what}`
+  $('which').querySelector(off ? '[value=one]' : '[value=all]').checked = true
+  const palette = `${t.sprite != null ? 'sprite' : 'background'} palette ${selected >> 2 & 7}`
+  say.textContent = off ? (t.joined ? `It has the marks of what you split off from ${palette} before. If it needs different ones, give it another palette in your game.` : 'It has marks of its own now. This adds a few lines for your game, below.')
+    : taken(t) ? `Everything outlined changes together. \u201cOnly this\u201d gives it the marks of what you split off from ${palette} before, which is right for another lamp of the same kind.` : 'They share a palette color, so they change together. Pick \u201cOnly this\u201d if the rest should stay as it is.'
+}
+/* is the selected color anywhere outside the thing you clicked? */
+function elsewhere(t) {
+  const keys = new Set(t.group.map(o => o.key))
+  for (let i = 0; i < W * H; i++) if (shot.labels[i] == selected && !keys.has((thingAt(shot.s, i % W, i / W | 0, selected) || t).key)) return true
+  return false
+}
+$('which').onchange = e => { e.target.value == 'one' ? splitOff() : joinBack() }
+function joinBack() {
+  remember(); for (const o of clicked.group) splits.delete(o.key)
+  selected &= ~SPLIT; clicked.marks = rowOf(selected); look(); refresh()
+}
+const rowOf = l => { const at = place(l & ~3); return [...table().subarray(at, at + 4)] }
+function splitOff() {
+  const t = table(), base = selected & 60, all = [0, 1, 2, 3]
+  clicked.joined = taken(clicked); remember()
+  for (const o of clicked.group) splits.set(o.key, {tile: o.tile, attribute: o.attribute, at: o.at, sprite: o.sprite})
+  // the split-off thing keeps the marks you see, and everything else goes back to what it was when you clicked.
+  // If this palette already has marks in the second set, the thing takes those over
+  if (!clicked.joined) for (const c of all) edit(base + c, t[64 + base + c])
+  for (const c of all) if (t[64 + base + c] != clicked.marks[c]) edit(64 + base + c, clicked.marks[c])
+  selected |= SPLIT; look()
+  if (clicked.joined) clicked.marks = rowOf(selected)
+  refresh()
+}
+/* the object under the pointer: tiles joined by dots of the same palette, not counting color 0 */
+function objectAt(x, y) {
+  const {labels, s} = shot, start = labels[y * W + x], first = thingAt(s, x, y, start)
+  if (!first) return null
+  first.group = [first]; first.uses = [false, false, false, false]; first.uses[start & 3] = true
+  if (first.sprite != null) { for (const l of labels) if (l >> 2 == start >> 2) first.uses[l & 3] = true; return first }
+  const seen = new Uint8Array(W * H), same = i => (labels[i] & 124) == (start & 124) && labels[i] & 3, todo = [y * W + x], found = new Map([[first.key, first]])
+  seen[todo[0]] = 1
+  if (!(start & 3)) return first
+  while (todo.length) {
+    const i = todo.pop(), px = i % W, py = i / W | 0, t = tileAt(s, px, py); first.uses[labels[i] & 3] = true; if (!found.has(t.key)) found.set(t.key, t)
+    for (let dy = -1; dy < 2; dy++) for (let dx = -1; dx < 2; dx++) {
+      const a = px + dx, b = py + dy, k = b * W + a
+      if (a >= 0 && b >= 0 && a < W && b < H && !seen[k] && same(k)) { seen[k] = 1; todo.push(k) }
+    }
+  }
+  first.group = [...found.values()]
+  return first
+}
+/* the tiles in a rectangle you dragged: those with the palette in its middle, if a third of the tile or more is inside */
+function areaAt(x0, y0, x1, y1) {
+  const {labels, s} = shot, count = [0, 0, 0, 0], tiles = new Map(), middle = labels[(y0 + y1 >> 1) * W + (x0 + x1 >> 1)]
+  if (middle & 32) return null
+  const row = middle & ~3
+  for (let y = Math.max(0, y0 - 8); y < Math.min(H, y1 + 9); y++) for (let x = Math.max(0, x0 - 8); x < Math.min(W, x1 + 9); x++) if ((labels[y * W + x] & ~3) == row) {
+    const t = tileAt(s, x, y), inside = x >= x0 && x <= x1 && y >= y0 && y <= y1
+    if (!tiles.has(t.key)) tiles.set(t.key, {...t, all: 0, inside: 0})
+    const o = tiles.get(t.key); o.all++; if (inside) { o.inside++; count[labels[y * W + x] & 3]++ }
+  }
+  const group = [...tiles.values()].filter(t => t.inside * 3 >= t.all && (t.attribute & 7) == (row >> 2 & 7))
+  if (!group.length) return null
+  // the brightest color in it: that is what a lamp shines with, and a wall or a menu brings its other colors along
+  const colors = gb.palettes(), light = c => { const v = colors[(row & 63) + c]; return (v & 31) * 3 + (v >> 5 & 31) * 6 + (v >> 10 & 31) }
+  const color = [1, 2, 3].filter(c => count[c] > 3).reduce((a, b) => a && light(a) >= light(b) ? a : b, 0)
+  selected = row + color
+  return {...group[0], group, area: true, uses: count.map((n, c) => n > 0 && (c > 0 || !color))}
+}
+function grid(t) {
+  const colors = gb.palettes(), cell = l => { const m = t[place(l)], c = colors[l & 63], light = (c & 31) * 3 + (c >> 5 & 31) * 6 + (c >> 10 & 31) > 150
+    return `<button data-l="${l}" class="${l == selected ? 'on' : ''}" style="background:${css(c)};color:${light ? '#000' : '#fff'}" aria-label="${nameOf(l)}">${m == PLAIN ? 'P' : (m >> 4 ? 'G' + (m >> 4) : '') + (m & 15 ? 'B' + (m & 15) : '')}</button>` }
+  $('grid').innerHTML = '<span></span><b>First set</b><b>Second set</b>' + Array.from({length: 16}, (_, p) =>
+    `<span>${p < 8 ? 'Background ' + p : 'Sprite ' + (p - 8)}</span>` + [0, 64].map(s => [0, 1, 2, 3].map(c => cell(s + p * 4 + c)).join('')).join('')).join('')
+}
+
+/* ---- what goes in the game */
+const kit = () => $('kit').querySelector(':checked').value
+const TAKEN = new Set(('auto break case char const continue default do double else enum extern float for goto if inline int long register restrict return short signed sizeof static struct switch typedef union unsigned void volatile while bool main ' +
+  'a b c d e h l f af bc de hl sp nc nz z add adc and bit call ccf cp cpl daa dec di ei halt inc jp jr ld ldh ldi ldd nop or pop push res ret reti rl rla rlc rlca rr rra rrc rrca rst sbc scf set sla sra srl stop sub swap xor ' +
+  'section include incbin macro endm rept endr if elif endc def equ equs db dw dl ds rb rw rl load union nextu endu export fail warn assert align bank high low pushs pops charmap opt light').split(' '))
+const label = () => { const n = $('label').value.replace(/[^A-Za-z0-9_]/g, '_').replace(/^(\d)/, '_$1') || 'my_light'; return TAKEN.has(n.toLowerCase()) ? n + '_scene' : n }
+const hex = (n, w = 4) => n.toString(16).toUpperCase().padStart(w, '0')
+function tableText() {
+  const t = saved(), n = label(), c = kit() == 'gbdk', who = p => p < 8 ? 'background ' + p : 'sprite ' + (p - 8)
+  const rows = from => Array.from({length: 16}, (_, p) => {
+    const four = [...t.subarray(from + p * 4, from + p * 4 + 4)].map(m => (c ? '0x' : '$') + hex(m, 2)).join(', ')
+    return c ? `        {${four}}, // ${who(p)}` : `    db ${four} ; ${who(p)}`
+  }).join('\n')
+  const amb = [...t.subarray(128, 131)].join(', '), k = c ? '//' : ';', x = c ? '0x' : '$'
+  const top = `${k} The light table "${n}", written by editor.html. To change it, build your game and open it there again.
+${k} One row per palette, one mark for each of its colors 0, 1, 2, 3. A mark is two digits: the first says how much
+${k} light it gives, the second how much it blocks. ${x}80 is a lantern, ${x}0A a wall, ${x}00 nothing, ${x}0F always plain.
+`
+  if (c) return `${top}// Include it in one .c file, after light.h.
+const light_table_t ${n} = {
+    { // Second set: tiles and sprites with LIGHT_SECOND in their attribute byte.
+${rows(0)}
+    }, { // First set: everything else.
+${rows(64)}
+    },
+    {${amb}}, // light that is everywhere: red, green, blue
+    LIGHT_ON
+};
+`
+  return `${top}; Include it once, after light.inc. It brings its own section, so it can stand at the top of your file.
+; If ROM0 is full, change ROM0 below to ROMX, and switch to that bank before you call LightSet.
+PUSHS
+SECTION "Light table ${n}", ROM0
+${n}::
+    ; Second set: tiles and sprites with LIGHT_SECOND in their attribute byte.
+${rows(0)}
+    ; First set: everything else.
+${rows(64)}
+    db ${amb} ; light that is everywhere: red, green, blue
+    db LIGHT_ON
+POPS
+`
+}
+/* tiles as rectangles: fewer lines for the game. In C the whole attribute is written, so it has to be the same all over */
+function rectangles(tiles, same) {
+  const runs = [], out = []
+  for (const t of tiles) { // in order of address
+    const map = t.at < 0x9c00 ? 0x9800 : 0x9c00, x = t.at - map & 31, y = t.at - map >> 5, a = t.attribute & 239, last = runs[runs.length - 1]
+    if (last && last.map == map && last.y == y && last.x + last.w == x && (!same || last.a == a)) last.w++
+    else runs.push({map, x, y, w: 1, h: 1, a, at: t.at})
+  }
+  for (const n of runs) {
+    const over = out.find(o => o.map == n.map && o.x == n.x && o.w == n.w && o.y + o.h == n.y && (!same || o.a == n.a))
+    if (over) over.h++; else out.push(n)
+  }
+  return out
+}
+/* the lines for the game, in the order you need them: [where, lines] */
+function steps() {
+  const n = label(), c = kit() == 'gbdk', k = c ? '//' : ';', scene = [], own = shot && shot.second.size
+  const things = [...splits.values()], tiles = things.filter(t => t.at).sort((a, b) => a.at - b.at), sprites = things.filter(t => t.sprite != null)
+  const count = (n, one) => n == 1 ? 'this ' + one : `these ${n} ${one}s`
+  const before = own || base && [...base.subarray(0, 64)].some(v => v != PLAIN) && base[131] & 2
+  if (before) scene.push(...things.length ? [`${k} new since your last build.`, `${k} Keep the lines like these that you have.`] : [`${k} keep the lines you added before for`, `${k} tiles or sprites with marks of their own`], ...things.length ? [''] : [])
+  if (tiles.length) {
+    const nums = [...new Set(tiles.map(t => t.tile))].sort((a, b) => a - b)
+    scene.push(`${k} ${count(tiles.length, 'tile')} ${tiles.length > 1 ? 'have' : 'has'} marks of ${tiles.length > 1 ? 'their' : 'its'} own.`, `${k} Leave these lines out and those marks do nothing.`, `${k} Tile number${nums.length > 1 ? 's' : ''}: ${nums.slice(0, 10).join(', ')}${nums.length > 10 ? ' and more' : ''}`)
+    if (c) {
+      const all = rectangles(tiles, true), many = all.some(o => o.w * o.h > 1)
+      if (many) scene.push('VBK_REG = VBK_ATTRIBUTES;')
+      for (const o of all) scene.push(`${many ? 'fill' : 'set'}_${o.map == 0x9800 ? 'bkg' : 'win'}_${many ? 'rect' : 'attribute_xy'}(${o.x}, ${o.y}, ${many ? `${o.w}, ${o.h}, ` : ''}${o.a ? o.a + ' | ' : ''}LIGHT_SECOND);`)
+      if (many) scene.push('VBK_REG = VBK_TILES;')
+    } else {
+      scene.push('    ld   a, 1', '    ldh  [$FF4F], a ; video memory bank 1, where the attributes are')
+      for (const o of rectangles(tiles)) {
+        if (o.w * o.h <= 4) for (let y = 0; y < o.h; y++) for (let x = 0; x < o.w; x++) scene.push(`    ld   hl, $${hex(o.at + y * 32 + x)}`, '    set  4, [hl] ; LIGHT_SECOND')
+        else scene.push(`    ld   hl, $${hex(o.at)} ; ${o.h} row${o.h > 1 ? 's' : ''} of ${o.w}`, `    ld   de, 32 - ${o.w}`, `    ld   c, ${o.h}`, `:   ld   b, ${o.w}`, ':   set  4, [hl] ; LIGHT_SECOND', '    inc  hl', '    dec  b', '    jr   nz, :-', '    add  hl, de', '    dec  c', '    jr   nz, :--')
+      }
+      scene.push('    xor  a', '    ldh  [$FF4F], a')
+    }
+  }
+  for (const t of sprites) scene.push(...c ? [`${k} sprite ${t.sprite} has marks of its own`, `set_sprite_prop(${t.sprite}, ${t.attribute & 239 ? (t.attribute & 239) + ' | ' : ''}LIGHT_SECOND);`]
+    : [`${k} sprite ${t.sprite} has marks of its own: its attribute byte is now $${hex(t.attribute & 239, 2)} | LIGHT_SECOND`])
+  if (scene.length) scene.push('')
+  scene.push(...c ? ['// turn the light on', `light_set(&${n});`] : ['; turn the light on', `    ld   hl, ${n}`, '    call LightSet'])
+  const t = saved(), lit = selected == null ? [] : [0, 1, 2, 3].filter(c => { const m = t[place((selected & ~3) + c)]; return m != PLAIN && m >> 4 })
+  const pal = selected >> 2 & 7, sprite = selected & 32, second = selected & SPLIT
+  const name = o => c ? `LIGHT_${sprite ? 'SPRITE' : 'BKG'}(${pal}, ${o})${second ? ' + LIGHT_SECOND_MARKS' : ''}` : `LIGHT_${sprite ? 'OBJ' : 'BG'}${second ? ' + LIGHT_SECOND_MARKS' : ''} + ${pal}*4 + ${o}`
+  const row = pal + (sprite ? 8 : 0)
+  const off = lit.map(o => c ? `light_mark(${name(o)}, 0);` : `    ld   b, ${name(o)}\n    ld   c, 0\n    call LightMark`)
+  const on = lit.map(o => c ? `light_mark(${name(o)}, ${n}.${second ? 'second' : 'first'}[${row}][${o}]);` : `    ld   b, ${name(o)}\n    ld   a, [${n} + ${second ? '' : '64 + '}${row}*4 + ${o}]\n    ld   c, a\n    call LightMark`)
+  return [
+    ...lit.length ? [[`To switch ${second || sprite ? 'this lamp' : 'this color'} while your game runs`, [`${k} off`, ...off, '', `${k} on again, as bright as in the table`, ...on].join('\n'), true]] : [],
+    ['At the top of your file', c ? `#include "light.h"\n#include "${n}.h"` : `INCLUDE "light.inc"\nINCLUDE "${n}.inc"`],
+    [c ? 'When the scene starts, after its map is drawn' : 'When the scene starts, after its map is drawn, screen still off', scene.join('\n')],
+    ['Where you build it, with your own names', c ? 'lcc -Wm-yC -o game.gbc main.c light.c' : 'rgbasm -o main.o main.asm\nrgbasm -o light.o light.asm\nrgblink -o game.gbc main.o light.o\nrgbfix -v -C -p 0xFF game.gbc'],
+  ]
+}
+let boxes = ''
+function code() {
+  const all = steps(), now = JSON.stringify(all); if (now == boxes) return; boxes = now
+  // the switch for the lamp you clicked comes last, without a number
+  all.sort((a, b) => !!a[2] - !!b[2])
+  $('boxes').replaceChildren(...all.flatMap(([where, lines, extra], i) => {
+    const head = document.createElement('div'), h = document.createElement('h3'), b = document.createElement('button'), pre = document.createElement('pre')
+    head.className = 'head'; h.textContent = extra ? where : `${i + 1}. ${where}`; b.textContent = 'Copy'; b.setAttribute('aria-label', `Copy: ${where}`); b.onclick = e => copy(lines, e.currentTarget); pre.textContent = lines
+    head.append(h, b); return [head, pre]
+  }))
+}
+function whose() {
+  const own = gb.getTable(), has = brought(own), c = kit() == 'gbdk', set = c ? 'light_set' : 'LightSet', say = []
+  if (!color) { $('whose').textContent = ''; return }
+  if (!has) say.push(edits.size ? 'This game has no light table yet. The light you see is yours.' : 'This game has no light table yet, so it is lit like a night without lamps.')
+  else if (!(own[131] & 1)) say.push(`This game has the light switched off here, or it never calls ${set}.`)
+  else say.push('This game brings its own light table.')
+  if (!has && shot && shot.second.size) say.push(`Some tiles already ask for the second set, so a call to ${set} may be missing.`)
+  if (base && own.some((v, i) => v != base[i])) say.push('It has changed the light since, by switching a lamp or fading, say. Saving keeps the table as it was handed over, with your changes.')
+  if (frozen && base && base[131] & 2) for (let p = 0; p < 16; p++) if (base.subarray(p * 4, p * 4 + 4).some(m => m != PLAIN && m) && !shot.second.has(p * 4))
+    say.push(`The table has marks for ${p < 8 ? 'tiles' : 'sprites'} split off from ${p < 8 ? 'background' : 'sprite'} palette ${p & 7}, but none are in this picture. If one should be, its lines from step 2 are missing in your game, or they run before the map is drawn.`)
+  if (dirty) say.push('Your changes aren\u2019t saved yet.')
+  $('whose').textContent = say.join(' ')
+}
+function nightText() {
+  const t = saved(), n = label() + '_night', c = kit() == 'gbdk', k = [0, 1, 2].map(i => Math.min(1, (t[128 + i] * 12 / 1024) ** (1 / 2.2)))
+  look()
+  const seen = new Set(shot.labels) // a color only seen in the second set, such as a menu's, follows that set
+  const cols = [...gb.palettes()].map((v, l) => { const m = t[place(seen.has(l | SPLIT) && !seen.has(l) ? l | SPLIT : l)]; return m == PLAIN || m >> 4 ? v : [0, 1, 2].reduce((o, i) => o | Math.round((v >> 5 * i & 31) * k[i]) << 5 * i, 0) })
+  const rows = Array.from({length: 16}, (_, p) => `    ${c ? '' : 'dw '}${cols.slice(p * 4, p * 4 + 4).map(v => (c ? '0x' : '$') + hex(v)).join(', ')}${c ? ',' : ''} ${c ? '//' : ';'} ${p < 8 ? 'background ' + p : 'sprite ' + (p - 8)}`).join('\n')
+  return c ? `// Night colors for consoles without the light part, written by editor.html.\n// if (!light_found()) { set_bkg_palette(0, 8, ${n}); set_sprite_palette(0, 8, ${n} + 32); }\nconst uint16_t ${n}[64] = {\n${rows}\n};\n`
+    : `; Night colors for consoles without the light part, written by editor.html.\n; 64 colors: background palettes 0 to 7, then sprite palettes 0 to 7.\n${n}:\n${rows}\n`
+}
+
+/* ---- saving and copying */
+function save(name, data) {
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([data])); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1e4)
+  $('saved').textContent = `Saved ${name} to your downloads. ${name.endsWith('.table') ? '' : 'Move it next to your source files.'}`
+}
+async function copy(text, button) {
+  const was = button.textContent
+  try { await navigator.clipboard.writeText(text); button.textContent = 'Copied' }
+  catch { const t = document.createElement('textarea'); t.value = text; document.body.append(t); t.select(); button.textContent = document.execCommand('copy') ? 'Copied' : 'Couldn\u2019t copy'; t.remove() }
+  setTimeout(() => button.textContent = was, 1500)
+}
+const ext = () => kit() == 'gbdk' ? '.h' : '.inc'
+const kept = () => { dirty = false; whose() }
+$('save').onclick = () => { save(label() + ext(), tableText()); kept() }
+$('copy').onclick = e => { copy(tableText(), e.currentTarget); kept() }
+$('savenight').onclick = () => save(label() + '_night' + ext(), nightText())
+$('savetable').onclick = () => save(label() + '.table', saved())
+
+/* ---- your changes */
+const refresh = () => { draw(); panel() }
+function quiet() { hush = 1; $('view').querySelector('[value=lit]').checked = true } // your last change is what you want to look at
+$('kind').onchange = e => {
+  remember(); quiet(); if (clicked) clicked.tick = null
+  const m = table()[place(selected)]
+  put({none: 0, glow: 8 << 4, block: m && m < 15 ? m : 10, plain: PLAIN}[e.target.value]); refresh()
+}
+$('tick').onchange = e => { remember(); quiet(); clicked.tick = e.target.checked; put(table()[place(selected)]); refresh() }
+let grabbed = false
+const drag = f => ({oninput: e => { if (!grabbed) { remember(); grabbed = true } quiet(); f(+e.target.value); refresh() }, onchange: () => grabbed = false})
+Object.assign($('glow'), drag(v => put(v << 4 | table()[place(selected)] & 15)))
+Object.assign($('block'), drag(v => put(table()[place(selected)] & 240 | v)));
+['r', 'g', 'b'].forEach((id, i) => Object.assign($(id), drag(v => edit(128 + i, v))))
+$('moods').onclick = e => { const m = e.target.dataset.m; if (!m) return; remember(); quiet(); m.split(',').forEach((v, i) => edit(128 + i, +v)); refresh() }
+$('undo').onclick = () => {
+  const p = past.pop(); if (!p) return
+  const same = frozen && clicked && p[3] && clicked.key == p[3].key; [edits, splits] = p; $('undo').disabled = !past.length; dirty = edits.size > 0; hush = 0
+  if (same) [, , selected, clicked] = p
+  look()
+  if (!same && clicked) { if (selected & SPLIT && !isSplit(clicked) && !(clicked.attribute & 16)) selected &= ~SPLIT; clicked.marks = rowOf(selected) }
+  refresh()
+}
+$('label').oninput = $('kit').onchange = () => { code(); saveName(); try { localStorage.lightKit = kit() } catch {} }
+$('view').onchange = draw
+const saveName = () => $('save').textContent = `Save ${label()}${ext()}`
+$('grid').onclick = e => { const l = e.target.dataset.l; if (l == null) return; freeze(true); selected = +l; clicked = null; hush = 0; panel(); $('one').scrollIntoView({block: 'nearest'}) }
+
+/* ---- playing */
+function freeze(on) {
+  frozen = on; $('freeze').textContent = on ? 'Play on' : 'Freeze the picture'; $('stage').classList.toggle('frozen', on)
+  if (on) look(); else { selected = clicked = null }
+  hush = 0
+  $('say').textContent = on ? 'Frozen. Click something in the picture, or drag a box around a menu.' : ''
+  refresh()
+}
+$('freeze').onclick = () => freeze(!frozen)
+const dot = e => { const box = $('stage').getBoundingClientRect(), at = (v, n) => Math.max(0, Math.min(n - 1, v * n | 0)); return [at((e.clientX - box.left) / box.width, W), at((e.clientY - box.top) / box.height, H)] }
+let from = null
+const corners = e => { const [x, y] = dot(e); return [Math.min(x, from[0]), Math.min(y, from[1]), Math.max(x, from[0]), Math.max(y, from[1])] }
+const dragged = ([a, b, c, d]) => c - a > 3 || d - b > 3
+$('stage').onpointerdown = e => { if (!gb || e.button) return; if (!frozen) freeze(true); from = dot(e); try { $('stage').setPointerCapture(e.pointerId) } catch {} }
+$('stage').onpointermove = e => {
+  if (!from || !dragged(corners(e))) return
+  const [a, b, c, d] = corners(e), g = $('marks').getContext('2d'); g.clearRect(0, 0, 960, 864)
+  for (const [color, width] of [['#000', 6], ['#fff', 2]]) { g.strokeStyle = color; g.lineWidth = width; g.strokeRect(a * 6, b * 6, (c - a + 1) * 6, (d - b + 1) * 6) }
+}
+$('stage').onpointercancel = () => { from = null; outline() }
+$('stage').onpointerup = e => {
+  if (!from) return
+  const box = corners(e), [x, y] = from; from = null
+  clicked = dragged(box) ? areaAt(...box) : null
+  if (!clicked) { selected = shot.labels[y * W + x]; clicked = objectAt(x, y) }
+  if (clicked) clicked.marks = rowOf(selected)
+  hush = 0; $('say').textContent = ''; panel()
+}
+const KEYS = {ArrowRight: 1, ArrowLeft: 2, ArrowUp: 4, ArrowDown: 8, x: 16, z: 32, Shift: 64, Enter: 128}
+const typing = e => /INPUT|TEXTAREA|SUMMARY/.test(e.target.tagName) && e.target.type != 'radio'
+addEventListener('keydown', e => {
+  if (typing(e) || e.ctrlKey || e.metaKey || !gb) return
+  if (e.key == ' ' && e.target.tagName != 'BUTTON') { e.preventDefault(); freeze(!frozen); return }
+  const k = KEYS[e.key.length == 1 ? e.key.toLowerCase() : e.key]
+  if (k && !frozen && !(e.key == 'Enter' && e.target.tagName == 'BUTTON')) { e.preventDefault(); held |= k; gb.setKeys(held) }
+})
+addEventListener('keyup', e => { const k = KEYS[e.key.length == 1 ? e.key.toLowerCase() : e.key]; if (k && gb) { held &= ~k; gb.setKeys(held) } })
+addEventListener('blur', () => { held = 0; gb && gb.setKeys(0) })
+for (const b of $('pad').querySelectorAll('button')) {
+  b.onpointerdown = e => { e.preventDefault(); held |= +b.dataset.k; gb && gb.setKeys(held) }
+  b.onpointerup = b.onpointerleave = b.onpointercancel = () => { held &= ~b.dataset.k; gb && gb.setKeys(held) }
+}
+addEventListener('pointerup', () => setTimeout(() => { const a = document.activeElement; if (a && a.type != 'text') a.blur() }))
+let last = 0, owed = 0, shown = ''
+function run(now) {
+  requestAnimationFrame(run)
+  owed = Math.min(owed + (now - last) * .0597275, 4); last = now
+  if (!gb || frozen || document.hidden) return
+  let moved = false
+  while (owed >= 1) { gb.frame(); follow(); owed--; moved = true }
+  if (moved) { look(); draw(); const t = String(table()); if (t != shown) { shown = t; whose(); ['r', 'g', 'b'].forEach((id, i) => slider(id, table()[128 + i])) } }
+}
+function open(bytes, name, keep) {
+  let sum = 0; for (let i = 0x134; i < 0x14d; i++) sum = sum - bytes[i] - 1 & 255
+  if (bytes.length < 0x8000 || sum != bytes[0x14d]) { $('say').textContent = `${name} isn\u2019t a finished Game Boy game. Open the .gbc file that your build makes. With RGBDS, that is after rgbfix -v.`; return }
+  if (dirty && keep == null) { waiting = [bytes, name]; $('unsavedname').textContent = name; $('unsaved').hidden = false; $('unsaved').scrollIntoView({block: 'nearest'}); return }
+  waiting = null; $('unsaved').hidden = true
+  if (gb) gb.free()
+  gb = core({light: true}); gb.load(bytes, 1); base = null; marksWere = ''; seen.clear(); color = !!(bytes[0x143] & 0x80)
+  rom = ''; for (let i = 0; i < bytes.length; i += 8192) rom += String.fromCharCode(...bytes.subarray(i, i + 8192))
+  held = 0; $('saved').textContent = ''
+  if (!keep) { edits = new Map(); splits = new Map(); past = []; dirty = false; $('undo').disabled = true }
+  for (let i = 0; i < 260; i++) { gb.frame(); follow() } // past the start-up logo
+  freeze(false)
+  $('say').textContent = color ? '' : `${name} is not marked as a Game Boy Color game, so the light can\u2019t work. Build it with -Wm-yC (GBDK) or rgbfix -C (RGBDS).`
+}
+$('keepmarks').onclick = () => open(...waiting, true)
+$('dropmarks').onclick = () => open(...waiting, false)
+$('stay').onclick = () => { waiting = null; $('unsaved').hidden = true }
+addEventListener('beforeunload', e => { if (dirty) e.preventDefault() })
+$('rom').onchange = async e => { const f = e.target.files[0]; if (f) open(new Uint8Array(await f.arrayBuffer()), f.name); e.target.value = '' }
+$('sample').onclick = () => { open(Uint8Array.from(atob(GARDEN), c => c.charCodeAt(0)), 'The garden'); $('sample').blur() }
+addEventListener('dragover', e => { e.preventDefault(); document.body.classList.add('drop') })
+addEventListener('dragleave', () => document.body.classList.remove('drop'))
+addEventListener('drop', async e => { e.preventDefault(); document.body.classList.remove('drop'); const f = e.dataTransfer.files[0]; if (f && core) open(new Uint8Array(await f.arrayBuffer()), f.name) })
+
+try { if (localStorage.lightKit) $('kit').querySelector(`[value=${localStorage.lightKit}]`).checked = true } catch {}
+saveName()
+createLightCore().then(c => { core = c; $('sample').onclick(); requestAnimationFrame(t => { last = t; run(t) }) })
+  .catch(() => $('say').textContent = 'This browser is too old for the picture part. Chrome 91, Firefox 89 and Safari 16.4 or newer work.')
+window.desk = {state: () => ({edits, splits, selected, table: table(), text: tableText(), how: steps().map(s => s.join('\n')).join('\n\n'), dirty, night: nightText()}), step: n => { for (let i = 0; i < n; i++) { gb.frame(); follow() } look(); draw() }, keys: k => gb.setKeys(k)}
+}
+</script>
+</body></html>

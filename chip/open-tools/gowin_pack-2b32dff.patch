@@ -1,0 +1,259 @@
+--- a/apycula/gowin_pack.py
++++ b/apycula/gowin_pack.py
+@@ -935,7 +935,16 @@
+         self.bels.append(bel)
+         self.check_or_set_attr(bel, 'PULL_STRENGTH')
+         if not bel.is_diff_io():
+-            self.check_or_set_attr(bel, 'IO_TYPE')
++            # local change: a plain LVCMOS input may share a bank with SSTL pins of the same voltage,
++            # as in the vendor file for this board (clk_fpga, LVCMOS18, next to the SSTL18_I memory pins)
++            io_type = bel.cell.attrs.get('IO_TYPE')
++            if 'IS_OUTPUT' not in bel.flags and io_type and io_type.startswith('LVCMOS'):
++                self.plain_inputs = getattr(self, 'plain_inputs', []) + [bel]
++            else:
++                self.check_or_set_attr(bel, 'IO_TYPE')
++                if io_type and io_type.startswith('SSTL') and bel.cell.typ in {'IBUF', 'IOBUF'}:
++                    # single ended SSTL inputs compare with the bank's internal reference voltage
++                    self.attrs['VREF'] = 'INTERNAL'; self.attrs['PADDI'] = 'PADDI'; self.attrs['IOBUF_VCCX'] = '3.3'
+             if 'IS_OUTPUT' in bel.flags:
+                 self.check_or_set_attr(bel, 'BANK_VCCIO')
+                 self.has_outputs = True
+@@ -1763,6 +1772,13 @@
+         """ Default IO_TYPE for unused IO """
+         return "LVCMOS18"
+ 
++    def get_unused_io_type(self, bank: BankDesc) -> str:
++        """ IO_TYPE of the unused IO in this bank """
++        return bank.io_type
++
++    def bank_tile_fuses(self, bank_desc: BankDesc, av) -> set[Coord]:
++        return self.chipdb.get_bank_io_fuses(bank_desc.x, bank_desc.y, av)
++
+     def get_unused_io_attrvals(self, io_cfg: IoCfg, bank: BankDesc) -> list[AttrVal]:
+         """ Attributes for unused IO """
+         return []
+@@ -1806,9 +1822,12 @@
+                 #print(attrval)
+                 self.chipdb.get_iob_attr_val(attrval, av)
+             #print(bank_desc.io_type, bank_desc.bank_vccio)
+-            self.chipdb.get_iob_attr_val(AttrVal("IO_TYPE", bank_desc.io_type), av)
++            self.chipdb.get_iob_attr_val(AttrVal("IO_TYPE", self.get_unused_io_type(bank_desc)), av)
+             self.chipdb.get_iob_attr_val(AttrVal("BANK_VCCIO", bank_desc.bank_vccio), av)
+-            fuses += self.get_iob_fuses(io_cfg.x, io_cfg.y, io_cfg.idx_str, av)
++            fuses += self.unused_io_strength(self.get_iob_fuses(io_cfg.x, io_cfg.y, io_cfg.idx_str, av), io_cfg, bank_desc)
++        return fuses
++
++    def unused_io_strength(self, fuses, io_cfg: IoCfg, bank: BankDesc) -> list[CellFuseBits]:
+         return fuses
+ 
+     def get_io_bank_fuses(self) -> list[CellFuseBits]:
+@@ -1820,15 +1839,23 @@
+             for attrval in bank_desc.get_attrs():
+                 self.chipdb.get_bank_attr_val(attrval, av)
+             bits = self.chipdb.get_bank_fuses(bank_desc.x, bank_desc.y, av, bank)
+-            bits.update(self.chipdb.get_bank_io_fuses(bank_desc.x, bank_desc.y, av))
++            bits.update(self.bank_tile_fuses(bank_desc, av))
+             if bits:
+                 fuses.append(CellFuseBits(bank_desc.x, bank_desc.y, bits))
++            # local change: GW5A-25A bank 3 has two bank tiles. The database keeps only the last one (36, 91),
++            # which holds the termination rows; voltage, reference and pull strength are in (35, 91).
++            if self.device_name == 'GW5A-25A' and bank == 3 and (bank_desc.x, bank_desc.y) == (91, 36):
++                bits = self.chipdb.get_bank_fuses(91, 35, av, bank)
++                if bits:
++                    fuses.append(CellFuseBits(91, 35, bits))
+         return fuses
+ 
+     def check_io_banks(self):
+         """ Check BANK IO_TYPE and VCCIO """
+         for bank, bank_desc in self.io_banks.items():
+             if bank_desc.is_used:
++                if not bank_desc.io_type and getattr(bank_desc, 'plain_inputs', None):
++                    bank_desc.check_or_set_attr(bank_desc.plain_inputs[0], 'IO_TYPE')
+                 bank_desc.check_for_vccio_conflict(self.get_default_io_type())
+                 # set True Lvds output flag
+                 if bank_desc.has_true_lvds_outputs:
+@@ -6065,7 +6092,11 @@
+         self.chipdb.get_pll_attr_val(AttrVal('FLOCK', 'ENABLE'), av)
+         self.chipdb.get_pll_attr_val(AttrVal('FLTOP', 'ENABLE'), av)
+         self.chipdb.get_pll_attr_val(AttrVal('A_GMC_SEL', 15), av),
+-        self.chipdb.get_pll_attr_val(AttrVal('A_CLKIN_SEL', 'CLKIN0'), av)
++        # local change: which input the PLL takes. The only setting checked against a vendor file is the bottom PLL fed
++        # by its own clock pad (BPLL_T_IN0), where the vendor file has CLKIN2. Refuse everything else.
++        if (bel.x, bel.y) != (45, 36) or cell_parms.get('INSEL', cell_parms.get('A_INSEL')) != 'CLKIN0':
++            raise Exception(f"PLL at X{bel.x}Y{bel.y}: its clock input was never checked against a vendor file")
++        self.chipdb.get_pll_attr_val(AttrVal('A_CLKIN_SEL', 'CLKIN2'), av)
+         self.chipdb.get_pll_attr_val(AttrVal('A_VR_EN', 'DISABLE'), av)
+         self.chipdb.get_pll_attr_val(AttrVal('A_SSC_EN', 'FALSE'), av)
+         self.chipdb.get_pll_attr_val(AttrVal('A_CLKFBOUT_PE_COARSE', 0), av)
+@@ -6213,6 +6244,10 @@
+         self.chipdb.get_bsram_attr_val(AttrVal('GSR', 'DISABLE'), gsr)
+         return av - gsr
+ 
++    def get_io_type_alias(self, io_type: str) -> str:
++        """ local change: this device's fuse tables have a row for every I/O standard (SSTL18_I, not SSTL) """
++        return io_type
++
+     def __init__(self, cli_args: CliArgs, pnr: Netlist):
+         super().__init__(cli_args, pnr)
+         # The GW5A-25A has an interesting phenomenon on the bottom side of the
+@@ -6239,6 +6274,7 @@
+                 ('MULT_RESET_MODE', 'SYNC'), ('ADD_SUB_0', 0), ('DYN_ADD_SUB_0', 'FALSE'), ('FB_PREG_EN', 'FALSE'),
+                 ('ADD_SUB_1', 0), ('DYN_ADD_SUB_1', 'FALSE'), ('CASI_SEL', 0), ('ACC_SEL', 0), ('DYN_ACC_SEL', 'FALSE'),
+                 ]
++        # local change: Gowin's default for C_SEL is 1 (a block that leaves it out still adds C)
+         self.multalu27x18_defaults = [
+                 ('C_IREG_CLK', 'BYPASS'), ('C_IREG_CE', 'CE0'), ('C_IREG_RESET', 'RESET0'),
+                 ('C_PREG_CLK', 'BYPASS'), ('C_PREG_CE', 'CE0'), ('C_PREG_RESET', 'RESET0'),
+@@ -6257,10 +6293,13 @@
+                 ('SOA_PREG_EN', 'FALSE'), ('A_SEL', 0), ('DYN_A_SEL', 'FALSE'), ('P_SEL', 0), ('DYN_P_SEL', 'FALSE'),
+                 ('P_ADDSUB', 0), ('DYN_P_ADDSUB', 'FALSE'), ('ADD_SUB_0', 0), ('DYN_ADD_SUB_0', 'FALSE'),
+                 ('ADD_SUB_1', 0), ('DYN_ADD_SUB_1', 'FALSE'), ('ACC_SEL', 0),
+-                ('DYN_ACC_SEL', 'FALSE'), ('C_SEL', 0), ('DYN_C_SEL', 'FALSE'), ('MULT12X12_EN', 'FALSE')
++                ('DYN_ACC_SEL', 'FALSE'), ('C_SEL', '1'), ('DYN_C_SEL', 'FALSE'), ('MULT12X12_EN', 'FALSE')
+                 ]
+         # ADC pins are not the normal pins, do them separately
+         self.adc_ios = []
++        # local change: the vendor file pulls up its unused pads with a D13 or D15 function (the select and data
++        # pins of the Chromatic's flash chip), so don't leave those floating
++        self._no_pullup_cfgs = {'INITDLY0', 'INITDLY1'}
+ 
+     #==============================
+     #========== PIPs
+@@ -6541,9 +6580,13 @@
+         slot_idx = self.chipdb.get_slot_idx(bel.x, bel.y, 'adc')
+         self.set_adc_slot_fuses(slot_idx, av)
+ 
+-        bits = self.chipdb.get_adc_fuses(bel.x, bel.y, av)
+-        if bits:
+-            fuses.append(CellFuseBits(bel.x, bel.y, bits))
++        # local change: the fuses of the shared input buffer sit in another tile than the ADC
++        for y in range(self.chipdb.rows):
++            for x in range(self.chipdb.cols):
++                if 'ADC' in self.chipdb.db.shortval.get(self.chipdb.get_ttyp(x, y), {}):
++                    bits = self.chipdb.get_adc_fuses(x, y, av)
++                    if bits:
++                        fuses.append(CellFuseBits(x, y, bits))
+ 
+         return fuses
+ 
+@@ -6557,13 +6600,71 @@
+                 return True
+         return False
+ 
++    # local change: the settings Gowin 1.9.9.03 gives every pin of the Chromatic, read from a public vendor file.
++    # Strength codes of LVCMOS33 at 4 and 16 mA (28 pins, all alike) differ from the ones in the database, which
++    # come from a newer IDE; 8 mA is the same in both.
++    def set_io_attrvals(self, bel: IoBelDesc, default_attrs, defaults_only = False, force_attrs = dict()) -> set[int]:
++        if not defaults_only:
++            change = {'PULLMODE': 'NONE'}
++            if bel.cell.typ == 'IBUF':
++                change['HYSTERESIS'] = 'ON'
++            default_attrs = [(a, change.get(a, v)) for a, v in default_attrs]
++        return super().set_io_attrvals(bel, default_attrs, defaults_only, force_attrs)
++
++    def get_iob_fuses(self, x: int, y: int, idx_str: str, av: set[int]) -> list[CellFuseBits]:
++        fuses = super().get_iob_fuses(x, y, idx_str, av)
++        return [self.vendor_strength(f, idx_str, av) for f in fuses]
++
++    def vendor_strength(self, f: CellFuseBits, idx_str: str, av: set[int]) -> CellFuseBits:
++        """ swap the 4 and 16 mA rows of the newer IDE for the codes in the vendor file """
++        def val(attr, v):
++            t = set(); self.chipdb.get_iob_attr_val(AttrVal(attr, v), t); return t
++        if not (val('IO_TYPE', 'LVCMOS33') <= av and val('OPENDRAIN', 'OFF') <= av):
++            return f
++        for drive in ('4', '16'):
++            if val('DRIVE', drive) <= av:
++                strength, vendor = self.strength_bits(self.chipdb.get_ttyp(f.x, f.y), idx_str, drive)
++                assert vendor
++                return CellFuseBits(f.x, f.y, (set(f.bits) - strength) | vendor)
++        return f
++
++    def strength_bits(self, ttyp: int, idx_str: str, drive: str):
++        """ Strength bits move with the tile type, so name each bit by the rows that hold it and look the names up
++        in tile type 382, IOBA, where the vendor codes were read. """
++        def table(t, i):
++            li = self.chipdb.db.rev_logicinfo('IOB'); ids = attrids.iob_attrids; sig = {}
++            for k, bits in self.chipdb.db.longval[t]['IOB' + i].items():
++                a = {li[z][0]: li[z][1] for z in k if z > 0}
++                if set(a) == {ids['IO_TYPE'], ids['DRIVE'], ids['OPENDRAIN']}:
++                    for b in bits:
++                        sig.setdefault(b, set()).add(tuple(sorted(a.items())))
++            return {b: frozenset(x) for b, x in sig.items()}
++        ref, here = table(382, 'A'), table(ttyp, idx_str)
++        code = {'4': {(1, 51), (1, 78)}, '16': {(1, 68), (1, 77)}}[drive]
++        names = {ref[b] for b in code}
++        vendor = {b for b, x in here.items() if x in names}
++        assert len(vendor) == len(code), (ttyp, idx_str)
++        return set(here), vendor
++
++    def process_IOBUF(self, bank_desc: BankDesc, bel: IoBelDesc) -> list[CellFuseBits]:
++        if not (bel.is_i3c_io() or bel.is_mipi_in()):
++            av = self.set_io_attrvals(bel, self.default_iobuf_attrs)
++            self.chipdb.get_iob_attr_val(AttrVal("IO_TYPE", bank_desc.io_type), av)
++            self.chipdb.get_iob_attr_val(AttrVal("IOB_UNKNOWN67", "DISELMUX"), av)
++            self.chipdb.get_iob_attr_val(AttrVal("BANK_VCCIO", bank_desc.bank_vccio), av)
++            self.set_iobuf_attrs(bel, av)
++            return self.get_iob_fuses(bel.x, bel.y, bel.idx_str, av)
++        return super().process_IOBUF(bank_desc, bel)
++
+     def process_IBUF(self, bank_desc: BankDesc, bel: IoBelDesc) -> list[CellFuseBits]:
+         av = self.set_io_attrvals(bel, self.default_ibuf_attrs)
+         fuses = []
+-        self.chipdb.get_iob_attr_val(AttrVal("IO_TYPE", bank_desc.io_type), av)
++        # a plain LVCMOS input keeps its own standard, also in the SSTL bank
++        own = bel.cell.attrs.get('IO_TYPE')
++        self.chipdb.get_iob_attr_val(AttrVal("IO_TYPE", own if own and own.startswith('LVCMOS') else bank_desc.io_type), av)
+         self.chipdb.get_iob_attr_val(AttrVal("BANK_VCCIO", bank_desc.bank_vccio), av)
+ 
+-        if 'HCLK' in bel.flags:
++        if True: # was: 'HCLK' in bel.flags. The vendor file has it on every input
+             self.chipdb.get_iob_attr_val(AttrVal("IOB_UNKNOWN67", "DISELMUX"), av)
+ 
+         fuses += self.get_iob_fuses(bel.x, bel.y, bel.idx_str, av)
+@@ -6638,7 +6739,46 @@
+ 
+         return []
+ 
++    # local change: unused pads as in two vendor files (Gowin 1.9.9.03) for the Chromatic.
++    # - In a bank with SSTL pins the unused pads are plain LVCMOS18 inputs, not SSTL receivers.
++    # - DOUT is an input like any other unused pad. As an output it would drive its pin.
++    # - READY and the pads beside the two USB comparator inputs have no pull, CSI_B/MOSI pulls down.
++    def get_unused_io_type(self, bank_desc: BankDesc) -> str:
++        return 'LVCMOS18' if bank_desc.io_type.startswith(('SSTL', 'HSTL')) else bank_desc.io_type
++
++    # A bank tile can hold the fuses of an unused pad (L6): that one is a plain input too.
++    def bank_tile_fuses(self, bank_desc: BankDesc, av) -> set[Coord]:
++        x, y = bank_desc.x, bank_desc.y
++        bits, plain = set(super().bank_tile_fuses(bank_desc, av)), set()
++        for attrval in bank_desc.get_attrs():
++            self.chipdb.get_bank_attr_val(attrval if attrval.attr != 'IO_TYPE' else
++                                          AttrVal('IO_TYPE', self.get_unused_io_type(bank_desc)), plain)
++        pad = self.chipdb.db.longval.get(self.chipdb.get_ttyp(x, y), {}).get('IOBB', {})
++        pad = set().union(*pad.values())
++        return (bits - pad) | (bits & set(self.chipdb.get_bank_io_fuses(x, y, plain)))
++
++    # The 8 mA code of LVCMOS18 differs from the vendor files too (the output is off, so it has no effect).
++    def unused_io_strength(self, fuses, io_cfg: IoCfg, bank_desc: BankDesc) -> list[CellFuseBits]:
++        if self.get_unused_io_type(bank_desc) == bank_desc.io_type:
++            return fuses
++        extra = {'A': {(30, 77)}, 'B': {(30, 12)}}[io_cfg.idx_str]
++        return [CellFuseBits(f.x, f.y, set(f.bits) - extra) for f in fuses]
++
+     def get_unused_io_attrvals(self, io_cfg: IoCfg, bank_desc: BankDesc) -> list[AttrVal]:
++        attrvals = [a for a in self.get_unused_io_attrvals_all(io_cfg, bank_desc) if a.attr != 'IO_TYPE']
++        attrvals.append(AttrVal('IO_TYPE', self.get_unused_io_type(bank_desc)))
++        pull = None
++        if 'DOUT' in io_cfg.cfgs:
++            attrvals = [a for a in attrvals if a.attr not in ('TO', 'ODMUX_1')] + [AttrVal('PADDI', 'PADDI')]
++        if 'READY' in io_cfg.cfgs or (io_cfg.x, io_cfg.y, io_cfg.idx_str) in ((0, 17, 'B'), (0, 24, 'B')):
++            pull = 'NONE'
++        if 'CSI_B' in io_cfg.cfgs:
++            pull = 'DOWN'
++        if pull:
++            attrvals = [a for a in attrvals if a.attr != 'PULLMODE'] + [AttrVal('PULLMODE', pull)]
++        return attrvals
++
++    def get_unused_io_attrvals_all(self, io_cfg: IoCfg, bank_desc: BankDesc) -> list[AttrVal]:
+         # The pair stays an unused IOB with its clock input enabled (INCKSELMUX):
+         # PLACEROUTE::Route::configIoAttrFor25 @0x2531c1c and
+         # setGclkAAtrrOfSameNumberGclkForGW5A @0x319049d (IDE 1.9.10.03).

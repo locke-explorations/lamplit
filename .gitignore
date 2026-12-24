@@ -1,0 +1,8 @@
+build/
+obj/
+obj.log
+work/
+__pycache__/
+*.rgb
+*.o
+frames.bin

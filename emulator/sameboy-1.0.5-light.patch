@@ -1,0 +1,1247 @@
+diff --git a/Core/display.c b/Core/display.c
+index 47887d9..956390e 100644
+--- a/Core/display.c
++++ b/Core/display.c
+@@ -55,6 +55,7 @@ void GB_set_rgb_encode_callback(GB_gameboy_t *gb, GB_rgb_encode_callback_t callb
+     }
+     
+     gb->rgb_encode_callback = callback;
++    GB_light_colors_changed(gb);
+     GB_update_dmg_palette(gb);
+     
+     for (unsigned i = 0; i < 32; i++) {
+@@ -170,9 +171,19 @@ typedef struct __attribute__((packed)) {
+     uint8_t flags;
+ } object_t;
+ 
++static bool screen_is_blank(GB_gameboy_t *gb)
++{
++    bool is_ppu_stopped = !GB_is_cgb(gb) && gb->stopped && gb->io_registers[GB_IO_LCDC] & GB_LCDC_ENABLE;
++    return !(gb->io_registers[GB_IO_LCDC] & GB_LCDC_ENABLE) || is_ppu_stopped || gb->frame_skip_state == GB_FRAMESKIP_LCD_TURNED_ON;
++}
++
+ void GB_display_vblank(GB_gameboy_t *gb, GB_vblank_type_t type)
+ {
+     gb->vblank_just_occured = true;
++    if (GB_is_light_enabled(gb)) {
++        bool repeat = type == GB_VBLANK_TYPE_NORMAL_FRAME && gb->frame_repeat_countdown > 0;
++        GB_light_vblank(gb, screen_is_blank(gb) && !repeat);
++    }
+     gb->cycles_since_vblank_callback = 0;
+     gb->lcd_disabled_outside_of_vblank = false;
+     
+@@ -247,6 +258,10 @@ void GB_display_vblank(GB_gameboy_t *gb, GB_vblank_type_t type)
+         }
+     }
+     
++    if (GB_is_light_enabled(gb)) {
++        GB_light_draw(gb);
++    }
++    
+     if (!gb->disable_rendering && gb->border_mode == GB_BORDER_ALWAYS && !GB_is_sgb(gb)) {
+         GB_borrow_sgb_border(gb);
+         uint32_t border_colors[16 * 4];
+@@ -352,28 +367,35 @@ static inline uint8_t scale_channel_with_curve_sgb(uint8_t x)
+ }
+ 
+ 
+-uint32_t GB_convert_rgb15(GB_gameboy_t *gb, uint16_t color, bool for_border)
++typedef enum {
++    CURVE_NONE,
++    CURVE_SGB,
++    CURVE_AGB,
++    CURVE_CGB,
++} curve_t;
++
++static curve_t get_curve(GB_gameboy_t *gb, bool for_border)
+ {
+-    uint8_t r = (color) & 0x1F;
+-    uint8_t g = (color >> 5) & 0x1F;
+-    uint8_t b = (color >> 10) & 0x1F;
+-    
+-    if (gb->color_correction_mode == GB_COLOR_CORRECTION_DISABLED || (for_border && !gb->has_sgb_border)) {
+-        r = scale_channel(r);
+-        g = scale_channel(g);
+-        b = scale_channel(b);
+-    }
+-    else if (GB_is_sgb(gb) || for_border) {
+-        r = scale_channel_with_curve_sgb(r);
+-        g = scale_channel_with_curve_sgb(g);
+-        b = scale_channel_with_curve_sgb(b);
++    if (gb->color_correction_mode == GB_COLOR_CORRECTION_DISABLED || (for_border && !gb->has_sgb_border)) return CURVE_NONE;
++    if (GB_is_sgb(gb) || for_border) return CURVE_SGB;
++    return gb->model > GB_MODEL_CGB_E? CURVE_AGB : CURVE_CGB;
++}
++
++static uint8_t scale_channel_with(curve_t curve, uint8_t x)
++{
++    switch (curve) {
++        case CURVE_SGB: return scale_channel_with_curve_sgb(x);
++        case CURVE_AGB: return scale_channel_with_curve_agb(x);
++        case CURVE_CGB: return scale_channel_with_curve(x);
++        default: return scale_channel(x);
+     }
+-    else {
+-        bool agb = gb->model > GB_MODEL_CGB_E;
+-        r = agb? scale_channel_with_curve_agb(r) : scale_channel_with_curve(r);
+-        g = agb? scale_channel_with_curve_agb(g) : scale_channel_with_curve(g);
+-        b = agb? scale_channel_with_curve_agb(b) : scale_channel_with_curve(b);
+-        
++}
++
++/* r, g and b already went through the curve */
++static uint32_t mix_and_encode(GB_gameboy_t *gb, uint8_t r, uint8_t g, uint8_t b, curve_t curve)
++{
++    if (curve == CURVE_AGB || curve == CURVE_CGB) {
++        bool agb = curve == CURVE_AGB;
+         if (gb->color_correction_mode != GB_COLOR_CORRECTION_CORRECT_CURVES) {
+             uint8_t new_r, new_g, new_b;
+             if (g != b) { // Minor optimization
+@@ -474,6 +496,36 @@ uint32_t GB_convert_rgb15(GB_gameboy_t *gb, uint16_t color, bool for_border)
+     return gb->rgb_encode_callback(gb, r, g, b);
+ }
+ 
++uint32_t GB_convert_rgb15(GB_gameboy_t *gb, uint16_t color, bool for_border)
++{
++    curve_t curve = get_curve(gb, for_border);
++    return mix_and_encode(gb,
++                          scale_channel_with(curve, color & 0x1F),
++                          scale_channel_with(curve, (color >> 5) & 0x1F),
++                          scale_channel_with(curve, (color >> 10) & 0x1F),
++                          curve);
++}
++
++static uint8_t scale_6bit_channel_with(curve_t curve, uint8_t x)
++{
++    if (curve == CURVE_NONE) return (x << 2) | (x >> 4);
++    /* Between the two nearest 5-bit steps */
++    unsigned position = x * 31, step = position / 63, rest = position % 63;
++    uint8_t low = scale_channel_with(curve, step);
++    if (!rest) return low;
++    return low + ((scale_channel_with(curve, step + 1) - low) * rest + 31) / 63;
++}
++
++internal uint32_t GB_convert_rgb18(GB_gameboy_t *gb, uint8_t r, uint8_t g, uint8_t b)
++{
++    curve_t curve = get_curve(gb, false);
++    return mix_and_encode(gb,
++                          scale_6bit_channel_with(curve, r),
++                          scale_6bit_channel_with(curve, g),
++                          scale_6bit_channel_with(curve, b),
++                          curve);
++}
++
+ void GB_palette_changed(GB_gameboy_t *gb, bool background_palette, uint8_t index)
+ {
+     if (!gb->rgb_encode_callback || !GB_is_cgb(gb)) return;
+@@ -486,6 +538,7 @@ void GB_palette_changed(GB_gameboy_t *gb, bool background_palette, uint8_t index
+ void GB_set_color_correction_mode(GB_gameboy_t *gb, GB_color_correction_mode_t mode)
+ {
+     gb->color_correction_mode = mode;
++    GB_light_colors_changed(gb);
+     if (GB_is_cgb(gb)) {
+         nounroll for (unsigned i = 0; i < 32; i++) {
+             GB_palette_changed(gb, false, i * 2);
+@@ -497,6 +550,7 @@ void GB_set_color_correction_mode(GB_gameboy_t *gb, GB_color_correction_mode_t m
+ void GB_set_light_temperature(GB_gameboy_t *gb, double temperature)
+ {
+     gb->light_temperature = temperature;
++    GB_light_colors_changed(gb);
+     if (GB_is_cgb(gb)) {
+         nounroll for (unsigned i = 0; i < 32; i++) {
+             GB_palette_changed(gb, false, i * 2);
+@@ -650,6 +704,21 @@ static void add_object_from_index(GB_gameboy_t *gb, unsigned index)
+     }
+ }
+ 
++static inline void light_pixel_drawn(GB_gameboy_t *gb, unsigned at, uint16_t color, uint8_t label)
++{
++    /* The LCD doesn't show the first picture after it was turned on, and the light doesn't see it either */
++    if (gb->frame_skip_state == GB_FRAMESKIP_LCD_TURNED_ON) return;
++    light_pixel(gb->light, at, color, label);
++}
++
++/* Tells the light part which palette color a pixel uses */
++static inline void light_palette_pixel(GB_gameboy_t *gb, unsigned at, const uint8_t *palettes, uint8_t label)
++{
++    if (likely(!gb->light)) return;
++    const uint8_t *color = palettes + (label & 31) * 2;
++    light_pixel_drawn(gb, at, color[0] | (color[1] << 8), label);
++}
++
+ static void render_pixel_if_possible(GB_gameboy_t *gb)
+ {
+     const GB_fifo_item_t *fifo_item = NULL;
+@@ -759,9 +828,13 @@ static void render_pixel_if_possible(GB_gameboy_t *gb)
+         }
+         else if (gb->cgb_palettes_ppu_blocked) {
+             *dest = gb->rgb_encode_callback(gb, 0, 0, 0);
++            if (gb->light) {
++                light_pixel_drawn(gb, gb->lcd_x + gb->current_line * WIDTH, 0, (fifo_item->palette & 7) * 4 + pixel);
++            }
+         }
+         else {
+-            *dest = gb->background_palettes_rgb[fifo_item->palette * 4 + pixel];
++            *dest = gb->background_palettes_rgb[(fifo_item->palette & 7) * 4 + pixel];
++            light_palette_pixel(gb, gb->lcd_x + gb->current_line * WIDTH, gb->background_palettes_data, (fifo_item->palette & 7) * 4 + pixel + ((fifo_item->palette & 8)? 64 : 0));
+         }
+     }
+     
+@@ -769,7 +842,7 @@ static void render_pixel_if_possible(GB_gameboy_t *gb)
+         uint8_t pixel = oam_fifo_item->pixel;
+         if (!gb->cgb_mode) {
+             /* Todo: Verify access timings */
+-            pixel = ((gb->io_registers[oam_fifo_item->palette? GB_IO_OBP1 : GB_IO_OBP0] >> (pixel << 1)) & 3);
++            pixel = ((gb->io_registers[(oam_fifo_item->palette & 7)? GB_IO_OBP1 : GB_IO_OBP0] >> (pixel << 1)) & 3);
+         }
+         if (gb->sgb) {
+             if (gb->current_lcd_line < LINES) {
+@@ -783,9 +856,13 @@ static void render_pixel_if_possible(GB_gameboy_t *gb)
+         }
+         else if (gb->cgb_palettes_ppu_blocked) {
+             *dest = gb->rgb_encode_callback(gb, 0, 0, 0);
++            if (gb->light) {
++                light_pixel_drawn(gb, gb->lcd_x + gb->current_line * WIDTH, 0, (fifo_item->palette & 7) * 4 + pixel);
++            }
+         }
+         else {
+-            *dest = gb->object_palettes_rgb[oam_fifo_item->palette * 4 + pixel];
++            *dest = gb->object_palettes_rgb[(oam_fifo_item->palette & 7) * 4 + pixel];
++            light_palette_pixel(gb, gb->lcd_x + gb->current_line * WIDTH, gb->object_palettes_data, 32 + (oam_fifo_item->palette & 7) * 4 + pixel + ((oam_fifo_item->palette & 8)? 64 : 0));
+         }
+     }
+     
+@@ -1099,7 +1176,8 @@ static void advance_fetcher_state_machine(GB_gameboy_t *gb, unsigned *cycles)
+             }
+             
+             fifo_push_bg_row(&gb->bg_fifo, gb->current_tile_data[0], gb->current_tile_data[1],
+-                             gb->current_tile_attributes & 7, gb->current_tile_attributes & 0x80, gb->current_tile_attributes & 0x20);
++                             (gb->current_tile_attributes & 7) | ((gb->current_tile_attributes & 0x10) >> 1),
++                             gb->current_tile_attributes & 0x80, gb->current_tile_attributes & 0x20);
+             gb->fetcher_state = GB_FETCHER_GET_TILE_T1;
+         }
+         break;
+@@ -1174,6 +1252,7 @@ static void render_line(GB_gameboy_t *gb)
+         unsigned priority:6; // Object priority – 0 in DMG, OAM index in CGB
+         unsigned palette:3; // Palette, 0 - 7 (CGB); 0-1 in DMG (or just 0 for BG)
+         bool bg_priority:1; // BG priority bit
++        bool light_set:1; // Attribute bit 4, for the light part
+     } _object_buffer[160 + 16]; // allocate extra to avoid per pixel checks
+     static const uint8_t empty_object_buffer[sizeof(_object_buffer)];
+     const typeof(_object_buffer[0]) *object_buffer;
+@@ -1219,6 +1298,7 @@ static void render_line(GB_gameboy_t *gb)
+                         p->palette = (object->flags & 0x10) >> 4;
+                     }
+                     p->bg_priority = object->flags & 0x80;
++                    p->light_set = object->flags & 0x10;
+                 }
+                 p++;
+             }
+@@ -1230,6 +1310,7 @@ static void render_line(GB_gameboy_t *gb)
+     
+     
+     uint32_t *restrict p = gb->screen;
++    unsigned light_at = gb->current_line * WIDTH;
+     typeof(object_buffer[0]) *object_buffer_pointer = object_buffer + 8;
+     if (gb->border_mode == GB_BORDER_ALWAYS) {
+         p += (BORDERED_WIDTH - (WIDTH)) / 2 + BORDERED_WIDTH * (BORDERED_HEIGHT - LINES) / 2;
+@@ -1240,16 +1321,19 @@ static void render_line(GB_gameboy_t *gb)
+     }
+     
+     if (unlikely(gb->background_disabled) || (!gb->cgb_mode && !(gb->io_registers[GB_IO_LCDC] & GB_LCDC_BG_EN))) {
+-        uint32_t bg = gb->background_palettes_rgb[gb->cgb_mode? 0 : (gb->io_registers[GB_IO_BGP] & 3)];
++        unsigned bg_index = gb->cgb_mode? 0 : (gb->io_registers[GB_IO_BGP] & 3);
++        uint32_t bg = gb->background_palettes_rgb[bg_index];
+         for (unsigned i = 160; i--;) {
+             if (unlikely(object_buffer_pointer->pixel)) {
+                 uint8_t pixel = object_buffer_pointer->pixel;
+                 if (!gb->cgb_mode) {
+                     pixel = ((gb->io_registers[GB_IO_OBP0 + object_buffer_pointer->palette] >> (pixel << 1)) & 3);
+                 }
++                light_palette_pixel(gb, light_at++, gb->object_palettes_data, 32 + pixel + (object_buffer_pointer->palette & 7) * 4 + (object_buffer_pointer->light_set? 64 : 0));
+                 *(p++) = gb->object_palettes_rgb[pixel + (object_buffer_pointer->palette & 7) * 4];
+             }
+             else {
++                light_palette_pixel(gb, light_at++, gb->background_palettes_data, bg_index);
+                 *(p++) = bg;
+             }
+             object_buffer_pointer++;
+@@ -1279,12 +1363,14 @@ if (unlikely(object_buffer_pointer->pixel) && (pixel == 0 || !(object_buffer_poi
+     if (!gb->cgb_mode) {\
+         pixel = ((gb->io_registers[GB_IO_OBP0 + object_buffer_pointer->palette] >> (pixel << 1)) & 3);\
+     }\
++    light_palette_pixel(gb, light_at++, gb->object_palettes_data, 32 + pixel + (object_buffer_pointer->palette & 7) * 4 + (object_buffer_pointer->light_set? 64 : 0));\
+     *(p++) = gb->object_palettes_rgb[pixel + (object_buffer_pointer->palette & 7) * 4];\
+ }\
+ else {\
+     if (!gb->cgb_mode) {\
+         pixel = ((gb->io_registers[GB_IO_BGP] >> (pixel << 1)) & 3);\
+     }\
++    light_palette_pixel(gb, light_at++, gb->background_palettes_data, pixel + (attributes & 7) * 4 + ((attributes & 0x10)? 64 : 0));\
+     *(p++) = gb->background_palettes_rgb[pixel + (attributes & 7) * 4];\
+ }\
+ pixels++;\
+@@ -1579,6 +1665,9 @@ void GB_display_run(GB_gameboy_t *gb, unsigned cycles, bool force)
+         gb->mode_for_interrupt = 3;
+     }
+     gb->cycles_since_vblank_callback += cycles / 2;
++    if (GB_is_light_enabled(gb)) {
++        GB_light_run(gb, cycles / 2);
++    }
+     
+     gb->frame_parity_ticks += cycles;
+     gb->wy_check_modulo += cycles;
+@@ -1728,6 +1817,9 @@ void GB_display_run(GB_gameboy_t *gb, unsigned cycles, bool force)
+             uint32_t color = GB_is_cgb(gb)? GB_convert_rgb15(gb, 0x7FFF, false) : gb->background_palettes_rgb[4];
+             while (gb->lcd_x < 160) {
+                 *(dest++) = color;
++                if (gb->light) {
++                    light_pixel_drawn(gb, gb->lcd_x + gb->current_line * WIDTH, 0x7FFF, 0);
++                }
+                 gb->lcd_x++;
+             }
+         }
+@@ -2013,6 +2105,7 @@ void GB_display_run(GB_gameboy_t *gb, unsigned cycles, bool force)
+                     if (gb->cgb_mode) {
+                         palette = gb->object_flags & 0x7;
+                     }
++                    palette |= (gb->object_flags & 0x10) >> 1;
+                     fifo_overlay_object_row(&gb->oam_fifo,
+                                             gb->object_tile_data[0],
+                                             gb->object_tile_data[1],
+@@ -2069,6 +2162,15 @@ skip_slow_mode_3:
+                     dest = gb->screen + gb->lcd_x + gb->current_line * BORDERED_WIDTH + (BORDERED_WIDTH - WIDTH) / 2 + (BORDERED_HEIGHT - LINES) / 2 * BORDERED_WIDTH;
+                 }
+                 *dest = (gb->lcd_x == 0)? gb->background_palettes_rgb[0] : dest[-1];
++                if (gb->light) {
++                    unsigned at = gb->lcd_x + gb->current_line * WIDTH;
++                    if (gb->lcd_x == 0) {
++                        light_palette_pixel(gb, at, gb->background_palettes_data, 0);
++                    }
++                    else {
++                        light_pixel_drawn(gb, at, light_plain(gb->light)[at - 1], light_labels(gb->light)[at - 1]);
++                    }
++                }
+                 gb->lcd_x++;
+ 
+             }
+@@ -2237,6 +2339,9 @@ skip_slow_mode_3:
+         GB_STAT_update(gb);
+         GB_SLEEP(gb, display, 29, 12); /* Writing to LYC during this period on a CGB has side effects */
+         GB_SLEEP(gb, display, 17, LINE_LENGTH - 24);
++        if (GB_is_light_enabled(gb)) {
++            GB_light_next(gb);
++        }
+         
+         
+         gb->current_line = 0;
+diff --git a/Core/display.h b/Core/display.h
+index b333df0..10999b2 100644
+--- a/Core/display.h
++++ b/Core/display.h
+@@ -28,7 +28,7 @@ typedef uint32_t (*GB_rgb_encode_callback_t)(GB_gameboy_t *gb, uint8_t r, uint8_
+ 
+ typedef struct {
+     uint8_t pixel; // Color, 0-3
+-    uint8_t palette; // Palette, 0 - 7 (CGB); 0-1 in DMG (or just 0 for BG)
++    uint8_t palette; // Palette, 0 - 7 (CGB); 0-1 in DMG (or just 0 for BG). Bit 3 is attribute bit 4, for the light part
+     uint8_t priority; // Object priority – 0 in DMG, OAM index in CGB
+     bool bg_priority; // For object FIFO – the BG priority bit. For the BG FIFO – the CGB attributes priority bit
+ } GB_fifo_item_t;
+@@ -46,6 +46,7 @@ internal void GB_palette_changed(GB_gameboy_t *gb, bool background_palette, uint
+ internal void GB_STAT_update(GB_gameboy_t *gb);
+ internal void GB_lcd_off(GB_gameboy_t *gb);
+ internal void GB_display_vblank(GB_gameboy_t *gb, GB_vblank_type_t type);
++internal uint32_t GB_convert_rgb18(GB_gameboy_t *gb, uint8_t r, uint8_t g, uint8_t b); // 6 bits a channel
+ internal void GB_update_wx_glitch(GB_gameboy_t *gb);
+ internal void GB_update_dmg_palette(GB_gameboy_t *gb);
+ #define GB_display_sync(gb) GB_display_run(gb, 0, true)
+diff --git a/Core/gb.c b/Core/gb.c
+index e6d6c12..e312d31 100644
+--- a/Core/gb.c
++++ b/Core/gb.c
+@@ -218,6 +218,7 @@ void GB_free(GB_gameboy_t *gb)
+     if (gb->sgb) {
+         free(gb->sgb);
+     }
++    GB_light_free(gb);
+ #ifndef GB_DISABLE_DEBUGGER
+     GB_debugger_clear_symbols(gb);
+     if (gb->breakpoints) {
+@@ -1794,6 +1795,11 @@ static void GB_reset_internal(GB_gameboy_t *gb, bool quick)
+     }
+     gb->apu.apu_cycles_in_2mhz = true;
+     
++    if (gb->light) {
++        light_reset(gb->light);
++        GB_light_sync_table(gb);
++    }
++    
+     gb->magic = GB_state_magic();
+     request_boot_rom(gb);
+     GB_rewind_push(gb);
+diff --git a/Core/gb.h b/Core/gb.h
+index 8773702..5c1c543 100644
+--- a/Core/gb.h
++++ b/Core/gb.h
+@@ -41,6 +41,8 @@ extern "C" {
+ #include "rumble.h"
+ #include "workboy.h"
+ #include "random.h"
++#include "light.h"
++#include "light_unit.h"
+ 
+ #ifdef GB_INTERNAL
+ #define STRUCT_VERSION 15
+@@ -230,6 +232,10 @@ enum {
+     GB_IO_PGB        = 0x75, // Bits 0-2 control PHI, A15 and ¬CS, respectively.  Bits 4-6 control the I/O directions of bits 0-2 (0 is R, 1 is W)
+     GB_IO_PCM12      = 0x76, // Channels 1 and 2 amplitudes
+     GB_IO_PCM34      = 0x77, // Channels 3 and 4 amplitudes
++
++    /* Not on any stock console: the light part, see light_unit.h */
++    GB_IO_LTA        = 0x78, // Light table address, steps after each write to LTD. Reads as 4C
++    GB_IO_LTD        = 0x79, // Light table data. Reads as the format's number
+ };
+ 
+ static const typeof(GB_IO_PGB) __attribute__((deprecated("Use GB_IO_PGB instead"))) GB_IO_UNKNOWN5 = GB_IO_PGB;
+@@ -644,6 +650,7 @@ struct GB_gameboy_internal_s {
+         bool wy_check_scheduled;
+         bool wy_just_checked;
+         bool wx_166_interrupt_glitch;
++        uint8_t light_table[132]; // As the game wrote it
+     )
+     
+     GB_SECTION(accessory,
+@@ -674,6 +681,15 @@ struct GB_gameboy_internal_s {
+         uint8_t *vram;
+         uint8_t *mbc_ram;
+ 
++        /* Light part */
++        struct light_s *light;
++        uint32_t light_clocks; // Since the light was last given the chance to start
++        bool light_free_running;
++        bool light_table_overridden;
++        uint8_t light_override[132];
++        uint32_t *light_colors;
++        uint8_t *light_colors_known;
++
+         /* I/O */
+         uint32_t *screen;
+         uint32_t background_palettes_rgb[0x20];
+diff --git a/Core/light.c b/Core/light.c
+new file mode 100644
+index 0000000..2319292
+--- /dev/null
++++ b/Core/light.c
+@@ -0,0 +1,505 @@
++/* SPDX-License-Identifier: MIT */
++/* Copyright (C) 2026 locke-explorations */
++/* See light.h. Method: holographic radiance cascades, Freeman, Sannikov and Margel, 2025, arxiv.org/abs/2505.02041.
++
++   Numbers here are kept opened up (16 bits a channel, 1.0 = 1024) but rounded exactly as the chip stores them:
++   three 9-bit values that share one power of two. */
++#include "light.h"
++#include <stdlib.h>
++#include <string.h>
++#include <math.h>
++
++#define CW 80
++#define CH 72
++#define LEVELS 6
++#define LONG 80 /* the longest row or column of cells */
++
++/* A row or column of cells. t is how much light passes, 128 = all of it */
++typedef struct {
++    uint16_t r[LONG], g[LONG], b[LONG], t[LONG];
++} vec_t;
++
++typedef struct {
++    uint16_t c[3][CH][CW];
++} field_t;
++
++struct light_s {
++    uint8_t table[LIGHT_TABLE_SIZE]; /* from address 40 */
++    /* the picture being drawn */
++    uint16_t px[LIGHT_PIXELS];
++    uint8_t label[LIGHT_PIXELS], mark[LIGHT_PIXELS];
++    unsigned drawn, composed;
++    uint8_t last_label;
++    bool lit, was_lit;
++    uint8_t out[LIGHT_PIXELS * 3];
++    /* the light on show, and the one being worked out */
++    field_t shown, next;
++    uint32_t busy;
++    unsigned stage;
++    bool ready;
++    /* work space */
++    /* `cells` must stay the first of these */
++    vec_t cells[CH], sum[CH], t0[2][CW], rays[LEVELS][LONG * 2 + 16], pass[2][LONG + 16];
++};
++
++static inline bool is_on(const light_t *l) { return l->table[LIGHT_CONTROL - LIGHT_FIRST] & 1; }
++
++static inline uint8_t find_mark(const light_t *l, uint8_t label)
++{
++    bool second = (label & 64) && (l->table[LIGHT_CONTROL - LIGHT_FIRST] & 2);
++    return l->table[second? label & 63 : 64 + (label & 63)];
++}
++
++static uint32_t gain_table[16][32];
++static uint8_t cover_table[16], weight_table[4][8];
++static uint16_t bright_table[512];
++static bool tables_ready;
++
++static void make_tables(void)
++{
++    if (tables_ready) return;
++    for (int m = 1; m < 16; m++) {
++        for (int i = 0; i < 32; i++) {
++            uint32_t linear = (uint32_t)lround(255 * pow(i / 31.0, 2.2));
++            gain_table[m][i] = (linear * (((m & 1)? 181u : 128u) << (m >> 1)) + 128) >> 8;
++        }
++    }
++    for (int i = 0; i < 16; i++) cover_table[i] = (uint8_t)lround(128 * pow((16 - i) / 16.0, 2.4));
++    for (int i = 0; i < 512; i++) {
++        int e = i >> 5, m = i & 31;
++        double v = e == 0? m : e == 1? 32 + m : (32.5 + m) * pow(2, e - 1) - 0.5;
++        double g = round(256 * pow(v / 1024.0, 1 / 2.2));
++        bright_table[i] = (uint16_t)(g > 1023? 1023 : g);
++    }
++    for (int n = 0; n < 4; n++) {
++        double width = 1 << (n + 1);
++        for (int i = 0; i < 8; i++) {
++            if (i >= 1 << n) {
++                weight_table[n][i] = 64;
++                continue;
++            }
++            double a = atan2(4 * i - width, width), m = atan2(4 * i + 2 - width, width), z = atan2(4 * i + 4 - width, width);
++            weight_table[n][i] = (uint8_t)lround(128 * (m - a) / (z - a));
++        }
++    }
++    tables_ready = true;
++}
++
++/* ---- rounding, as the chip stores a value */
++static inline uint32_t smear(uint32_t v)
++{
++    v |= v >> 1; v |= v >> 2; v |= v >> 4; v |= v >> 8;
++    return v;
++}
++
++static inline uint32_t least(uint32_t a, uint32_t b) { return a < b? a : b; }
++
++/* Light and let-through: 7 bits a channel */
++#define ROUND_RAY(R, G, B, r_, g_, b_) do { \
++    uint32_t s_ = smear((R) | (G) | (B)), low_ = s_ >> 9, add_ = 2 * low_ + 2, top_ = s_ | 511, keep_ = ~(low_ << 2 | 3); \
++    r_ = (uint16_t)(least((R) + add_, top_) & keep_); \
++    g_ = (uint16_t)(least((G) + add_, top_) & keep_); \
++    b_ = (uint16_t)(least((B) + add_, top_) & keep_); \
++} while (0)
++
++/* Light alone: 9 bits a channel */
++#define ROUND_LIGHT(R, G, B, r_, g_, b_) do { \
++    uint32_t s_ = smear((R) | (G) | (B)), low_ = s_ >> 9, add_ = (low_ + 1) >> 1, top_ = s_ | 511; \
++    r_ = (uint16_t)(least((R) + add_, top_) & ~low_); \
++    g_ = (uint16_t)(least((G) + add_, top_) & ~low_); \
++    b_ = (uint16_t)(least((B) + add_, top_) & ~low_); \
++} while (0)
++
++static inline uint32_t clip16(uint32_t v) { return v > 65535? 65535 : v; }
++static inline uint16_t round_t(uint32_t t) { return (uint16_t)(t + (t == 64)); }
++
++static const vec_t dark = {.t = {
++    128, 128, 128, 128, 128, 128, 128, 128, 128, 128, 128, 128, 128, 128, 128, 128, 128, 128, 128, 128,
++    128, 128, 128, 128, 128, 128, 128, 128, 128, 128, 128, 128, 128, 128, 128, 128, 128, 128, 128, 128,
++    128, 128, 128, 128, 128, 128, 128, 128, 128, 128, 128, 128, 128, 128, 128, 128, 128, 128, 128, 128,
++    128, 128, 128, 128, 128, 128, 128, 128, 128, 128, 128, 128, 128, 128, 128, 128, 128, 128, 128, 128,
++}};
++
++/* v moved by `by` places. Beyond its ends there is nothing: no light, and all light passes */
++static const vec_t *moved(const vec_t *v, int by, int len, vec_t *space)
++{
++    if (!v) return &dark;
++    if (by == 0) return v;
++    if (by >= len || -by >= len) return &dark;
++    int from = by > 0? by : 0, to = by > 0? 0 : -by, n = len - (by > 0? by : -by);
++    *space = dark;
++    memcpy(space->r + to, v->r + from, n * 2);
++    memcpy(space->g + to, v->g + from, n * 2);
++    memcpy(space->b + to, v->b + from, n * 2);
++    memcpy(space->t + to, v->t + from, n * 2);
++    return space;
++}
++
++/* near + what near lets through of far, with what both let through together */
++static void through_ray(vec_t *restrict o, const vec_t *restrict x, const vec_t *restrict y)
++{
++    for (int i = 0; i < LONG; i++) {
++        uint32_t t = x->t[i];
++        uint32_t r = clip16((x->r[i] * 128u + y->r[i] * t + 64) >> 7);
++        uint32_t g = clip16((x->g[i] * 128u + y->g[i] * t + 64) >> 7);
++        uint32_t b = clip16((x->b[i] * 128u + y->b[i] * t + 64) >> 7);
++        ROUND_RAY(r, g, b, o->r[i], o->g[i], o->b[i]);
++        o->t[i] = round_t((t * y->t[i] + 64) >> 7);
++    }
++}
++
++/* the same, only the light is kept. near counts by weight/128 */
++static void through_light(vec_t *restrict o, const vec_t *restrict x, const vec_t *restrict y, uint32_t weight)
++{
++    for (int i = 0; i < LONG; i++) {
++        uint32_t t = x->t[i];
++        uint32_t r = clip16((x->r[i] * weight + y->r[i] * t + 64) >> 7);
++        uint32_t g = clip16((x->g[i] * weight + y->g[i] * t + 64) >> 7);
++        uint32_t b = clip16((x->b[i] * weight + y->b[i] * t + 64) >> 7);
++        ROUND_LIGHT(r, g, b, o->r[i], o->g[i], o->b[i]);
++    }
++}
++
++static void mix_light(vec_t *restrict o, const vec_t *x, const vec_t *y, uint32_t wx, uint32_t wy)
++{
++    for (int i = 0; i < LONG; i++) {
++        uint32_t r = clip16((x->r[i] * wx + y->r[i] * wy + 64) >> 7);
++        uint32_t g = clip16((x->g[i] * wx + y->g[i] * wy + 64) >> 7);
++        uint32_t b = clip16((x->b[i] * wx + y->b[i] * wy + 64) >> 7);
++        ROUND_LIGHT(r, g, b, o->r[i], o->g[i], o->b[i]);
++    }
++}
++
++/* light for the chip's small store, which drops one more bit of red and blue */
++static void mix_store(vec_t *restrict o, const vec_t *restrict x, const vec_t *restrict y, uint32_t wx, uint32_t wy)
++{
++    for (int i = 0; i < LONG; i++) {
++        uint32_t r = clip16((x->r[i] * wx + y->r[i] * wy + 64) >> 7);
++        uint32_t g = clip16((x->g[i] * wx + y->g[i] * wy + 64) >> 7);
++        uint32_t b = clip16((x->b[i] * wx + y->b[i] * wy + 64) >> 7);
++        uint32_t s = smear(r | g | b), low = s >> 9, add = (low + 1) >> 1, top = s | 511;
++        o->r[i] = (uint16_t)(least(r + add, top) & ~(low << 1 | 1));
++        o->g[i] = (uint16_t)(least(g + add, top) & ~low);
++        o->b[i] = (uint16_t)(least(b + add, top) & ~(low << 1 | 1));
++    }
++}
++
++static void mix_ray(vec_t *restrict o, const vec_t *x, const vec_t *y)
++{
++    for (int i = 0; i < LONG; i++) {
++        uint32_t r = (x->r[i] * 64u + y->r[i] * 64u + 64) >> 7;
++        uint32_t g = (x->g[i] * 64u + y->g[i] * 64u + 64) >> 7;
++        uint32_t b = (x->b[i] * 64u + y->b[i] * 64u + 64) >> 7;
++        ROUND_RAY(r, g, b, o->r[i], o->g[i], o->b[i]);
++        o->t[i] = x->t[i];
++    }
++}
++
++/* ---- one light picture: soften the cells, gather from four sides, soften the light */
++static void beside(vec_t *restrict o, const vec_t *v, int by)
++{
++    for (int c = 0; c < 4; c++) {
++        const uint16_t *from = c == 0? v->r : c == 1? v->g : c == 2? v->b : v->t;
++        uint16_t *to = c == 0? o->r : c == 1? o->g : c == 2? o->b : o->t;
++        if (by > 0) {
++            memcpy(to, from + 1, (CW - 1) * 2);
++            to[CW - 1] = from[CW - 1];
++        }
++        else {
++            memcpy(to + 1, from, (CW - 1) * 2);
++            to[0] = from[0];
++        }
++    }
++}
++
++static void soften(const vec_t *in, vec_t *out, bool light)
++{
++    vec_t v[2], a, b, n;
++    for (int s = 0; s <= CH; s++) {
++        const vec_t *cur = &in[s < CH? s : CH - 1], *prev = &in[s? s - 1 : 0];
++        if (light) mix_light(&v[s & 1], prev, cur, 32, 32);
++        else mix_ray(&v[s & 1], prev, cur);
++        if (!s) continue;
++        if (light) {
++            mix_light(&a, &v[s & 1], &v[~s & 1], 32, 32);
++            beside(&n, &a, 1);
++            mix_light(&b, &a, &n, 64, 64);
++            beside(&n, &b, -1);
++            mix_light(&out[s - 1], &b, &n, 64, 64);
++        }
++        else {
++            mix_ray(&a, &v[s & 1], &v[~s & 1]);
++            beside(&n, &a, 1);
++            mix_ray(&b, &a, &n);
++            beside(&n, &b, -1);
++            mix_ray(&out[s - 1], &b, &n);
++        }
++    }
++}
++
++static void stage_start(light_t *l)
++{
++    soften(l->cells, l->t0[1], false);
++    /* the same cells by column, a little coarser */
++    for (int x = 0; x < CW; x++) {
++        vec_t *o = &l->t0[0][x];
++        *o = dark;
++        for (int y = 0; y < CH; y++) {
++            const vec_t *row = &l->t0[1][y];
++            uint32_t r = row->r[x], g = row->g[x], b = row->b[x], low = smear(r | g | b) >> 9, keep = ~(low << 3 | 7);
++            r &= keep; g &= keep; b &= keep;
++            ROUND_RAY(r, g, b, o->r[y], o->g[y], o->b[y]);
++            o->t[y] = round_t(row->t[x]);
++        }
++    }
++}
++
++static inline int columns(int across, int n) { return (across + (1 << n) - 1) >> n; }
++
++static void stage_quarter(light_t *l, int quarter)
++{
++    const int across = (quarter & 1)? CH : CW, len = (quarter & 1)? CW : CH;
++    vec_t s1, s2;
++    /* Longer and longer rays, each from two shorter ones. Level n has 2^n + 1 rays a column */
++#define RAY(n, x, k) ((x) >= columns(across, n)? NULL : (n) == 0? &l->t0[quarter & 1][(quarter & 2)? across - 1 - (x) : (x)] \
++                      : &l->rays[n][(x) * ((1 << (n)) + 1) + (k)])
++    for (int n = 1; n < LEVELS; n++) {
++        int m = n - 1, half = 1 << m;
++        for (int x = 0; x < columns(across, n); x++) {
++            for (int h = 0; h <= half; h++) {
++                int v = 2 * h - half;
++                const vec_t *nc = RAY(m, 2 * x, h), *fc = RAY(m, 2 * x + 1, h);
++                if (h) {
++                    const vec_t *np = RAY(m, 2 * x, h - 1), *fp = RAY(m, 2 * x + 1, h - 1);
++                    vec_t *o = (vec_t *)RAY(n, x, 2 * h - 1), other;
++                    through_ray(o, np, moved(fc, v - 2, len, &s1));
++                    through_ray(&other, nc, moved(fp, v, len, &s2));
++                    for (int y = !(x & 1); y < LONG; y += 2) {
++                        o->r[y] = other.r[y]; o->g[y] = other.g[y]; o->b[y] = other.b[y]; o->t[y] = other.t[y];
++                    }
++                }
++                through_ray((vec_t *)RAY(n, x, 2 * h), nc, moved(fc, v, len, &s1));
++            }
++        }
++    }
++    /* From the far light inwards: light of level n from level n + 1. Level n has 2^n directions a column */
++    vec_t *far = l->pass[0], *near = l->pass[1];
++    for (int n = LEVELS - 1; n >= 0; n--) {
++        int items = 1 << n;
++        for (int x = 0; x < columns(across, n); x += 2) {
++            bool two = x + 1 < columns(across, n);
++            for (int i = 0; i < items; i++) {
++                vec_t even[2], odd[2], a, b;
++                uint32_t w = n < 4? weight_table[n][i] : 64;
++                for (int j = 0; j < 2; j++) {
++                    int e = i + j, v = 2 * e - items;
++                    uint32_t edge = (n && (e == 0 || e == items))? 64 : 128;
++                    const vec_t *ra = RAY(n, x, e), *rb = RAY(n, x + 1, e), *fn = NULL, *ff = NULL;
++                    if (n < LEVELS - 1) {
++                        fn = &far[(x >> 1) * 2 * items + 2 * i + j];
++                        if ((x >> 1) + 1 < columns(across, n + 1)) ff = &far[((x >> 1) + 1) * 2 * items + 2 * i + j];
++                    }
++                    through_ray(&a, ra, moved(rb, v, len, &s1));
++                    through_light(&b, &a, moved(ff, 2 * v, len, &s1), edge);
++                    mix_light(&even[j], &b, fn? fn : &dark, 64, 64);
++                    if (two) through_light(&odd[j], rb, moved(ff, v, len, &s1), edge);
++                }
++                mix_store(&near[x * items + i], &even[0], &even[1], w, 128 - w);
++                if (two) mix_store(&near[(x + 1) * items + i], &odd[0], &odd[1], w, 128 - w);
++            }
++        }
++        vec_t *swap = far; far = near; near = swap;
++    }
++#undef RAY
++    /* add this side to the sum, row by row */
++    for (int y = 0; y < CH; y++) {
++        vec_t row = dark;
++        for (int x = 0; x < CW; x++) {
++            int p = (quarter & 1)? y : x, q = (quarter & 1)? x : y;
++            if (quarter & 2) p = across - 1 - p;
++            row.r[x] = far[p].r[q]; row.g[x] = far[p].g[q]; row.b[x] = far[p].b[q];
++        }
++        vec_t before = quarter? l->sum[y] : dark;
++        mix_light(&l->sum[y], &before, &row, 128, 128);
++    }
++}
++
++static void stage_end(light_t *l)
++{
++    vec_t out[CH];
++    soften(l->sum, out, true);
++    for (int y = 0; y < CH; y++) {
++        memcpy(l->next.c[0][y], out[y].r, CW * 2);
++        memcpy(l->next.c[1][y], out[y].g, CW * 2);
++        memcpy(l->next.c[2][y], out[y].b, CW * 2);
++    }
++}
++
++/* The six stages take about as long as each other. A host spreads them over the pictures the chip needs */
++enum { STAGES = 6 };
++
++static void run_stages(light_t *l, unsigned until)
++{
++    for (; l->stage < until; l->stage++) {
++        if (l->stage == 0) stage_start(l);
++        else if (l->stage < STAGES - 1) stage_quarter(l, l->stage - 1);
++        else stage_end(l);
++    }
++}
++
++/* ---- from the picture to 2x2 pixel cells: how much light each gives and lets through */
++static void collect(light_t *l)
++{
++    for (int y = 0; y < CH; y++) {
++        vec_t *o = &l->cells[y];
++        for (int x = 0; x < CW; x++) {
++            unsigned at = 2 * y * LIGHT_WIDTH + 2 * x;
++            const unsigned four[4] = {at, at + 1, at + LIGHT_WIDTH, at + LIGHT_WIDTH + 1};
++            uint32_t r = 0, g = 0, b = 0, t = 2;
++            for (int k = 0; k < 4; k++) {
++                unsigned c = l->px[four[k]], m = l->mark[four[k]];
++                const uint32_t *gain = gain_table[m >> 4];
++                t += m == LIGHT_PLAIN? 128 : cover_table[m & 15];
++                r += gain[c & 31]; g += gain[(c >> 5) & 31]; b += gain[(c >> 10) & 31];
++            }
++            r = clip16(r); g = clip16(g); b = clip16(b);
++            ROUND_RAY(r, g, b, o->r[x], o->g[x], o->b[x]);
++            o->t[x] = round_t(t >> 2);
++        }
++    }
++}
++
++/* ---- light on the picture */
++static inline uint32_t brightness(uint32_t v)
++{
++    if (v < 32) return bright_table[v];
++    unsigned e = 0;
++    for (uint32_t s = v >> 5; s; s >>= 1) e++;
++    return bright_table[e << 5 | ((v >> (e - 1)) & 31)];
++}
++
++static void compose(const light_t *l, const field_t *f, const uint8_t *mark, unsigned from, unsigned until, uint8_t *out)
++{
++    static const uint8_t dither[4] = {0, 2, 3, 1};
++    const uint8_t *ambient = l->table + LIGHT_AMBIENT - LIGHT_FIRST;
++    bool on = is_on(l);
++    for (unsigned at = from; at < until; at++) {
++        unsigned x = at % LIGHT_WIDTH, y = at / LIGHT_WIDTH, c = l->px[at];
++        uint8_t *o = out + at * 3;
++        if (!on) {
++            for (int q = 0; q < 3; q++, c >>= 5) o[q] = (uint8_t)((c & 31) << 1 | (c & 31) >> 4);
++            continue;
++        }
++        unsigned cx = x >> 1, cy = y >> 1;
++        unsigned ox = (x & 1)? (cx < CW - 1? cx + 1 : cx) : (cx? cx - 1 : 0);
++        unsigned oy = (y & 1)? (cy < CH - 1? cy + 1 : cy) : (cy? cy - 1 : 0);
++        uint32_t own = mark[at] >> 4? 1024 : 0, nudge = (dither[(y & 1) << 1 | (x & 1)] * 2 + 1) * 1024;
++        for (int q = 0; q < 3; q++, c >>= 5) {
++            const uint16_t (*s)[CW] = f->c[q];
++            uint32_t v = (s[cy][cx] * 9u + s[cy][ox] * 3u + s[oy][cx] * 3u + s[oy][ox]) >> 4;
++            v = mark[at] == LIGHT_PLAIN? 1024 : clip16(v + ambient[q] * 4 + own);
++            o[q] = (uint8_t)least(((c & 31) * brightness(v) * 65 + nudge) >> 13, 63);
++        }
++    }
++}
++
++static void catch_up(light_t *l, unsigned until)
++{
++    if (l->composed >= until) return;
++    if (is_on(l)) l->lit = true;
++    compose(l, &l->shown, l->mark, l->composed, until, l->out);
++    l->composed = until;
++}
++
++/* ---- what a host calls */
++light_t *light_new(void)
++{
++    make_tables();
++    light_t *l = calloc(1, sizeof(*l));
++    return l;
++}
++
++void light_free(light_t *l) { free(l); }
++void light_reset(light_t *l) { memset(l, 0, sizeof(*l)); }
++
++void light_write(light_t *l, uint8_t address, uint8_t value)
++{
++    if (address < LIGHT_FIRST || address > LIGHT_CONTROL) return;
++    uint8_t *byte = &l->table[address - LIGHT_FIRST];
++    /* marks go with each pixel as it is drawn. The rest counts for the pixels still to come */
++    if (address >= LIGHT_AMBIENT && *byte != value) catch_up(l, l->drawn);
++    *byte = value;
++}
++
++bool light_load_table(light_t *l, const uint8_t *table, size_t size)
++{
++    if (size != LIGHT_TABLE_SIZE && size != LIGHT_SHORT_TABLE_SIZE) return false;
++    unsigned address = LIGHT_CONTROL + 1 - (unsigned)size;
++    for (unsigned a = LIGHT_FIRST; a < address; a++) light_write(l, a, 0);
++    for (; address <= LIGHT_CONTROL; address++) light_write(l, address, *(table++));
++    return true;
++}
++
++void light_pixel(light_t *l, unsigned at, uint16_t rgb15, uint8_t label)
++{
++    if (at >= LIGHT_PIXELS) return;
++    label &= LIGHT_LABELS - 1;
++    l->px[at] = rgb15 & 0x7FFF;
++    l->label[at] = l->last_label = label;
++    l->mark[at] = find_mark(l, label);
++    l->drawn = at + 1;
++}
++
++void light_blank(light_t *l, uint16_t rgb15)
++{
++    l->composed = 0;
++    for (unsigned at = 0; at < LIGHT_PIXELS; at++) light_pixel(l, at, rgb15, l->last_label);
++}
++
++void light_vblank(light_t *l)
++{
++    catch_up(l, LIGHT_PIXELS);
++    l->was_lit = l->lit;
++    l->lit = false;
++    l->drawn = l->composed = 0;
++}
++
++void light_next(light_t *l, uint32_t clocks)
++{
++    l->busy = l->busy > clocks? l->busy - clocks : 0;
++    if (l->busy) {
++        run_stages(l, STAGES);
++        return;
++    }
++    if (l->ready) {
++        run_stages(l, STAGES);
++        l->shown = l->next;
++        l->ready = false;
++    }
++    if (is_on(l)) {
++        collect(l);
++        l->stage = 0;
++        run_stages(l, STAGES / 2);
++        l->busy = LIGHT_CLOCKS;
++        l->ready = true;
++    }
++}
++
++void light_settle(const light_t *l, uint8_t *out)
++{
++    light_t *copy = malloc(sizeof(*copy));
++    if (!copy) return;
++    memcpy(copy, l, offsetof(light_t, cells));
++    for (unsigned at = 0; at < LIGHT_PIXELS; at++) copy->mark[at] = find_mark(copy, copy->label[at]);
++    collect(copy);
++    copy->stage = 0;
++    run_stages(copy, STAGES);
++    compose(copy, &copy->next, copy->mark, 0, LIGHT_PIXELS, out);
++    free(copy);
++}
++
++const uint8_t *light_table(const light_t *l) { return l->table; }
++const uint8_t *light_picture(const light_t *l) { return l->out; }
++const uint16_t *light_plain(const light_t *l) { return l->px; }
++const uint8_t *light_labels(const light_t *l) { return l->label; }
++bool light_is_lit(const light_t *l) { return l->was_lit; }
+diff --git a/Core/light.h b/Core/light.h
+new file mode 100644
+index 0000000..098355e
+--- /dev/null
++++ b/Core/light.h
+@@ -0,0 +1,71 @@
++/* SPDX-License-Identifier: MIT */
++/* Copyright (C) 2026 locke-explorations */
++/* The light part: colored light that spreads, mixes and casts soft shadows over a 160x144 Game Boy Color
++   picture. Plain C99, no dependencies, integer math only.
++
++   It gives the same picture, bit for bit, as the light block for the ModRetro Chromatic's chip.
++
++   How a host uses it:
++     light_write()   when the game writes the light table (FF79)
++     light_pixel()   for each pixel the picture unit draws
++     light_vblank()  when the picture is finished; the lit picture is then in light_picture()
++     light_next()    when the next picture is about to start, after vertical blank */
++#ifndef LIGHT_H
++#define LIGHT_H
++#include <stdint.h>
++#include <stdbool.h>
++#include <stddef.h>
++
++#ifdef __cplusplus
++extern "C" {
++#endif
++
++enum {
++    LIGHT_WIDTH = 160, LIGHT_HEIGHT = 144,
++    LIGHT_PIXELS = LIGHT_WIDTH * LIGHT_HEIGHT,
++    /* A label names the palette color a pixel came from: background palette * 4 + color, plus 32 for a sprite,
++       plus 64 if bit 4 of the tile's or sprite's attributes is set */
++    LIGHT_LABELS = 128,
++    /* The table, by address: 40-7F second set of marks (labels 64 and up, only while control bit 1 is set),
++       80-BF first set of marks, C0-C2 ambient red, green, blue, C3 control (bit 0: light on).
++       A mark is glow << 4 | cover, 0-15 each */
++    LIGHT_FIRST = 0x40, LIGHT_AMBIENT = 0xC0, LIGHT_CONTROL = 0xC3,
++    LIGHT_TABLE_SIZE = 132, LIGHT_SHORT_TABLE_SIZE = 68, /* short: from 80, no second set */
++    LIGHT_PLAIN = 0x0F,     /* a mark: shows its own color, gives, blocks and receives no light */
++    LIGHT_PRESENT = 0x4C,   /* what FF78 reads as when the light is there */
++    LIGHT_FORMAT = 1,       /* what FF79 reads as */
++    LIGHT_CLOCKS = 124823,  /* 29.76 ms at 4194304 Hz: how long the chip needs for one light picture */
++};
++
++typedef struct light_s light_t;
++
++light_t *light_new(void);
++void light_free(light_t *l);
++void light_reset(light_t *l); /* power on: empty table, no light */
++
++/* ---- the table */
++void light_write(light_t *l, uint8_t address, uint8_t value); /* one byte, at any moment, also inside a picture */
++bool light_load_table(light_t *l, const uint8_t *table, size_t size); /* a .table file: 132 or 68 bytes */
++const uint8_t *light_table(const light_t *l); /* LIGHT_TABLE_SIZE bytes, from address 40 */
++
++/* ---- the picture */
++void light_pixel(light_t *l, unsigned at, uint16_t rgb15, uint8_t label);
++void light_blank(light_t *l, uint16_t rgb15); /* a whole picture in one color, for a screen that is off */
++void light_vblank(light_t *l);
++/* At the start of line 0. Only here does the chip take up finished light and, if the light is on, start on the next.
++   So a game that switches the light on during vertical blank gets the light of the picture just shown.
++   clocks (4194304 Hz) since the last call */
++void light_next(light_t *l, uint32_t clocks);
++
++const uint8_t *light_picture(const light_t *l);  /* LIGHT_PIXELS * 3 bytes, red green blue, 0-63 each */
++const uint16_t *light_plain(const light_t *l);   /* LIGHT_PIXELS, the colors as the game drew them */
++const uint8_t *light_labels(const light_t *l);   /* LIGHT_PIXELS */
++bool light_is_lit(const light_t *l);             /* false while the last picture had the light switched off */
++
++/* The last picture again, with the present table and the light settled. Nothing else changes. */
++void light_settle(const light_t *l, uint8_t *out); /* LIGHT_PIXELS * 3 bytes */
++
++#ifdef __cplusplus
++}
++#endif
++#endif
+diff --git a/Core/light_unit.c b/Core/light_unit.c
+new file mode 100644
+index 0000000..0551657
+--- /dev/null
++++ b/Core/light_unit.c
+@@ -0,0 +1,140 @@
++/* SPDX-License-Identifier: MIT */
++/* Copyright (C) 2026 locke-explorations */
++#include <stdlib.h>
++#include <string.h>
++#include "gb.h"
++#include "light.h"
++
++void GB_set_light_enabled(GB_gameboy_t *gb, bool enabled)
++{
++    if (enabled == (gb->light != NULL)) return;
++    if (!enabled) {
++        GB_light_free(gb);
++        return;
++    }
++    gb->light = light_new();
++    GB_light_sync_table(gb);
++}
++
++bool GB_is_light_enabled(GB_gameboy_t *gb)
++{
++    return gb->light && GB_is_cgb(gb);
++}
++
++const struct light_s *GB_get_light(GB_gameboy_t *gb)
++{
++    return gb->light;
++}
++
++bool GB_set_light_table(GB_gameboy_t *gb, const uint8_t *table, size_t size)
++{
++    if (table) {
++        if (size != LIGHT_TABLE_SIZE && size != LIGHT_SHORT_TABLE_SIZE) return false;
++        memset(gb->light_override, 0, sizeof(gb->light_override));
++        memcpy(gb->light_override + sizeof(gb->light_override) - size, table, size);
++    }
++    gb->light_table_overridden = table != NULL;
++    GB_light_sync_table(gb);
++    return true;
++}
++
++internal void GB_light_sync_table(GB_gameboy_t *gb)
++{
++    _Static_assert(sizeof(gb->light_table) == LIGHT_TABLE_SIZE, "The light table's size is wrong");
++    if (!gb->light) return;
++    light_load_table(gb->light, gb->light_table_overridden? gb->light_override : gb->light_table, LIGHT_TABLE_SIZE);
++}
++
++internal void GB_light_write_register(GB_gameboy_t *gb, uint8_t reg, uint8_t value)
++{
++    if (reg == GB_IO_LTA) {
++        gb->io_registers[GB_IO_LTA] = value;
++        return;
++    }
++    uint8_t address = gb->io_registers[GB_IO_LTA]++;
++    if (address < LIGHT_FIRST || address > LIGHT_CONTROL) return;
++    gb->light_table[address - LIGHT_FIRST] = value;
++    if (!gb->light_table_overridden) {
++        light_write(gb->light, address, value);
++    }
++}
++
++internal void GB_light_vblank(GB_gameboy_t *gb, bool blank)
++{
++    if (blank) {
++        light_blank(gb->light, 0x7FFF);
++    }
++    light_vblank(gb->light);
++}
++
++internal void GB_light_next(GB_gameboy_t *gb)
++{
++    light_next(gb->light, gb->light_clocks);
++    gb->light_clocks = 0;
++    gb->light_free_running = false;
++}
++
++/* The chip starts its light at line 0. While the LCD is off it goes on at the same pace, and it falls in with the
++   LCD again one full picture after the LCD was turned on */
++internal void GB_light_run(GB_gameboy_t *gb, uint32_t clocks)
++{
++    bool lcd_on = gb->io_registers[GB_IO_LCDC] & GB_LCDC_ENABLE;
++    gb->light_clocks += clocks;
++    if (!lcd_on) {
++        gb->light_free_running = true;
++    }
++    if (gb->light_free_running && gb->light_clocks >= LCDC_PERIOD) {
++        light_next(gb->light, LCDC_PERIOD);
++        gb->light_clocks -= LCDC_PERIOD;
++        gb->light_free_running = !lcd_on;
++    }
++}
++
++/* The lit picture has 6 bits a channel. Every color it uses is converted once */
++internal void GB_light_draw(GB_gameboy_t *gb)
++{
++    if (!light_is_lit(gb->light) || !gb->screen || gb->disable_rendering) return;
++    if (!gb->light_colors) {
++        gb->light_colors = malloc(sizeof(*gb->light_colors) * 0x40000);
++        gb->light_colors_known = NULL;
++        if (!gb->light_colors) return;
++    }
++    if (!gb->light_colors_known) {
++        gb->light_colors_known = calloc(1, 0x40000 / 8);
++        if (!gb->light_colors_known) return;
++    }
++    const uint8_t *in = light_picture(gb->light);
++    uint32_t *out = gb->screen;
++    unsigned skip = 0;
++    if (gb->border_mode == GB_BORDER_ALWAYS) {
++        out += (256 - 160) / 2 + (224 - 144) / 2 * 256;
++        skip = 256 - 160;
++    }
++    for (unsigned y = 0; y < 144; y++, out += skip) {
++        for (unsigned x = 0; x < 160; x++, in += 3) {
++            unsigned index = in[0] | in[1] << 6 | in[2] << 12;
++            if (unlikely(!(gb->light_colors_known[index / 8] & (1 << (index & 7))))) {
++                gb->light_colors_known[index / 8] |= 1 << (index & 7);
++                gb->light_colors[index] = GB_convert_rgb18(gb, in[0], in[1], in[2]);
++            }
++            *(out++) = gb->light_colors[index];
++        }
++    }
++}
++
++internal void GB_light_colors_changed(GB_gameboy_t *gb)
++{
++    if (gb->light_colors_known) {
++        memset(gb->light_colors_known, 0, 0x40000 / 8);
++    }
++}
++
++internal void GB_light_free(GB_gameboy_t *gb)
++{
++    if (gb->light) light_free(gb->light);
++    if (gb->light_colors) free(gb->light_colors);
++    if (gb->light_colors_known) free(gb->light_colors_known);
++    gb->light = NULL;
++    gb->light_colors = NULL;
++    gb->light_colors_known = NULL;
++}
+diff --git a/Core/light_unit.h b/Core/light_unit.h
+new file mode 100644
+index 0000000..11b5fff
+--- /dev/null
++++ b/Core/light_unit.h
+@@ -0,0 +1,29 @@
++/* SPDX-License-Identifier: MIT */
++/* Copyright (C) 2026 locke-explorations */
++#pragma once
++#include "gb.h"
++
++/* The light part as a part of a Game Boy Color, as in the modified ModRetro Chromatic. A game that finds it
++   (FF78 reads as 4C) hands over a table of which palette colors glow and which block light; the light in the
++   picture is then real. Without it, or in a game that doesn't use it, nothing changes.
++   
++   FF78: address in the table, steps after each write to FF79. FF79: data. The table and the math are in light.h. */
++
++void GB_set_light_enabled(GB_gameboy_t *gb, bool enabled); // CGB models only, off by default
++bool GB_is_light_enabled(GB_gameboy_t *gb);
++/* A table from outside (132 or 68 bytes, a .table file), for a game that brings none. The game's own writes are
++   kept, but not used, until this is called with NULL. False if the size is wrong */
++bool GB_set_light_table(GB_gameboy_t *gb, const uint8_t *table, size_t size);
++/* The light's own view of the picture (see light.h). NULL when not enabled */
++const struct light_s *GB_get_light(GB_gameboy_t *gb);
++
++#ifdef GB_INTERNAL
++internal void GB_light_write_register(GB_gameboy_t *gb, uint8_t reg, uint8_t value);
++internal void GB_light_sync_table(GB_gameboy_t *gb);
++internal void GB_light_vblank(GB_gameboy_t *gb, bool blank);
++internal void GB_light_next(GB_gameboy_t *gb);
++internal void GB_light_run(GB_gameboy_t *gb, uint32_t clocks);
++internal void GB_light_draw(GB_gameboy_t *gb);
++internal void GB_light_colors_changed(GB_gameboy_t *gb);
++internal void GB_light_free(GB_gameboy_t *gb);
++#endif
+diff --git a/Core/memory.c b/Core/memory.c
+index 876a717..3d9901c 100644
+--- a/Core/memory.c
++++ b/Core/memory.c
+@@ -494,6 +494,7 @@ static inline void sync_ppu_if_needed(GB_gameboy_t *gb, uint8_t register_accesse
+         case GB_IO_OBPI:
+         case GB_IO_OBPD:
+         case GB_IO_OPRI:
++        case GB_IO_LTD:
+             GB_display_sync(gb);
+             break;
+     }
+@@ -737,6 +738,10 @@ static uint8_t read_high_memory(GB_gameboy_t *gb, uint16_t addr)
+                 return gb->cgb_mode? gb->io_registers[addr & 0xFF] : 0xFF;
+             case GB_IO_PGB:
+                 return GB_is_cgb(gb)? gb->io_registers[addr & 0xFF] | 0x8F : 0xFF;
++            case GB_IO_LTA:
++                return GB_is_light_enabled(gb)? LIGHT_PRESENT : 0xFF;
++            case GB_IO_LTD:
++                return GB_is_light_enabled(gb)? LIGHT_FORMAT : 0xFF;
+             default:
+                 if ((addr & 0xFF) >= GB_IO_NR10 && (addr & 0xFF) <= GB_IO_WAV_END) {
+                     return GB_apu_read(gb, addr & 0xFF);
+@@ -1455,6 +1460,12 @@ static void write_high_memory(GB_gameboy_t *gb, uint16_t addr, uint8_t value)
+ 
+                 }
+                 return;
++            case GB_IO_LTA:
++            case GB_IO_LTD:
++                if (GB_is_light_enabled(gb)) {
++                    GB_light_write_register(gb, addr & 0xFF, value);
++                }
++                return;
+             case GB_IO_WY:
+                 gb->io_registers[addr & 0xFF] = value;
+                 gb->wy_check_scheduled = true;
+diff --git a/Core/save_state.c b/Core/save_state.c
+index 04edb22..2754355 100644
+--- a/Core/save_state.c
++++ b/Core/save_state.c
+@@ -1249,6 +1249,7 @@ done:
+     save.mbc_ram_size = gb->mbc_ram_size;
+     save.accessory = gb->accessory;
+     memcpy(gb, &save, GB_SECTION_OFFSET(unsaved));
++    GB_light_sync_table(gb);
+     assert(GB_get_save_state_size(gb) == GB_get_save_state_size(&save));
+     GB_free(&save);
+     read_bess_buffer(&core.ram, file, gb->ram, gb->ram_size);

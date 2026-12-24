@@ -1,0 +1,16 @@
+reference/ours {('free/free', 'same'): 93, ('used/used', 'same'): 107, ('used/free', 'different'): 10, ('used/free', 'same'): 9, ('free/used', 'different'): 6, ('used/used', 'different'): 12, ('free/free', 'different'): 4}
+unused pads of ours with an output setting: []
+used/free only ref ((0, 67), (0, 68), (1, 48), (1, 58), (1, 60), (1, 72), (1, 114), (1, 115)) only ours ((1, 53), (1, 78)) 4 [('IOT3A', 'E15'), ('IOT9A', 'C15'), ('IOT13A', 'D15'), ('IOT19A', 'F15')]
+      {'IO_TYPE': 'PCI33', 'DRIVE': '8', 'SLEWRATE': 'FAST', 'PULLMODE': 'NONE', 'ODMUX_1': '1', 'IOB_UNKNOWN51': 'TRIMUX'} | {'DRIVE': '6', 'IO_TYPE': 'LPDDRD', 'PADDI': 'PADDI'}
+used/free only ref ((0, 43), (0, 57), (0, 58), (1, 0), (1, 1), (1, 56), (1, 57), (1, 67)) only ours ((1, 11), (1, 64)) 4 [('IOT3B', 'E16'), ('IOT9B', 'C16'), ('IOT13B', 'D16'), ('IOT19B', 'F16')]
+      {'IO_TYPE': 'PCI33', 'DRIVE': '8', 'SLEWRATE': 'FAST', 'PULLMODE': 'NONE', 'ODMUX_1': '1', 'IOB_UNKNOWN51': 'TRIMUX'} | {'DRIVE': '6', 'IO_TYPE': 'LPDDRD', 'PADDI': 'PADDI'}
+used/free only ref ((0, 43), (1, 0), (1, 1), (1, 56), (1, 57), (1, 67)) only ours ((1, 11), (1, 64)) 1 [('IOT23B', 'G16')]
+      {'IO_TYPE': 'PCI33', 'DRIVE': '8', 'SLEWRATE': 'FAST', 'PULLMODE': 'NONE', 'ODMUX': 'TRIMUX', 'PERSISTENT': 'OFF', 'IOB_UNKNOWN51': 'TRIMUX'} | {'DRIVE': '6', 'IO_TYPE': 'LPDDRD', 'PADDI': 'PADDI'}
+used/free only ref ((0, 42), (0, 47), (1, 60), (1, 67), (1, 82)) only ours ((1, 12), (1, 47), (1, 66)) 1 [('IOT31B', 'J14')]
+      {'IO_TYPE': 'PCI33', 'HYSTERESIS': 'ON', 'PULLMODE': 'DOWN', 'IOB_UNKNOWN58': '150', 'BANK_VCCIO': '1.8', 'IOB_UNKNOWN56': 'ON', 'IOB_UNKNOWN67': 'DISELMUX'} | {'DRIVE': '6', 'IO_TYPE': 'LPDDRD'}
+free/free only ref ((0, 120), (0, 121), (0, 124), (0, 125), (0, 126), (1, 135)) only ours () 1 [('IOR2A', 'no ball')]
+      {'OPENDRAIN': 'OFF', 'IO_TYPE': 'LPDDRD', 'DRIVE': '2', 'PADDI': 'PADDI'} | {}
+free/free only ref ((0, 121), (0, 124), (0, 126), (1, 135)) only ours () 1 [('IOR4A', 'no ball')]
+      {'IO_TYPE': 'PCI33', 'OPENDRAIN': 'OFF', 'DRIVE': '8'} | {}
+free/free only ref ((3, 15),) only ours ((3, 0), (3, 2), (4, 13)) 2 [('IOL18B', 'A12'), ('IOL25B', 'A10')]
+      {'IO_TYPE': 'SSTL135D_I', 'IOB_UNKNOWN58': '150', 'BANK_VCCIO': '1.8', 'IOB_UNKNOWN56': 'ON'} | {'DRIVE': '6', 'IO_TYPE': 'LPDDRD'}

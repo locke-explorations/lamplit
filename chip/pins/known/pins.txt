@@ -1,0 +1,97 @@
+A11 IOL23B ref ('usb_dxn_io', '-') | ours ('usb_d_p', 'IO_TYPE=LVCMOS33 PULL_MODE=NONE')
+    only ref [(0, 0), (0, 7), (0, 9), (2, 7), (2, 11), (3, 15), (4, 10), (4, 13), (4, 14)] {'ODMUX': 'TRIMUX', 'IO_TYPE': 'MIPI_CPHY', 'DRIVE': '2', 'SLEWRATE': 'FAST', 'PERSISTENT': 'OFF', 'IOB_UNKNOWN51': 'TRIMUX', 'IOB_GW5_ADC_DYN_IN': 'ENABLE'}
+    only ours [(1, 3), (4, 3), (10, 4), (11, 13)] {'IO_TYPE': 'PCI33', 'HYSTERESIS': 'ON', 'IOB_UNKNOWN58': '150', 'BANK_VCCIO': '1.8', 'IOB_UNKNOWN56': 'ON', 'IOB_UNKNOWN67': 'DISELMUX'}
+A13 IOL16B ref ('usb_term_dp_io', 'IO_TYPE=LVCMOS33 PULL_MODE=NONE DRIVE=4') | ours ('usb_fs_dp', 'IO_TYPE=LVCMOS33 PULL_MODE=NONE')
+    only ref [(0, 0), (0, 9), (2, 7), (4, 10), (4, 14)] {'SLEWRATE': 'FAST', 'ODMUX': 'TRIMUX', 'PERSISTENT': 'OFF', 'IOB_UNKNOWN51': 'TRIMUX'}
+    only ours [(3, 10), (4, 3), (10, 11), (11, 13)] {'IO_TYPE': 'PCI33', 'HYSTERESIS': 'ON', 'OPENDRAIN': 'OFF'}
+A15 IOL7A ref ('SCL', 'IO_TYPE=LVCMOS33 DRIVE=16 PULL_MODE=UP') | ours ('i2c_scl', 'IO_TYPE=LVCMOS33 PULL_MODE=UP')
+    only ref [(0, 5)] {'PULLMODE': 'NONE'}
+    only ours [] {}
+A9 IOL29B ref ('usb_term_dn_io', 'IO_TYPE=LVCMOS33 PULL_MODE=NONE DRIVE=4') | ours ('usb_fs_dn', 'IO_TYPE=LVCMOS33 PULL_MODE=NONE')
+    only ref [(0, 0), (0, 9), (2, 7), (4, 10), (4, 14)] {'SLEWRATE': 'FAST', 'ODMUX': 'TRIMUX', 'PERSISTENT': 'OFF', 'IOB_UNKNOWN51': 'TRIMUX'}
+    only ours [(3, 10), (4, 3), (10, 11), (11, 13)] {'IO_TYPE': 'PCI33', 'HYSTERESIS': 'ON', 'OPENDRAIN': 'OFF'}
+B10 IOL25A ref ('usb_rxdn_i', 'IO_TYPE=LVDS25 PULL_MODE=NONE DRIVE=OFF BANK_VCCIO=3.3') | ours ('usb_se_dn', 'IO_TYPE=LVCMOS33 PULL_MODE=NONE')
+    only ref [(0, 2), (1, 2), (2, 13)] {'IO_TYPE': 'SSTL135D_I', 'IOB_GW5_ADC_DYN_IN': 'ENABLE'}
+    only ours [(0, 8), (1, 7), (10, 9)] {'IO_TYPE': 'PCI33', 'HYSTERESIS': 'ON', 'IOB_UNKNOWN67': 'DISELMUX'}
+B11 IOL23A ref ('usb_dxp_io', 'IO_TYPE=LVCMOS33D PULL_MODE=NONE DRIVE=2') | ours ('usb_d_p', 'IO_TYPE=LVCMOS33 PULL_MODE=NONE')
+    only ref [(0, 2), (1, 2), (2, 2), (2, 5), (2, 11), (2, 13), (4, 12), (10, 3), (10, 5)] {'IO_TYPE': 'SSTL135D_I', 'DRIVE': '2', 'SLEWRATE': 'FAST', 'ODMUX': 'TRIMUX', 'PERSISTENT': 'OFF', 'IOB_UNKNOWN51': 'TRIMUX', 'IOB_GW5_ADC_DYN_IN': 'ENABLE'}
+    only ours [(0, 8), (1, 1), (1, 7), (10, 9)] {'IO_TYPE': 'PCI33', 'HYSTERESIS': 'ON', 'IOB_UNKNOWN58': '150', 'BANK_VCCIO': '1.8', 'IOB_UNKNOWN56': 'ON', 'IOB_UNKNOWN67': 'DISELMUX'}
+B12 IOL18A ref ('usb_rxdp_i', 'IO_TYPE=LVDS25 PULL_MODE=NONE DRIVE=OFF') | ours ('usb_se_dp', 'IO_TYPE=LVCMOS33 PULL_MODE=NONE')
+    only ref [(0, 2), (1, 2), (2, 13)] {'IO_TYPE': 'SSTL135D_I', 'IOB_GW5_ADC_DYN_IN': 'ENABLE'}
+    only ours [(0, 8), (1, 7), (10, 9)] {'IO_TYPE': 'PCI33', 'HYSTERESIS': 'ON', 'IOB_UNKNOWN67': 'DISELMUX'}
+B13 IOL16A ref ('usb_pullup_en_o', 'IO_TYPE=LVCMOS33 PULL_MODE=NONE DRIVE=4') | ours ('usb_pullup', 'IO_TYPE=LVCMOS33 PULL_MODE=NONE')
+    only ref [(2, 2), (2, 11), (4, 12), (10, 3), (10, 5)] {'SLEWRATE': 'FAST', 'ODMUX': 'TRIMUX', 'PERSISTENT': 'OFF', 'IOB_UNKNOWN51': 'TRIMUX'}
+    only ours [(0, 8), (1, 3), (1, 7), (2, 4), (10, 9)] {'IO_TYPE': 'PCI33', 'HYSTERESIS': 'ON', 'IOB_UNKNOWN67': 'DISELMUX', 'OPENDRAIN': 'OFF'}
+B14 IOL9A ref ('SDA', 'IO_TYPE=LVCMOS33 DRIVE=16 PULL_MODE=UP') | ours ('i2c_sda', 'IO_TYPE=LVCMOS33 PULL_MODE=UP')
+    only ref [(0, 5)] {'PULLMODE': 'NONE'}
+    only ours [] {}
+C11 IOL21A ref None | ours ('cart_ctrl_oe', 'IO_TYPE=LVCMOS33')
+    only ref [(1, 1), (2, 4)] {'DRIVE': '6', 'IO_TYPE': 'LPDDRD', 'PADDI': 'PADDI'}
+    only ours [(0, 5), (2, 2), (2, 11), (4, 12), (10, 3), (10, 5), (10, 13), (11, 12)] {'IO_TYPE': 'PCI33', 'DRIVE': '8', 'SLEWRATE': 'FAST', 'PULLMODE': 'NONE', 'ODMUX_1': '1', 'IOB_UNKNOWN51': 'TRIMUX'}
+C15 IOT9A ref ('HDMI_CLK_P', 'IO_TYPE=LVCMOS33 PULL_MODE=NONE') | ours None
+    only ref [(0, 67), (0, 68), (1, 48), (1, 58), (1, 60), (1, 72), (1, 114), (1, 115)] {'IO_TYPE': 'PCI33', 'DRIVE': '8', 'SLEWRATE': 'FAST', 'PULLMODE': 'NONE', 'ODMUX_1': '1', 'IOB_UNKNOWN51': 'TRIMUX'}
+    only ours [(1, 53), (1, 78)] {'DRIVE': '6', 'IO_TYPE': 'LPDDRD', 'PADDI': 'PADDI'}
+C16 IOT9B ref ('HDMI_CLK_N', 'IO_TYPE=LVCMOS33 PULL_MODE=NONE') | ours None
+    only ref [(0, 43), (0, 57), (0, 58), (1, 0), (1, 1), (1, 56), (1, 57), (1, 67)] {'IO_TYPE': 'PCI33', 'DRIVE': '8', 'SLEWRATE': 'FAST', 'PULLMODE': 'NONE', 'ODMUX_1': '1', 'IOB_UNKNOWN51': 'TRIMUX'}
+    only ours [(1, 11), (1, 64)] {'DRIVE': '6', 'IO_TYPE': 'LPDDRD', 'PADDI': 'PADDI'}
+D15 IOT13A ref ('HDMI_D_N[0]', 'IO_TYPE=LVCMOS33 PULL_MODE=NONE') | ours None
+    only ref [(0, 67), (0, 68), (1, 48), (1, 58), (1, 60), (1, 72), (1, 114), (1, 115)] {'IO_TYPE': 'PCI33', 'DRIVE': '8', 'SLEWRATE': 'FAST', 'PULLMODE': 'NONE', 'ODMUX_1': '1', 'IOB_UNKNOWN51': 'TRIMUX'}
+    only ours [(1, 53), (1, 78)] {'DRIVE': '6', 'IO_TYPE': 'LPDDRD', 'PADDI': 'PADDI'}
+D16 IOT13B ref ('HDMI_D_P[0]', 'IO_TYPE=LVCMOS33 PULL_MODE=NONE') | ours None
+    only ref [(0, 43), (0, 57), (0, 58), (1, 0), (1, 1), (1, 56), (1, 57), (1, 67)] {'IO_TYPE': 'PCI33', 'DRIVE': '8', 'SLEWRATE': 'FAST', 'PULLMODE': 'NONE', 'ODMUX_1': '1', 'IOB_UNKNOWN51': 'TRIMUX'}
+    only ours [(1, 11), (1, 64)] {'DRIVE': '6', 'IO_TYPE': 'LPDDRD', 'PADDI': 'PADDI'}
+E15 IOT3A ref ('HDMI_D_N[1]', 'IO_TYPE=LVCMOS33 PULL_MODE=NONE') | ours None
+    only ref [(0, 67), (0, 68), (1, 48), (1, 58), (1, 60), (1, 72), (1, 114), (1, 115)] {'IO_TYPE': 'PCI33', 'DRIVE': '8', 'SLEWRATE': 'FAST', 'PULLMODE': 'NONE', 'ODMUX_1': '1', 'IOB_UNKNOWN51': 'TRIMUX'}
+    only ours [(1, 53), (1, 78)] {'DRIVE': '6', 'IO_TYPE': 'LPDDRD', 'PADDI': 'PADDI'}
+E16 IOT3B ref ('HDMI_D_P[1]', 'IO_TYPE=LVCMOS33 PULL_MODE=NONE') | ours None
+    only ref [(0, 43), (0, 57), (0, 58), (1, 0), (1, 1), (1, 56), (1, 57), (1, 67)] {'IO_TYPE': 'PCI33', 'DRIVE': '8', 'SLEWRATE': 'FAST', 'PULLMODE': 'NONE', 'ODMUX_1': '1', 'IOB_UNKNOWN51': 'TRIMUX'}
+    only ours [(1, 11), (1, 64)] {'DRIVE': '6', 'IO_TYPE': 'LPDDRD', 'PADDI': 'PADDI'}
+F15 IOT19A ref ('HDMI_D_P[2]', 'IO_TYPE=LVCMOS33 PULL_MODE=NONE') | ours None
+    only ref [(0, 67), (0, 68), (1, 48), (1, 58), (1, 60), (1, 72), (1, 114), (1, 115)] {'IO_TYPE': 'PCI33', 'DRIVE': '8', 'SLEWRATE': 'FAST', 'PULLMODE': 'NONE', 'ODMUX_1': '1', 'IOB_UNKNOWN51': 'TRIMUX'}
+    only ours [(1, 53), (1, 78)] {'DRIVE': '6', 'IO_TYPE': 'LPDDRD', 'PADDI': 'PADDI'}
+F16 IOT19B ref ('HDMI_D_N[2]', 'IO_TYPE=LVCMOS33 PULL_MODE=NONE') | ours None
+    only ref [(0, 43), (0, 57), (0, 58), (1, 0), (1, 1), (1, 56), (1, 57), (1, 67)] {'IO_TYPE': 'PCI33', 'DRIVE': '8', 'SLEWRATE': 'FAST', 'PULLMODE': 'NONE', 'ODMUX_1': '1', 'IOB_UNKNOWN51': 'TRIMUX'}
+    only ours [(1, 11), (1, 64)] {'DRIVE': '6', 'IO_TYPE': 'LPDDRD', 'PADDI': 'PADDI'}
+G16 IOT23B ref ('HDMI_SBU2_CEC', '-') | ours None
+    only ref [(0, 43), (1, 0), (1, 1), (1, 56), (1, 57), (1, 67)] {'IO_TYPE': 'PCI33', 'DRIVE': '8', 'SLEWRATE': 'FAST', 'PULLMODE': 'NONE', 'ODMUX': 'TRIMUX', 'PERSISTENT': 'OFF', 'IOB_UNKNOWN51': 'TRIMUX'}
+    only ours [(1, 11), (1, 64)] {'DRIVE': '6', 'IO_TYPE': 'LPDDRD', 'PADDI': 'PADDI'}
+J14 IOT31B ref ('HDMI_SBU1_HPD', 'IO_TYPE=LVCMOS33 PULL_MODE=DOWN') | ours None
+    only ref [(0, 42), (0, 47), (1, 60), (1, 67), (1, 82)] {'IO_TYPE': 'PCI33', 'HYSTERESIS': 'ON', 'PULLMODE': 'DOWN', 'IOB_UNKNOWN58': '150', 'BANK_VCCIO': '1.8', 'IOB_UNKNOWN56': 'ON', 'IOB_UNKNOWN67': 'DISELMUX'}
+    only ours [(1, 12), (1, 47), (1, 66)] {'DRIVE': '6', 'IO_TYPE': 'LPDDRD'}
+K11 IOT48B ref None | ours ('power_chg_en', 'IO_TYPE=LVCMOS33')
+    only ref [(1, 11), (1, 64)] {'DRIVE': '6', 'IO_TYPE': 'LPDDRD', 'PADDI': 'PADDI'}
+    only ours [(0, 43), (0, 57), (0, 58), (1, 0), (1, 1), (1, 56), (1, 57), (1, 67)] {'IO_TYPE': 'PCI33', 'DRIVE': '8', 'SLEWRATE': 'FAST', 'PULLMODE': 'NONE', 'ODMUX_1': '1', 'IOB_UNKNOWN51': 'TRIMUX'}
+L8 IOR9A ref None | ours ('link_sd_dir', 'IO_TYPE=LVCMOS33')
+    only ref [(1, 134), (2, 131)] {'DRIVE': '6', 'IO_TYPE': 'LPDDRD', 'PADDI': 'PADDI'}
+    only ours [(0, 130), (2, 124), (2, 133), (4, 123), (10, 122), (10, 130), (10, 132), (11, 123)] {'IO_TYPE': 'PCI33', 'DRIVE': '8', 'SLEWRATE': 'FAST', 'PULLMODE': 'NONE', 'ODMUX_1': '1', 'IOB_UNKNOWN51': 'TRIMUX'}
+M12 IOT54B ref None | ours ('cart_pwr_en', 'IO_TYPE=LVCMOS33')
+    only ref [(1, 11), (1, 64)] {'DRIVE': '6', 'IO_TYPE': 'LPDDRD', 'PADDI': 'PADDI'}
+    only ours [(0, 43), (0, 57), (0, 58), (1, 0), (1, 1), (1, 56), (1, 57), (1, 67)] {'IO_TYPE': 'PCI33', 'DRIVE': '8', 'SLEWRATE': 'FAST', 'PULLMODE': 'NONE', 'ODMUX_1': '1', 'IOB_UNKNOWN51': 'TRIMUX'}
+M8 IOR9B ref None | ours ('power_version', 'IO_TYPE=LVCMOS33 PULL_MODE=UP')
+    only ref [(3, 133), (3, 135), (4, 122)] {'DRIVE': '6', 'IO_TYPE': 'LPDDRD'}
+    only ours [(1, 132), (4, 132), (11, 122)] {'IO_TYPE': 'PCI33', 'HYSTERESIS': 'ON', 'IOB_UNKNOWN58': '150', 'BANK_VCCIO': '1.8', 'IOB_UNKNOWN56': 'ON', 'IOB_UNKNOWN67': 'DISELMUX'}
+N6 IOR22B ref None | ours ('link_clk_dir', 'IO_TYPE=LVCMOS33')
+    only ref [(3, 125), (10, 131)] {'DRIVE': '6', 'IO_TYPE': 'LPDDRD', 'PADDI': 'PADDI'}
+    only ours [(0, 120), (0, 126), (0, 135), (1, 120), (2, 128), (4, 121), (4, 125), (11, 133)] {'IO_TYPE': 'PCI33', 'DRIVE': '8', 'SLEWRATE': 'FAST', 'PULLMODE': 'NONE', 'ODMUX_1': '1', 'IOB_UNKNOWN51': 'TRIMUX'}
+P11 IOT89B ref ('POWER_DOWN_IO', '-') | ours ('power_down_io', 'IO_TYPE=LVCMOS33')
+    only ref [(0, 43), (1, 0), (1, 1), (1, 12), (1, 47), (1, 56), (1, 57), (1, 66)] {'DRIVE': '8', 'SLEWRATE': 'FAST', 'ODMUX': 'TRIMUX', 'PERSISTENT': 'OFF', 'IOB_UNKNOWN51': 'TRIMUX'}
+    only ours [(0, 42), (1, 11), (1, 60), (1, 64), (1, 82)] {'PADDI': 'PADDI', 'HYSTERESIS': 'ON', 'IOB_UNKNOWN58': '150', 'BANK_VCCIO': '1.8', 'IOB_UNKNOWN56': 'ON', 'IOB_UNKNOWN67': 'DISELMUX'}
+R6 IOR14A ref ('LINK_CLK', 'IO_TYPE=LVCMOS33 PULL_MODE=NONE DRIVE=8') | ours ('link_clk', 'IO_TYPE=LVCMOS33')
+    only ref [(11, 133)] {'TRIMUX_PADDT': 'INV'}
+    only ours [] {}
+R7 IOR12A ref ('LINK_SD', 'IO_TYPE=LVCMOS33') | ours ('link_sd', 'IO_TYPE=LVCMOS33')
+    only ref [(1, 123), (1, 125), (2, 124), (2, 130), (2, 133), (4, 123), (10, 130), (10, 132)] {'DRIVE': '8', 'SLEWRATE': 'FAST', 'ODMUX': 'TRIMUX', 'PERSISTENT': 'OFF', 'IOB_UNKNOWN51': 'TRIMUX'}
+    only ours [(0, 127), (1, 128), (1, 134), (2, 131), (10, 126)] {'PADDI': 'PADDI', 'HYSTERESIS': 'ON', 'IOB_UNKNOWN58': '150', 'BANK_VCCIO': '1.8', 'IOB_UNKNOWN56': 'ON', 'IOB_UNKNOWN67': 'DISELMUX'}
+pins same 116 different 28
+bank (0, 0, 46) SAME
+bank (1, 0, 91) SAME
+bank (1, 1, 91) SAME
+bank (2, 9, 88) SAME
+bank (3, 35, 91) SAME
+bank (3, 36, 91) SAME
+bank (4, 36, 46) SAME
+bank (5, 36, 9) SAME
+bank (6, 18, 0) ('ref only', [(12, 81)], 'ours only', [])
+bank (7, 0, 9) SAME
+bank (10, 0, 91) SAME
+bank (11, 34, 91) SAME

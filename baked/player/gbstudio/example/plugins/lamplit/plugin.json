@@ -1,0 +1,9 @@
+{
+  "id": "lamplit",
+  "type": "enginePlugin",
+  "name": "Lamplit",
+  "author": "Lamplit",
+  "description": "Shows glowing scenes made with Lamplit's maker, for any Game Boy Color.",
+  "version": "1.0.0",
+  "gbsVersion": ">=4.3.0"
+}

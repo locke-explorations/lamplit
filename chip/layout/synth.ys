@@ -1,0 +1,7 @@
+read_verilog -sv -defer chromatix/verilog/emu/*.v chromatix/verilog/emu/*.sv chromatix/verilog/emu/CORE/*.v chromatix/verilog/emu/CORE/*.sv chromatix/verilog/Gameboy_MiSTer/rtl/hdma.v chromatix/verilog/Gameboy_MiSTer/rtl/timer.v chromatix/verilog/sim/ereg_savestatev.v
+read_verilog -sv syn/gb_vhdl.v
+read_verilog -sv chromatix/verilog/light/light_engine.v chromatix/verilog/light/light_tap.v
+read_verilog -sv build/gateware/chromatic.v
+setattr -set keep 1 t:TLVDS_IBUF_ADC
+synth_gowin -family gw5a -nolutram -nowidelut -top chromatic -json syn/demo2.json
+tee -o syn/demo2.stat stat

@@ -1,0 +1,41 @@
+--- a/apycula/bslib.py
++++ b/apycula/bslib.py
+@@ -68,13 +68,14 @@
+                 else:
+                     #print("footer:", ba)
+                     # Slots
+-                    if ba[0] == 0x6a:
++                    # (local change: memory start values are lines too and can begin with any byte)
++                    if ba[0] == 0x6a and len(ba) == 8:
+                         if ba[7] == 0xff: # start of slots
+                             continue
+                         current_slot = ba[7]
+                         #print("Slot:", current_slot)
+                         continue
+-                    if ba[0] == 0x6b and ba[1] == 0x80 and ba[2] == 0: # slot data
++                    if ba[0] == 0x6b and ba[1] == 0x80 and ba[2] == 0 and current_slot is not None: # slot data
+                         slot_size = ba[3]
+                         #print("Slot size:", slot_size)
+                         slot_bitmap = []
+@@ -82,6 +83,7 @@
+                             slot_bitmap.append([int(n, base=2) for n in byt])
+                         slot_bitmap = bitmatrix.fliplr(slot_bitmap)
+                         extra_slots[current_slot] = bitmatrix.transpose(slot_bitmap)
++                        current_slot = None
+                         #for rd in extra_slots[current_slot]:
+                         #    print(rd)
+                         continue
+@@ -89,11 +91,11 @@
+                 if not preamble and ba[0] != 0xd2: # SPI address
+                     #print("spi address", ba)
+                     crcdat.extend(ba)
+-                if not preamble and ba[0] == 0x3b: # frame count
++                if not preamble and ba[0] == 0x3b and is_hdr: # frame count
+                     frames = int.from_bytes(ba[2:], 'big')
+                     #print(f"frames:{frames}");
+                     is_hdr = False
+-                if not preamble and ba[0] == 0x06: # device ID
++                if not preamble and ba[0] == 0x06 and is_hdr: # device ID
+                     if ba == b'\x06\x00\x00\x00\x11\x00\x58\x1b':     # GW1N-9
+                         padding = 4
+                         compress_padding = 44 # <-- when using compression, the width of one row in bits must be a multiple of 64

@@ -1,0 +1,33 @@
+{
+  "_resourceType": "trigger",
+  "id": "29fbc764-a221-54f1-8133-7bdbe11d04f1",
+  "name": "Back to the lanterns",
+  "prefabId": "",
+  "_index": 4,
+  "symbol": "trigger_4",
+  "x": 0,
+  "y": 14,
+  "width": 1,
+  "height": 3,
+  "prefabScriptOverrides": {},
+  "script": [
+    {
+      "id": "40799a7c-6b7f-5ee5-940e-962a1391b314",
+      "command": "EVENT_SWITCH_SCENE",
+      "args": {
+        "sceneId": "63f47b7c-fb86-55b9-8479-7639a04765a8",
+        "x": {
+          "type": "number",
+          "value": 16
+        },
+        "y": {
+          "type": "number",
+          "value": 14
+        },
+        "direction": "left",
+        "fadeSpeed": "2"
+      }
+    }
+  ],
+  "leaveScript": []
+}

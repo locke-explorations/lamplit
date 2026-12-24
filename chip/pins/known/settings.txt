@@ -1,0 +1,4 @@
+(0, 91) 51 CFG same vendor {} ours {} []
+(18, 46) 83 GSR same vendor {} ours {} []
+(36, 91) 49 GSR same vendor {'GSRMODE': 1} ours {'GSRMODE': 1} []
+(36, 91) 49 CFG same vendor {'GWD': 4, 'GSR': 8, 'GOE': 4, 'DONE': 6, 'MSPI_AS_GPIO': 1, 'SSPI_AS_GPIO': 1, 'I2C_AS_GPIO': 1, 'CPU_AS_GPIO_25': 1} ours {'GWD': 4, 'GSR': 8, 'GOE': 4, 'DONE': 6, 'MSPI_AS_GPIO': 1, 'SSPI_AS_GPIO': 1, 'I2C_AS_GPIO': 1, 'CPU_AS_GPIO_25': 1} []

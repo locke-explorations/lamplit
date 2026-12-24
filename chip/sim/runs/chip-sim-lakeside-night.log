@@ -1,0 +1,23 @@
+frame 0, light off, light pictures up to 0.00 ms, checked 0 frames, wrong 0
+frame 9: 0 pixels
+frame 20: 0 pixels
+frame 50, light on, light pictures up to 29.74 ms, checked 24 frames, wrong 0
+frame 100, light on, light pictures up to 29.74 ms, checked 74 frames, wrong 0
+frame 150, light on, light pictures up to 29.74 ms, checked 124 frames, wrong 0
+frame 200, light on, light pictures up to 29.74 ms, checked 174 frames, wrong 0
+frame 250, light on, light pictures up to 29.74 ms, checked 224 frames, wrong 0
+frame 300, light on, light pictures up to 29.74 ms, checked 274 frames, wrong 0
+frame 350, light on, light pictures up to 29.74 ms, checked 324 frames, wrong 0
+frame 400, light on, light pictures up to 29.74 ms, checked 374 frames, wrong 0
+frame 450, light on, light pictures up to 29.74 ms, checked 424 frames, wrong 0
+frame 500, light on, light pictures up to 29.74 ms, checked 474 frames, wrong 0
+frame 550, light on, light pictures up to 29.74 ms, checked 524 frames, wrong 0
+frame 600, light on, light pictures up to 29.74 ms, checked 574 frames, wrong 0
+frame 650, light on, light pictures up to 29.74 ms, checked 624 frames, wrong 0
+frame 700, light on, light pictures up to 29.74 ms, checked 674 frames, wrong 0
+frame 750, light on, light pictures up to 29.74 ms, checked 724 frames, wrong 0
+frame 800, light on, light pictures up to 29.74 ms, checked 774 frames, wrong 0
+frame 850, light on, light pictures up to 29.74 ms, checked 824 frames, wrong 0
+frame 900, light on, light pictures up to 29.74 ms, checked 874 frames, wrong 0
+frame 950, light on, light pictures up to 29.74 ms, checked 924 frames, wrong 0
+TOTAL frames checked 973, frames with any wrong pixel 0, wrong channels 0, slowest light picture 29.74 ms

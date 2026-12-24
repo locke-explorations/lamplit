@@ -1,0 +1,92 @@
+{
+  "_resourceType": "scene",
+  "id": "63f47b7c-fb86-55b9-8479-7639a04765a8",
+  "_index": 0,
+  "type": "TOPDOWN",
+  "name": "Lanterns",
+  "symbol": "scene_lanterns",
+  "x": 120,
+  "y": 120,
+  "width": 20,
+  "height": 18,
+  "backgroundId": "0474258c-54bd-49b0-a8cc-af55fbec1abd",
+  "tilesetId": "",
+  "colorModeOverride": "none",
+  "paletteIds": [],
+  "spritePaletteIds": [],
+  "autoFadeSpeed": 1,
+  "script": [
+    {
+      "id": "1654bf8f-1a5f-5e5f-8867-2a5606df1ef6",
+      "command": "EVENT_COMMENT",
+      "args": {
+        "text": "The first time: only the big lamp is lit. The variables remember the lamps when you leave and come back."
+      }
+    },
+    {
+      "id": "820f65ff-c3a0-5feb-9fcb-0be785dd6943",
+      "command": "EVENT_IF",
+      "args": {
+        "condition": {
+          "type": "eq",
+          "valueA": {
+            "type": "variable",
+            "value": "3"
+          },
+          "valueB": {
+            "type": "number",
+            "value": 0
+          }
+        }
+      },
+      "children": {
+        "true": [
+          {
+            "id": "3867f853-9c77-5f80-9b84-6ad8821127a6",
+            "command": "EVENT_SET_VALUE",
+            "args": {
+              "variable": "3",
+              "value": {
+                "type": "number",
+                "value": 1
+              }
+            }
+          },
+          {
+            "id": "5be4d2b7-4a5b-501a-bdb6-a20f5a7d6789",
+            "command": "EVENT_SET_VALUE",
+            "args": {
+              "variable": "0",
+              "value": {
+                "type": "number",
+                "value": 3
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "333abaee-10dc-53f2-adb4-292e139f7eb4",
+      "command": "EVENT_LAMPLIT_LANTERNS",
+      "args": {
+        "lamp0": {
+          "type": "variable",
+          "value": "0"
+        },
+        "lamp1": {
+          "type": "variable",
+          "value": "1"
+        },
+        "lamp2": {
+          "type": "variable",
+          "value": "2"
+        }
+      }
+    }
+  ],
+  "playerHit1Script": [],
+  "playerHit2Script": [],
+  "playerHit3Script": [],
+  "collisions": "0f118+003c+0f14+"
+}

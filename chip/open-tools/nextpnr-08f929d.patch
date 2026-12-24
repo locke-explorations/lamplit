@@ -1,0 +1,197 @@
+diff --git a/common/kernel/timing.cc b/common/kernel/timing.cc
+index 103c375..c5159b9 100644
+--- a/common/kernel/timing.cc
++++ b/common/kernel/timing.cc
+@@ -318,8 +318,21 @@ void TimingAnalyser::setup_port_domains()
+     for (auto &dp : domain_pairs) {
+         auto &launch_data = domains.at(dp.key.launch);
+         auto &capture_data = domains.at(dp.key.capture);
+-        if (launch_data.key.clock != capture_data.key.clock)
++        if (launch_data.key.clock != capture_data.key.clock) {
++            // local change: clocks with constraints come from one PLL with aligned edges and periods that are
++            // multiples of each other, so the tightest launch to capture distance is one (half) period of the faster
++            auto con = [&](IdString c) -> delay_t {
++                auto f = ctx->nets.find(c);
++                return (f != ctx->nets.end() && f->second->clkconstr) ? f->second->clkconstr->period.minDelay() : 0;
++            };
++            delay_t pl = con(launch_data.key.clock), pc = con(capture_data.key.clock);
++            if (pl == 0 || pc == 0)
++                continue;
++            if (launch_data.key.edge != ClockEdge::RISING_EDGE) pl /= 2;
++            if (capture_data.key.edge != ClockEdge::RISING_EDGE) pc /= 2;
++            dp.period = DelayPair(std::min(pl, pc));
+             continue;
++        }
+         IdString clk = launch_data.key.clock;
+         delay_t period = ctx->getDelayFromNS(1.0e9 / ctx->setting<float>("target_freq"));
+         if (ctx->nets.count(clk)) {
+@@ -328,7 +341,9 @@ void TimingAnalyser::setup_port_domains()
+                 period = clk_net->clkconstr->period.minDelay();
+             }
+         }
+-        if (launch_data.key.edge != capture_data.key.edge)
++        if (ClockDomainKey::relaxed(launch_data.key, capture_data.key))
++            period += period / 2;
++        else if (launch_data.key.edge != capture_data.key.edge)
+             period /= 2;
+         dp.period = DelayPair(period);
+     }
+@@ -759,7 +774,7 @@ void TimingAnalyser::compute_slack()
+             if (!setup_only)
+                 pdp.second.hold_slack = arr.value.minDelay() - req.value.maxDelay() + clock_to_clock;
+             pdp.second.max_path_length = arr.path_length + req.path_length;
+-            if (dp.key.launch == dp.key.capture)
++            if (dp.period.minDelay() > 0) // local change: also between related clocks
+                 pd.worst_setup_slack = std::min(pd.worst_setup_slack, dp.period.minDelay() + pdp.second.setup_slack);
+             dp.worst_setup_slack = std::min(dp.worst_setup_slack, pdp.second.setup_slack);
+             if (!setup_only) {
+@@ -772,6 +787,11 @@ void TimingAnalyser::compute_slack()
+ 
+ void TimingAnalyser::compute_criticality()
+ {
++    // local change: measure every path against the time it has, so slow clocks with room to spare don't compete
++    float worst_ratio = 1e-6f;
++    for (auto &dp : domain_pairs)
++        if (dp.period.minDelay() > 0 && dp.worst_setup_slack != std::numeric_limits<delay_t>::max())
++            worst_ratio = std::max(worst_ratio, -float(dp.worst_setup_slack) / float(dp.period.minDelay()));
+     for (auto p : topological_order) {
+         auto &pd = ports.at(p);
+         for (auto &pdp : pd.domain_pairs) {
+@@ -780,8 +800,9 @@ void TimingAnalyser::compute_criticality()
+             if (domains.at(dp.key.launch).key.is_async() || domains.at(dp.key.capture).key.is_async())
+                 continue;
+ 
+-            float crit =
+-                    1.0f - (float(pdp.second.setup_slack) - float(dp.worst_setup_slack)) / float(-dp.worst_setup_slack);
++            if (dp.period.minDelay() <= 0)
++                continue;
++            float crit = (-float(pdp.second.setup_slack) / float(dp.period.minDelay())) / worst_ratio;
+             crit = std::min(crit, 1.0f);
+             crit = std::max(crit, 0.0f);
+             pdp.second.criticality = crit;
+@@ -1088,6 +1109,21 @@ void TimingAnalyser::build_crit_path_reports()
+ 
+     auto delay_by_domain = max_delay_by_domain_pairs();
+ 
++    // local change: every pair of clocks against the time it has
++    for (int i = 0; i < int(domain_pairs.size()); i++) {
++        auto &dp = domain_pairs.at(i);
++        auto &l = domains.at(dp.key.launch).key, &c = domains.at(dp.key.capture).key;
++        if (l.is_async() || c.is_async() || !delay_by_domain.count(i))
++            continue;
++        auto eps = get_worst_eps(i, 1);
++        auto nm = [&](const ClockDomainKey &k) {
++            return std::string(k.edge == ClockEdge::RISING_EDGE ? "rise " : "fall ") + k.clock.str(ctx) + (k.held ? " held" : "");
++        };
++        float d = ctx->getDelayNS(delay_by_domain.at(i)), a = ctx->getDelayNS(dp.period.minDelay());
++        log_info("PAIR %s | %s | %.2f | %.2f | %s | %s\n", nm(l).c_str(), nm(c).c_str(), d, a,
++                 a <= 0 ? "-" : d > a ? "SLOW" : "ok", eps.empty() ? "" : eps.at(0).cell.c_str(ctx));
++    }
++
+     for (int i = 0; i < int(domains.size()); i++) {
+         empty_clocks.insert(domains.at(i).key.clock);
+     }
+@@ -1104,7 +1140,9 @@ void TimingAnalyser::build_crit_path_reports()
+ 
+         double Fmax;
+ 
+-        if (launch.edge == capture.edge)
++        if (ClockDomainKey::relaxed(launch, capture))
++            Fmax = 1500 / ctx->getDelayNS(path_delay);
++        else if (launch.edge == capture.edge)
+             Fmax = 1000 / ctx->getDelayNS(path_delay);
+         else
+             Fmax = 500 / ctx->getDelayNS(path_delay);
+@@ -1272,13 +1310,14 @@ std::vector<CriticalPath> TimingAnalyser::get_min_delay_violations()
+ 
+ domain_id_t TimingAnalyser::domain_id(IdString cell, IdString clock_port, ClockEdge edge)
+ {
+-    return domain_id(ctx->cells.at(cell)->ports.at(clock_port).net, edge);
++    const CellInfo *ci = ctx->cells.at(cell).get();
++    return domain_id(ci->ports.at(clock_port).net, edge, ci->attrs.count(ctx->id("SLOW_EN")) != 0);
+ }
+ 
+-domain_id_t TimingAnalyser::domain_id(const NetInfo *net, ClockEdge edge)
++domain_id_t TimingAnalyser::domain_id(const NetInfo *net, ClockEdge edge, bool held)
+ {
+     NPNR_ASSERT(net != nullptr);
+-    ClockDomainKey key{net->name, edge};
++    ClockDomainKey key{net->name, edge, held};
+     auto inserted = domain_to_id.emplace(key, domains.size());
+     if (inserted.second) {
+         domains.emplace_back(key);
+diff --git a/common/kernel/timing.h b/common/kernel/timing.h
+index 5fa7c85..2f693d4 100644
+--- a/common/kernel/timing.h
++++ b/common/kernel/timing.h
+@@ -54,18 +54,27 @@ struct ClockDomainKey
+ {
+     IdString clock;
+     ClockEdge edge;
+-    ClockDomainKey(IdString clock_net, ClockEdge edge) : clock(clock_net), edge(edge) {};
++    // local change: flip-flops marked SLOW_EN hold their value unless a clock enable is on, which it never is in two
++    // clocks in a row, and it falls together with the falling-edge ones
++    bool held;
++    ClockDomainKey(IdString clock_net, ClockEdge edge, bool held = false) : clock(clock_net), edge(edge), held(held) {};
++    // from a held falling-edge flip-flop to a held rising-edge one there is a clock and a half
++    static bool relaxed(const ClockDomainKey &launch, const ClockDomainKey &capture)
++    {
++        return launch.held && capture.held && launch.clock == capture.clock &&
++               launch.edge != ClockEdge::RISING_EDGE && capture.edge == ClockEdge::RISING_EDGE;
++    }
+     // probably also need something here to deal with constraints
+     inline bool is_async() const { return clock == IdString(); }
+ 
+     inline Hasher hash_into(Hasher h) const
+     {
+         h.hash32(clock.index);
+-        h.hash32(int32_t(edge));
++        h.hash32(int32_t(edge) + (held ? 16 : 0));
+         return h;
+     }
+ 
+-    inline bool operator==(const ClockDomainKey &other) const { return (clock == other.clock) && (edge == other.edge); }
++    inline bool operator==(const ClockDomainKey &other) const { return (clock == other.clock) && (edge == other.edge) && (held == other.held); }
+ };
+ 
+ typedef int domain_id_t;
+@@ -242,7 +251,7 @@ struct TimingAnalyser
+     PortInfo &port_info(const CellPortKey &key);
+ 
+     domain_id_t domain_id(IdString cell, IdString clock_port, ClockEdge edge);
+-    domain_id_t domain_id(const NetInfo *net, ClockEdge edge);
++    domain_id_t domain_id(const NetInfo *net, ClockEdge edge, bool held = false);
+     domain_id_t domain_pair_id(domain_id_t launch, domain_id_t capture);
+ 
+     void copy_domains(const CellPortKey &from, const CellPortKey &to, bool backwards);
+diff --git a/himbaechel/uarch/gowin/gowin.cc b/himbaechel/uarch/gowin/gowin.cc
+index 315edae..773ec91 100644
+--- a/himbaechel/uarch/gowin/gowin.cc
++++ b/himbaechel/uarch/gowin/gowin.cc
+@@ -1401,6 +1401,13 @@ bool GowinImpl::slice_valid(int x, int y, int z) const
+         return false;
+     }
+ 
++    // local change: the GSR input uses the reset wire of slices 0 and 1 in its tile (GW5A-25A X89Y28), so a
++    // flip-flop with another reset there can't be routed
++    if (ff && ff->type != id_BLOCKER_FF && z < 2 && x == 89 && y == 28 && ctx->args.device.find("GW5A-EV25") == 0 &&
++        fast_cell_info.at(ff->flat_index).ff_lsr != nullptr) {
++        return false;
++    }
++
+     if (ff && ff->type != id_BLOCKER_FF) {
+         static std::vector<int> mux_z = {BelZ::MUX20_Z,     BelZ::MUX21_Z,     BelZ::MUX20_Z + 4,  BelZ::MUX23_Z,
+                                          BelZ::MUX20_Z + 8, BelZ::MUX21_Z + 8, BelZ::MUX20_Z + 12, BelZ::MUX27_Z};
+diff --git a/himbaechel/uarch/gowin/pack_iologic.cc b/himbaechel/uarch/gowin/pack_iologic.cc
+index 42d7eef..f0d7c6c 100644
+--- a/himbaechel/uarch/gowin/pack_iologic.cc
++++ b/himbaechel/uarch/gowin/pack_iologic.cc
+@@ -63,7 +63,7 @@ BelId GowinPacker::get_iologici_bel(CellInfo *iob)
+ 
+ void GowinPacker::check_iologic_placement(CellInfo &ci, Loc iob_loc, int diff /* 1 - diff */)
+ {
+-    if (ci.type.in(id_ODDR, id_ODDRC, id_IDDR, id_IDDRC, id_OSER4, id_IOLOGICI_EMPTY, id_IOLOGICO_EMPTY) || diff) {
++    if (ci.type.in(id_ODDR, id_ODDRC, id_IDDR, id_IDDRC, id_OSER4, id_IDES4, id_IOLOGICI_EMPTY, id_IOLOGICO_EMPTY) || diff) {
+         return;
+     }
+     BelId l_bel = ctx->getBelByLocation(Loc(iob_loc.x, iob_loc.y, BelZ::IOBA_Z + 1 - (iob_loc.z - BelZ::IOBA_Z)));

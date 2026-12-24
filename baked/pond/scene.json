@@ -1,0 +1,96 @@
+{
+ "name": "POND",
+ "art": "art.png",
+ "walls": "walls.png",
+ "ambient": [
+  {
+   "y": 0,
+   "color": "#605c90"
+  },
+  {
+   "y": 32,
+   "color": "#4c6098"
+  },
+  {
+   "y": 64,
+   "color": "#786488"
+  },
+  {
+   "y": 78,
+   "color": "#886280"
+  },
+  {
+   "y": 96,
+   "color": "#6c5c70"
+  },
+  {
+   "y": 112,
+   "color": "#56586c"
+  },
+  {
+   "y": 143,
+   "color": "#50506c"
+  }
+ ],
+ "haze": 0.05,
+ "ground": 128,
+ "on": [
+  true,
+  false,
+  true
+ ],
+ "levels": [
+  0,
+  0.3,
+  0.82,
+  1
+ ],
+ "bake": {
+  "tries": 10,
+  "rounds": 260
+ },
+ "lamps": [
+  {
+   "name": "amber",
+   "color": "#ffa440",
+   "power": 0.75,
+   "spots": [
+    {
+     "x": 60,
+     "y": 32,
+     "r": 3
+    }
+   ]
+  },
+  {
+   "name": "rose",
+   "color": "#ff5c74",
+   "power": 0.8,
+   "spots": [
+    {
+     "x": 128,
+     "y": 54,
+     "r": 3
+    }
+   ]
+  },
+  {
+   "name": "teal",
+   "color": "#38c8ff",
+   "power": 0.8,
+   "spots": [
+    {
+     "x": 97,
+     "y": 66,
+     "r": 2
+    }
+   ]
+  }
+ ],
+ "lake": {
+  "from": 80,
+  "lines": 32,
+  "wind": 1,
+  "front": "front.png"
+ }
+}

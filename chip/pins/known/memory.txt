@@ -1,0 +1,2 @@
+memory blocks 56 same 56 of these empty 46 different 0 []
+blocks with values that nobody asked for []

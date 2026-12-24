@@ -1,0 +1,2 @@
+# Git for Windows changes line ends unless it's told not to. That would stop the build scripts and change the checksum of the chip file in chromatic/
+* -text

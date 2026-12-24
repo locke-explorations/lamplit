@@ -1,0 +1,3700 @@
+diff --git a/chromatix.py b/chromatix.py
+index 4f3e24e..2ebfe6a 100755
+--- a/chromatix.py
++++ b/chromatix.py
+@@ -19,6 +19,7 @@ import argparse
+ from types import MethodType, SimpleNamespace
+ 
+ from migen import *
++from migen.genlib.cdc import MultiReg
+ 
+ from litex.gen import *
+ from litex.gen.genlib.cdc import BusSynchronizer
+@@ -36,6 +37,8 @@ from chromatix import Platform
+ from chromatix.gateware.crg        import CRG
+ from chromatix.gateware.sources    import add_verilog_sources
+ from chromatix.gateware.usb_device import USBDevice
++from chromatix.gateware.light      import Light
++from chromatix.gateware.psram_phy  import MemoryMarks
+ from chromatix.gateware.misc       import TickGenerator, StatusLed, ESP32Control
+ from chromatix.gateware.buttons    import Buttons, BUTTONS
+ from chromatix.gateware.debug      import DebugControl
+@@ -110,7 +113,8 @@ class BaseSoC(SoCMini):
+         debug_bridge_baudrate = 115200,
+         uvc_frames            = None,
+         with_bios             = False,
+-        with_utmi_monitor     = False):
++        with_utmi_monitor     = False,
++        with_light_demo       = False):
+         gclk_freq = int(33.55432e6 / 4)
+         pclk_freq = int(33.55432e6)
+         hclk_freq = int(33.55432e6 / 2)
+@@ -161,7 +165,6 @@ class BaseSoC(SoCMini):
+         link     = platform.request("link")
+         i2c      = platform.request("i2c")
+         usb      = platform.request("usb")
+-        hdmi     = platform.request("hdmi")
+         vbat_adc = platform.request("vbat_adc")
+         sdio_ls  = platform.request("sdio_ls")
+ 
+@@ -324,26 +327,12 @@ class BaseSoC(SoCMini):
+         self.comb += [
+             btn_menu_ored.eq(buttons.menu & ~mcu_buttons[8] & ~debug_ctrl.menu),
+             If(q_menu_init & (cart_det_sr[3:7] == 0xF),
+-                menu_gated.eq(btn_menu_ored),
++                menu_gated.eq(1 if with_light_demo else btn_menu_ored),
+             ).Else(
+                 menu_gated.eq(1),
+             ),
+         ]
+ 
+-        # HDMI Debug Signals -----------------------------------------------------------------------
+-
+-        # Route internal status signals to HDMI pads for logic-analyzer probing.
+-        self.comb += [
+-            hdmi.d_p[2].eq(lcd_on_int),
+-            hdmi.d_n[2].eq(h_draw_osd),
+-            hdmi.d_p[1].eq(lcd_off_overwrite),
+-            hdmi.d_n[1].eq(gb_lcd_on),
+-            hdmi.d_p[0].eq(gb_lcd_vsync),
+-            hdmi.d_n[0].eq(gb_lcd_mode[1]),
+-            hdmi.clk_p.eq(gb_lcd_clkena),
+-            hdmi.clk_n.eq(h_gb_write),
+-        ]
+-
+         # I2S_BCLK = menuDisabled (ESP32 menu state).
+         self.comb += i2s.bclk.eq(menu_disabled)
+ 
+@@ -409,6 +398,10 @@ class BaseSoC(SoCMini):
+             codec_ctrl.reset.eq(~crg.pll.locked),
+             codec_ctrl.mute.eq(system_control[0]),
+         ]
++        # Synchronized; until the strap is read, the board counts as revised (lowest charge current).
++        board_original = Signal()
++        self.specials += MultiReg(power.version, board_original, "hclk")
++        self.comb += codec_ctrl.revised.eq(~board_original)
+         h_headphones = codec_ctrl.gpio[1]
+ 
+         # Audio samples: Emulation (hClk) -> I2S/USB (gClk).
+@@ -425,7 +418,7 @@ class BaseSoC(SoCMini):
+             codec_i2s.enable.eq(crg.pll.locked),
+             codec_i2s.left.eq(g_left),
+             codec_i2s.right.eq(g_right),
+-            codec_i2s.mute.eq(system_control[0] | (codec_ctrl.volume > 0x76)),
++            codec_i2s.mute.eq(system_control[0] | (codec_ctrl.volume > 0x76) | power.on_fpga),
+             codec_i2s.headphones.eq(h_headphones),
+         ]
+ 
+@@ -439,6 +432,51 @@ class BaseSoC(SoCMini):
+             bus_data_width = 64       if with_bios else 32,
+             with_vcart     = with_vcart,
+         )
++        # Light engine between the core and the video pipeline.
++        self.light = light = Light(memory.light_port, memory.ctrl.dout, memrst)
++        self.comb += [
++            gb_lcd_clkena.eq(light.clkena),
++            gb_lcd_data.eq(light.data),
++            gb_lcd_mode.eq(light.mode),
++            gb_lcd_vsync.eq(light.vsync),
++            video.gb_lsb.eq(light.lsb),
++        ]
++
++        # Light demo: marks on the picture that show what the memory answers, if it doesn't work or
++        # while Start is held.
++        if with_light_demo:
++            light_busy   = Signal()
++            light_frames = Signal(8)
++            first_read   = Signal()
++            first_read_d = Signal()
++            self.sync.xclk += [
++                light_busy.eq(light.busy),
++                If(light_busy & ~light.busy, light_frames.eq(light_frames + 1)),
++                first_read_d.eq(first_read),
++            ]
++            psram = memory.psram
++            self.comb += first_read.eq(psram.fsm.ongoing("CAL-READ"))
++            start_held = Signal()
++            self.specials += MultiReg(btns.start, start_held, "xclk")
++            self.marks = marks = MemoryMarks(
++                status  = Cat(
++                    psram.ready, psram.init_error, psram.timeout, psram.underrun,
++                    memory.bist_done, memory.bist_failed, memory.retry.attempt, memory.retry.rx_sample,
++                    psram.rx_offset, psram.vendor_id, light.on,
++                    psram.density, light_frames, memory.bist.errors, Constant(1, 1),
++                ),
++                start   = first_read & ~first_read_d,
++                samples = Cat(memory.phy.dqs_i_word, *memory.phy.dq_i_words),
++                force   = start_held,
++            )
++            panel = video.panel
++            self.comb += [
++                marks.x.eq(panel.mark_x),
++                marks.y.eq(panel.mark_y),
++                marks.next.eq(panel.mark_next),
++                panel.mark_active.eq(marks.active),
++                panel.mark_color.eq(marks.color),
++            ]
+ 
+         # Virtual Cartridge (ROM/cartridge RAM in the PSRAM, loaded from the host) -----------------
+ 
+@@ -553,11 +591,16 @@ class BaseSoC(SoCMini):
+                 io_CART_RST         = cart.rst,
+                 o_CART_WR           = cart.wr,
+                 o_CART_DATA_DIR_E   = cart.data_dir_e,
++                i_CART_RESET_N      = self.crg.pll.locked,
++                i_VERSION_DET       = power.version,
++                o_CART_CTRL_OE      = cart.ctrl_oe,
++                o_CART_PWR_EN       = cart.pwr_en,
+                 # IR.
+                 i_IR_RX             = ir.rx,
+                 o_IR_LED            = ir.led,
+                 # Link Cable.
+                 io_LINK_CLK         = link.clk,
++                o_LINK_CLK_DIR_LV   = link.clk_dir,
+                 i_LINK_IN           = getattr(link, "in"),
+                 o_LINK_OUT          = link.out,
+                 # LCD Status.
+@@ -569,11 +612,15 @@ class BaseSoC(SoCMini):
+                 o_right             = right,
+                 # Game Boy LCD.
+                 i_LCD_INIT_DONE     = lcd_init_done,
+-                o_gb_lcd_clkena     = gb_lcd_clkena,
+-                o_gb_lcd_mode       = gb_lcd_mode,
++                o_gb_lcd_clkena     = light.core_clkena,
++                o_gb_lcd_mode       = light.core_mode,
+                 o_gb_lcd_on         = gb_lcd_on,
+-                o_gb_lcd_vsync      = gb_lcd_vsync,
+-                o_gb_lcd_data       = gb_lcd_data,
++                o_gb_lcd_vsync      = light.core_vsync,
++                o_gb_lcd_data       = light.core_data,
++                o_gb_lcd_tag        = light.core_tag,
++                o_lt_wr             = light.lt_wr,
++                o_lt_a              = light.lt_a,
++                o_lt_d              = light.lt_d,
+                 # Virtual Cartridge.
+                 **(dict(
+                     i_VCART_EN      = vcart.enable,
+@@ -587,6 +634,7 @@ class BaseSoC(SoCMini):
+                     o_VCART_DMA     = vcart.dma,
+                     o_VCART_RESET   = vcart.reset,
+                 ) if with_vcart else dict(
++                    p_LIGHT_DEMO    = int(with_light_demo),
+                     i_VCART_EN      = 0,
+                     i_VCART_HOLD    = 0,
+                     i_VCART_WAIT    = 0,
+@@ -594,8 +642,20 @@ class BaseSoC(SoCMini):
+                 )),
+             )
+ 
+-        # Link Port: LINK_SD not driven by emu_system_top.
+-        self.comb += link.sd.eq(0)
++        # Link Port: LINK_SD is not used. The FPGA side is never driven: on revised boards the level
++        # shifter drives it (sd_dir = 0), as in ModRetro's v18.14.
++        self.comb += link.sd_dir.eq(0)
++
++        # Charger enable (revised boards), as in ModRetro's v18.14.
++        self.comb += power.chg_en.eq(1)
++
++        # Switch off while USB still feeds the chip: look switched off (as ModRetro's appear_off).
++        appear_off = Signal(reset=1)
++        self.specials += MultiReg(power.on_fpga, appear_off, "gclk", reset=1)
++        self.comb += [
++            video.black.eq(appear_off),
++            status_led.off.eq(appear_off),
++        ]
+ 
+         # USB CDC UART: ESP32 passthrough (default), LiteX UARTBone debug bridge or BIOS console.
+         usb_uart = Record([("tx", 1), ("rx", 1), ("dtr", 1), ("rts", 1)])
+@@ -705,7 +765,7 @@ class BaseSoC(SoCMini):
+             sm_payloads.btn_left.eq(btns.dpad_left),
+             sm_payloads.btn_right.eq(btns.dpad_right),
+             sm_payloads.btn_up.eq(btns.dpad_up),
+-            sm_payloads.btn_menu.eq(menu_gated),
++            sm_payloads.btn_menu.eq(menu_gated | appear_off),
+             sm_payloads.btn_sel.eq(btns.sel),
+             sm_payloads.btn_start.eq(btns.start),
+             sm_payloads.h_headphones.eq(h_headphones),
+@@ -716,7 +776,8 @@ class BaseSoC(SoCMini):
+             sm_payloads.gpd.eq(gpd),
+             sm_payloads.tx_channel.eq(sm_bridge.tx_channel),
+             sm_payloads.tx_bytepos.eq(sm_bridge.tx_bytepos),
+-            sm_bridge.channels_new_data_valid.eq(sm_payloads.channels_new_data_valid),
++            # The light demo never talks to the ESP32, so it can't change a saved setting.
++            sm_bridge.channels_new_data_valid.eq(0 if with_light_demo else sm_payloads.channels_new_data_valid),
+             sm_bridge.tx_byte_count.eq(sm_payloads.tx_byte_count),
+             sm_bridge.tx_senddata.eq(sm_payloads.tx_senddata),
+         ]
+@@ -732,14 +793,14 @@ class BaseSoC(SoCMini):
+             sm_ctrl.btn_left.eq(btns.dpad_left),
+             sm_ctrl.btn_right.eq(btns.dpad_right),
+             sm_ctrl.btn_up.eq(btns.dpad_up),
+-            sm_ctrl.btn_menu.eq(menu_gated),
++            sm_ctrl.btn_menu.eq(menu_gated | appear_off),
+             sm_ctrl.btn_sel.eq(btns.sel),
+             sm_ctrl.btn_start.eq(btns.start),
+             # LCD.
+             menu_disabled.eq(sm_ctrl.menu_disabled),
+             lcd_backlight_init.eq(sm_ctrl.lcd_backlight_init),
+             sm_ctrl.lcd_init_done.eq(lcd_init_done & ~boot_rom_enabled),
+-            lcd.pwm.eq(sm_ctrl.lcd_pwm),
++            lcd.pwm.eq(sm_ctrl.lcd_pwm & ~appear_off),
+             # ADC.
+             battery_adc.req.eq(sm_ctrl.adc_req),
+             sm_ctrl.adc_ready.eq(battery_adc.ready),
+@@ -779,6 +840,8 @@ class BaseSoC(SoCMini):
+             sm_payloads.transmit_volt.eq(sm_ctrl.transmit_volt),
+             sm_payloads.brightness.eq(sm_ctrl.brightness),
+             sm_payloads.lowpower_backlight.eq(sm_ctrl.lowpower_backlight),
++            sm_payloads.color_temp.eq(sm_ctrl.color_temp),
++            sm_payloads.color_temp_known.eq(sm_ctrl.color_temp_known),
+         ]
+ 
+         # Debug Control Status ---------------------------------------------------------------------
+@@ -796,12 +859,6 @@ class BaseSoC(SoCMini):
+             debug_ctrl.volume.eq(codec_ctrl.volume),
+             debug_ctrl.headphones.eq(h_headphones),
+             debug_ctrl.pmic_sys_status.eq(codec_ctrl.pmic_sys_status),
+-            debug_ctrl.uvc_hbw.eq(usb_dev.uvc.hbw),
+-            debug_ctrl.uvc_frame_index.eq(usb_dev.uvc.frame_index),
+-            debug_ctrl.uvc_hbw_count.eq(usb_dev.uvc.hbw_count),
+-            debug_ctrl.uvc_frame_count.eq(usb_dev.uvc.frame_count),
+-            debug_ctrl.uvc_debug.eq(Cat(usb_dev.uvc.max_level, Constant(0, 3), usb_dev.uvc.drop_count,
+-                usb_dev.uvc.skip_count, usb_dev.uvc.start_count)),
+         ]
+ 
+ # Build --------------------------------------------------------------------------------------------
+@@ -823,6 +880,7 @@ def main():
+     parser.add_argument("--with-debug-bridge",     action="store_true",       help="Replace the USB CDC <-> ESP32 UART passthrough with a LiteX UARTBone debug bridge.")
+     parser.add_argument("--debug-bridge-baudrate", default=115200, type=int,  help="Debug bridge baudrate.")
+     parser.add_argument("--uvc-sizes",             default="320x288,160x144", help="UVC frame sizes (1st: default), ex: 160x144 or 320x288,160x144.")
++    parser.add_argument("--with-light-demo",       action="store_true",       help="Demo game built into the chip, cartridge side kept off.")
+     parser.add_argument("--with-bios",             action="store_true",       help="LiteX BIOS demo: VexRiscv SoC in place of the Game Boy core, console on USB CDC and LCD/UVC.")
+     parser.add_argument("--with-utmi-monitor",     action="store_true",       help="USB UTMI packet recorder (debug bridge).")
+     args = parser.parse_args()
+@@ -843,6 +901,7 @@ def main():
+     soc = BaseSoC(platform,
+         with_debug_bridge     = args.with_debug_bridge,
+         with_bios             = args.with_bios,
++        with_light_demo       = args.with_light_demo,
+         with_utmi_monitor     = args.with_utmi_monitor,
+         debug_bridge_baudrate = args.debug_bridge_baudrate,
+         uvc_frames            = [tuple(int(v) for v in size.split("x")) for size in args.uvc_sizes.split(",")],
+diff --git a/chromatix/gateware/codec.py b/chromatix/gateware/codec.py
+index 7a93bec..26c2673 100644
+--- a/chromatix/gateware/codec.py
++++ b/chromatix/gateware/codec.py
+@@ -110,6 +110,7 @@ class PollingMaster(LiteXModule):
+         self.reset                = Signal()
+         self.enable               = Signal()
+         self.mute                 = Signal()
++        self.revised              = Signal() # Revised board (VERSION_DET low).
+         self.i2c_busy             = Signal()
+         self.i2c_miso_data        = Signal(8)
+         self.volume               = Signal(8)
+@@ -126,7 +127,7 @@ class PollingMaster(LiteXModule):
+ 
+         # # #
+ 
+-        step       = Signal(max=13)
++        step       = Signal(max=14)
+         state      = Signal(3, reset=0)
+         tx_is_read = Signal()
+         tx_data    = Signal(8)
+@@ -138,7 +139,7 @@ class PollingMaster(LiteXModule):
+         S_WAITDONE = 3
+         S_CAPTURE  = 4
+         S_NEXT     = 5
+-        LAST_STEP  = 12
++        LAST_STEP  = 13
+ 
+         self.comb += [
+             tx_is_read.eq(1),
+@@ -153,7 +154,7 @@ class PollingMaster(LiteXModule):
+         ]
+         # Transactions (default: Codec R117 read). 0/1: Codec volume/GPIO reads, 2-7: Codec speaker/
+         # headphones routing (page 1) and software mute, 8-10: PMIC status/fault/input limit reads,
+-        # 11/12: PMIC charge current write/read.
++        # 11: PMIC charge timers write, 12/13: PMIC charge current write/read.
+         self.comb += Case(step, {
+              0: [],
+              1: [tx_reg.eq(51)],
+@@ -166,8 +167,12 @@ class PollingMaster(LiteXModule):
+              8: [tx_reg.eq(0x08), tx_addr.eq(pmic_address)],
+              9: [tx_reg.eq(0x09), tx_addr.eq(pmic_address)],
+             10: [tx_reg.eq(0x00), tx_addr.eq(pmic_address)],
+-            11: [tx_is_read.eq(0), tx_reg.eq(0x02), tx_data.eq(0x20), tx_addr.eq(pmic_address)],
+-            12: [tx_reg.eq(0x02), tx_addr.eq(pmic_address)],
++            # As in ModRetro's v18.14: watchdog off, 12-hour safety timer. The current is their value for
++            # original boards (1024 mA). Revised boards have a temperature sensor this design doesn't read,
++            # so they always get ModRetro's lowest (cold) setting (320 mA).
++            11: [tx_is_read.eq(0), tx_reg.eq(0x05), tx_data.eq(0x8C), tx_addr.eq(pmic_address)],
++            12: [tx_is_read.eq(0), tx_reg.eq(0x02), tx_data.eq(Mux(self.revised, 0x45, 0x20)), tx_addr.eq(pmic_address)],
++            13: [tx_reg.eq(0x02), tx_addr.eq(pmic_address)],
+         })
+ 
+         self.sync += [
+@@ -214,7 +219,7 @@ class PollingMaster(LiteXModule):
+                              8: [self.pmic_sys_status.eq(self.i2c_miso_data)],
+                              9: [self.new_fault.eq(self.i2c_miso_data)],
+                             10: [self.inlim.eq(self.i2c_miso_data)],
+-                            12: [self.charge_current.eq(self.i2c_miso_data)],
++                            13: [self.charge_current.eq(self.i2c_miso_data)],
+                         }),
+                         state.eq(S_NEXT),
+                     ],
+@@ -321,6 +326,7 @@ class CodecControl(LiteXModule):
+     def __init__(self, pads, sys_clk_freq, registers):
+         self.reset           = Signal()
+         self.mute            = Signal()
++        self.revised         = Signal() # Revised board (VERSION_DET low): lowest charge current.
+         self.volume          = Signal(8)
+         self.gpio            = Signal(8)
+         self.pmic_sys_status = Signal(8)
+@@ -335,6 +341,7 @@ class CodecControl(LiteXModule):
+             polling_master.reset.eq(self.reset),
+             polling_master.enable.eq(tlv320_init.done),
+             polling_master.mute.eq(self.mute),
++            polling_master.revised.eq(self.revised),
+             self.volume.eq(polling_master.volume),
+             self.gpio.eq(polling_master.gpio),
+             self.pmic_sys_status.eq(polling_master.pmic_sys_status),
+diff --git a/chromatix/gateware/crg.py b/chromatix/gateware/crg.py
+index 84dca1a..a60f065 100644
+--- a/chromatix/gateware/crg.py
++++ b/chromatix/gateware/crg.py
+@@ -44,6 +44,9 @@ class CRG(LiteXModule):
+             device     = platform.device,
+         )
+         self.comb += pll.reset.eq(0)
++        # VCO at 805.3 MHz (MDIV = 24), as in ModRetro's design. The default choice (MDIV = 32) also needs
++        # ODIV3 = 128, which the open tools' database can't encode.
++        pll.vco_freq_range = (800e6, 850e6)
+         pll.register_clkin(clk_fpga, 33.55432e6)
+         # Exact integer ratios (CLKOUT0..4 order is used by the SDC generated clocks).
+         pll.create_clkout(self.cd_fclk, 33.55432e6 * 4, with_reset=False)  # ~134.22 MHz (CLKOUT0).
+diff --git a/chromatix/gateware/light.py b/chromatix/gateware/light.py
+new file mode 100644
+index 0000000..802a5d4
+--- /dev/null
++++ b/chromatix/gateware/light.py
+@@ -0,0 +1,91 @@
++#
++# Light engine hookup: Game Boy core -> light_tap (chromatix/verilog/light) -> video pipeline.
++#
++
++from migen import *
++
++from litex.gen import *
++
++# Core pixels are 7 hClk late once lit: the line/frame signals are held back as long.
++LIGHT_DELAY = 8
++
++class Light(LiteXModule):
++    def __init__(self, port, dout, reset):
++        # Core side (hClk).
++        self.core_clkena = Signal()
++        self.core_data   = Signal(15)
++        self.core_tag    = Signal(7)
++        self.core_mode   = Signal(2)
++        self.core_vsync  = Signal()
++        self.lt_wr       = Signal()
++        self.lt_a        = Signal(8)
++        self.lt_d        = Signal(8)
++        # Video side (hClk).
++        self.clkena      = Signal()
++        self.data        = Signal(15)
++        self.lsb         = Signal(3)
++        self.mode        = Signal(2)
++        self.vsync       = Signal()
++        self.on          = Signal()
++        self.busy        = Signal() # xClk.
++
++        # # #
++
++        valid = Signal()
++        rgb   = Signal(18) # {R, G, B}.
++        self.specials += Instance("light_tap",
++            i_hclk       = ClockSignal("hclk"),
++            i_clk        = ClockSignal("xclk"),
++            i_rst        = reset,
++            i_lcd_clkena = self.core_clkena,
++            i_lcd_data   = self.core_data,
++            i_lcd_tag    = self.core_tag,
++            i_lcd_vsync  = self.core_vsync,
++            i_lt_wr      = self.lt_wr,
++            i_lt_a       = self.lt_a,
++            i_lt_d       = self.lt_d,
++            o_on         = self.on,
++            o_busy       = self.busy,
++            o_out_valid  = valid,
++            o_out_rgb    = rgb,
++            o_m_req      = port.request,
++            o_m_rnw      = port.rnw,
++            o_m_addr     = port.addr,
++            o_m_len      = port.burst_length,
++            o_m_din      = port.din,
++            i_m_wnext    = port.write_next,
++            i_m_done     = port.done,
++            i_m_dvalid   = port.dout_valid,
++            i_m_dout     = dout,
++        )
++
++        # xClk -> hClk (one pixel every 4 hClk at most).
++        toggle  = Signal()
++        rgb_x   = Signal(18)
++        self.sync.xclk += If(valid, toggle.eq(~toggle), rgb_x.eq(rgb))
++        toggles = Signal(3)
++        valid_h = Signal()
++        rgb_h   = Signal(18)
++        self.sync.hclk += [
++            toggles.eq(Cat(toggle, toggles[:2])),
++            valid_h.eq(toggles[1] ^ toggles[2]),
++            rgb_h.eq(rgb_x),
++        ]
++
++        # Line/frame signals held back as long as the pixels.
++        late = Signal(3*LIGHT_DELAY)
++        self.sync.hclk += late.eq(Cat(self.core_mode, self.core_vsync, late[:-3]))
++        self.comb += [
++            If(self.on,
++                self.clkena.eq(valid_h),
++                self.data.eq(Cat(rgb_h[13:18], rgb_h[7:12], rgb_h[1:6])),
++                self.lsb.eq(Cat(rgb_h[12], rgb_h[6], rgb_h[0])),
++                self.mode.eq(late[-3:-1]),
++                self.vsync.eq(late[-1]),
++            ).Else(
++                self.clkena.eq(self.core_clkena),
++                self.data.eq(self.core_data),
++                self.mode.eq(self.core_mode),
++                self.vsync.eq(self.core_vsync),
++            )
++        ]
+diff --git a/chromatix/gateware/memory.py b/chromatix/gateware/memory.py
+index 2754b51..059a91a 100644
+--- a/chromatix/gateware/memory.py
++++ b/chromatix/gateware/memory.py
+@@ -13,7 +13,9 @@ from litex.gen import *
+ from litex.soc.interconnect import stream
+ from litex.soc.interconnect import wishbone
+ 
+-from litex.soc.cores.ram.opi_psram import OPIPSRAMPHY, OPIPSRAMCore
++from litex.soc.cores.ram.opi_psram import OPIPSRAMCore
++
++from chromatix.gateware.psram_phy import OPIPSRAMDDRPHY, PSRAMRetry
+ 
+ # Memory Port --------------------------------------------------------------------------------------
+ 
+@@ -205,6 +207,7 @@ class PSRAMBIST(LiteXModule):
+         self.reset    = Signal()
+         self.finished = Signal()
+         self.failed   = Signal()
++        self.errors   = Signal(8) # Words that read back wrong (saturates).
+ 
+         # # #
+ 
+@@ -232,6 +235,7 @@ class PSRAMBIST(LiteXModule):
+                 din.eq(0xaa55),
+                 self.finished.eq(0),
+                 self.failed.eq(0),
++                self.errors.eq(0),
+             )
+         ]
+         for start, wait, req in [
+@@ -280,6 +284,7 @@ class PSRAMBIST(LiteXModule):
+                 ),
+                 If(ctrl.dout != din,
+                     NextValue(self.failed, 1),
++                    If(self.errors != 0xff, NextValue(self.errors, self.errors + 1)),
+                 )
+             )
+         )
+@@ -685,7 +690,7 @@ PORT_QSPI  = 1 # ESP32 QSPI writes (menu/OSD framebuffer).
+ PORT_FBRD  = 2 # Game Boy framebuffer read (previous frame, for frame blending).
+ PORT_FBWR  = 3 # Game Boy framebuffer write.
+ PORT_FBOSD = 4 # OSD framebuffer read.
+-PORT_CPU   = 5 # CPU main RAM (optional, LiteX BIOS demo).
++PORT_CPU   = 6 # CPU main RAM (optional, LiteX BIOS demo).
+ PORT_COUNT = 5
+ 
+ class MemorySystem(LiteXModule):
+@@ -731,20 +736,26 @@ class MemorySystem(LiteXModule):
+         self.cd_psram2x = ClockDomain("psram2x", reset_less=True)
+         self.comb += [
+             self.cd_psram.clk.eq(ClockSignal("xclk")),
+-            self.cd_psram.rst.eq(self.reset),
+             self.cd_psram2x.clk.eq(ClockSignal("fclk")),
+         ]
+-        self.ctrl  = ctrl  = ClockDomainsRenamer("xclk")(MultiPortRAMCtrl(nports=PORT_COUNT + with_bus + with_vcart))
++        self.ctrl  = ctrl  = ClockDomainsRenamer("xclk")(MultiPortRAMCtrl(nports=PORT_COUNT + 1 + with_bus + with_vcart))
+         cd_psram = {"sys": "psram", "sys2x": "psram2x"}
+         if psram_factory is None:
+-            self.phy   = phy   = ClockDomainsRenamer(cd_psram)(OPIPSRAMPHY(psram_pads))
++            self.phy   = phy   = ClockDomainsRenamer(cd_psram)(OPIPSRAMDDRPHY(psram_pads))
+             self.psram = psram = ClockDomainsRenamer(cd_psram)(OPIPSRAMCore(phy, PSRAM_CLK_FREQ))
++            self.retry = retry = ClockDomainsRenamer("xclk")(PSRAMRetry(self.reset, psram.init_error))
++            self.comb += [
++                phy.rx_sample.eq(retry.rx_sample),
++                self.cd_psram.rst.eq(self.reset | retry.rst),
++            ]
+         else:
+             # PSRAM model with the core native port (simulation).
++            self.comb += self.cd_psram.rst.eq(self.reset)
+             self.psram = psram = ClockDomainsRenamer(cd_psram)(psram_factory())
+         self.psram_adapter = ClockDomainsRenamer("psram")(PSRAMPortAdapter(ctrl, psram))
+         ports = ctrl.ports
+         self.comb += ctrl.reset.eq(self.reset)
++        self.light_port = ports[5]
+ 
+         # BIST -------------------------------------------------------------------------------------
+         self.bist = bist = ClockDomainsRenamer("xclk")(PSRAMBIST(ports[PORT_BIST], ctrl))
+diff --git a/chromatix/gateware/misc.py b/chromatix/gateware/misc.py
+index 68c2841..0e96c30 100644
+--- a/chromatix/gateware/misc.py
++++ b/chromatix/gateware/misc.py
+@@ -75,6 +75,7 @@ class StatusLed(LiteXModule):
+         self.yellow = Signal()
+         self.red    = Signal()
+         self.blink  = Signal()
++        self.off    = Signal()
+ 
+         # # #
+ 
+@@ -84,7 +85,7 @@ class StatusLed(LiteXModule):
+         boot_active  = Signal()
+         boot_white   = Signal()
+ 
+-        self.comb += pads.en.eq(1)
++        self.comb += pads.en.eq(~self.off)
+ 
+         self.sync += [
+             If(self.reset,
+@@ -140,17 +141,19 @@ class ESP32Control(LiteXModule):
+ 
+         en_int  = Signal(reset=1)
+         io0_int = Signal(reset=1)
++        uart_rx = Signal(reset=1) # Idle high, also while the PHY domain is in reset.
++        self.comb += uart_pads.rx.eq(uart_rx)
+ 
+         # PHY domain: UART resync + ESP32 EN/IO0 from USB DTR/RTS.
+         self.sync.phy += [
+             If(~self.usb_locked,
+                 self.usb_txd.eq(1),
+-                uart_pads.rx.eq(1),
++                uart_rx.eq(1),
+                 en_int.eq(1),
+                 io0_int.eq(1),
+             ).Else(
+                 self.usb_txd.eq(uart_pads.tx),
+-                uart_pads.rx.eq(self.usb_rxd),
++                uart_rx.eq(self.usb_rxd),
+                 en_int.eq(~self.usb_rts),
+                 io0_int.eq((self.usb_dtr == 0) & (self.usb_rts == 0)),
+             ),
+diff --git a/chromatix/gateware/psram_phy.py b/chromatix/gateware/psram_phy.py
+new file mode 100644
+index 0000000..5062d95
+--- /dev/null
++++ b/chromatix/gateware/psram_phy.py
+@@ -0,0 +1,244 @@
++#
++# OPI PSRAM pins without 4:1 serializers.
++#
++# LiteX's OPIPSRAMPHY uses one OSER4/IDES4 per pin. Each of those divides the fast clock by two on its
++# own, from the moment its reset ends, so all pins only agree if the reset reaches every pin between the
++# same two edges of the fast clock. Here a plain 2:1 step in logic feeds DDR registers (ODDR/IDDR), which
++# hold no such state: the pins can't fall out of step.
++#
++# Copyright (c) 2026 Florent Kermarrec <florent@enjoy-digital.fr> (interface and capture of OPIPSRAMPHY)
++# SPDX-License-Identifier: BSD-2-Clause
++
++from migen import *
++from migen.genlib.cdc import MultiReg
++
++from litex.gen import *
++
++class OPIPSRAMDDRPHY(LiteXModule):
++    """
++    Same interface as litex.soc.cores.ram.opi_psram.OPIPSRAMPHY. ``cd_fast`` runs at exactly twice the
++    core clock, rising with it. ``rx_sample`` is a signal: which of the two samples of a byte is taken.
++
++    Crossings between the two clocks are launched and captured half a core clock apart.
++    """
++    def __init__(self, pads, cd_fast="sys2x"):
++        # TX.
++        self.cs_n      = Signal(reset=1)
++        self.clk_en    = Signal()
++        self.dq_o      = Signal(16)
++        self.dq_oe     = Signal()
++        self.dqs_o     = Signal(2)
++        self.dqs_oe    = Signal()
++
++        # RX.
++        self.rx_en     = Signal()
++        self.rx_valid  = Signal()
++        self.rx_data   = Signal(16)
++        self.rx_sample = Signal(reset=1)
++
++        # Samples at the pins, one core clock (oldest first), for diagnosis.
++        self.dq_i_words = [Signal(4) for _ in range(8)]
++        self.dqs_i_word = Signal(4)
++
++        # # #
++
++        clk_fast  = ClockSignal(cd_fast)
++        def sync_fast(statements):
++            sync = getattr(self.sync, cd_fast)
++            sync += statements
++
++        # Half: low during the first half of a core clock, high during the second.
++        toggle   = Signal()
++        toggle_n = Signal()
++        toggles  = Signal(2)
++        half     = Signal()
++        self.cd_fast_n = ClockDomain(reset_less=True)
++        self.comb += self.cd_fast_n.clk.eq(~clk_fast)
++        self.sync           += toggle.eq(~toggle)
++        self.sync.fast_n    += toggle_n.eq(toggle)
++        sync_fast(toggles.eq(Cat(toggle_n, toggles[0])))
++        self.comb           += half.eq(toggles[0] ^ toggles[1])
++
++        # TX ---------------------------------------------------------------------------------------
++        # CLK rises after the 1st of the 4 samples and falls after the 3rd: centered on the data.
++        def tx(word, oe=None):
++            """Core clock word (4 samples, first in bit 0) -> pin (and output enable, active low)."""
++            word_r = Signal(4)
++            pair   = Signal(2)
++            second = Signal(2)
++            self.sync += word_r.eq(word)
++            sync_fast(If(half, pair.eq(second)).Else(pair.eq(word_r[0:2]), second.eq(word_r[2:4])))
++            o   = Signal()
++            oen = Signal()
++            tx  = Signal(reset=1)
++            if oe is not None:
++                oe_r = Signal()
++                self.sync += oe_r.eq(oe)
++                sync_fast(If(~half, tx.eq(~oe_r)))
++            self.specials += Instance("ODDR",
++                i_CLK = clk_fast,
++                i_D0  = pair[0],
++                i_D1  = pair[1],
++                i_TX  = tx if oe is not None else 0,
++                o_Q0  = o,
++                **({"o_Q1": oen} if oe is not None else {}),
++            )
++            return o, oen
++
++        def rx(i):
++            """Pin -> 4 samples per core clock, oldest first."""
++            now    = Signal(2)
++            before = Signal(2)
++            word   = Signal(4)
++            word_r = Signal(4)
++            self.specials += Instance("IDDR",
++                i_CLK = clk_fast,
++                i_D   = i,
++                o_Q0  = now[0],
++                o_Q1  = now[1],
++            )
++            sync_fast([
++                before.eq(now),
++                If(~half, word.eq(Cat(before, now))),
++            ])
++            self.sync += word_r.eq(word)
++            return word_r
++
++        pads_cs_n = pads.cs_n if hasattr(pads, "cs_n") else pads.ce_n
++        pads_dqs  = pads.dqs  if hasattr(pads, "dqs")  else pads.rwds
++        if hasattr(pads, "rst_n"):
++            self.comb += pads.rst_n.eq(1)
++        self.comb += pads_cs_n.eq(tx(Replicate(self.cs_n, 4))[0])
++        self.comb += pads.clk.eq(tx(Cat(Constant(0, 1), self.clk_en, self.clk_en, Constant(0, 1)))[0])
++        def bidir(pad, word, oe, samples):
++            o, oen = tx(word, oe)
++            i      = Signal()
++            self.specials += Instance("IOBUF", io_IO=pad, i_I=o, i_OEN=oen, o_O=i)
++            self.comb += samples.eq(rx(i))
++        bidir(pads_dqs, Cat(self.dqs_o[0], self.dqs_o[0], self.dqs_o[1], self.dqs_o[1]), self.dqs_oe, self.dqs_i_word)
++        for n in range(8):
++            bidir(pads.dq[n], Cat(self.dq_o[n], self.dq_o[n], self.dq_o[8 + n], self.dq_o[8 + n]), self.dq_oe, self.dq_i_words[n])
++
++        # RX ---------------------------------------------------------------------------------------
++        # Samples of the last 3 core clocks (12, oldest first): a rising edge of DQS in the middle one
++        # captures the 2 bytes that start with it.
++        dqs = [Signal(4) for _ in range(3)]
++        dq  = [[Signal(8) for _ in range(4)] for _ in range(3)]
++        self.comb += dqs[2].eq(self.dqs_i_word & Replicate(self.rx_en, 4))
++        self.comb += [dq[2][k].eq(Cat(*[self.dq_i_words[n][k] for n in range(8)])) for k in range(4)]
++        self.sync += [dqs[0].eq(dqs[1]), dqs[1].eq(dqs[2])]
++        self.sync += [dq[0][k].eq(dq[1][k]) for k in range(4)]
++        self.sync += [dq[1][k].eq(dq[2][k]) for k in range(4)]
++        dqs_window = Cat(*dqs)
++        dq_window  = dq[0] + dq[1] + dq[2]
++        self.sync += self.rx_valid.eq(0)
++        for k in range(4, 8):
++            self.sync += If(~dqs_window[k - 1] & dqs_window[k],
++                self.rx_valid.eq(1),
++                If(self.rx_sample,
++                    self.rx_data.eq(Cat(dq_window[k + 1], dq_window[k + 3])),
++                ).Else(
++                    self.rx_data.eq(Cat(dq_window[k + 0], dq_window[k + 2])),
++                )
++            )
++
++class PSRAMRetry(LiteXModule):
++    """Starts the memory again (up to 7 times) when it didn't answer correctly, with the other
++    ``rx_sample`` each time."""
++    def __init__(self, reset, error):
++        self.rst       = Signal()
++        self.attempt   = Signal(3)
++        self.rx_sample = Signal(reset=1)
++
++        # # #
++
++        wait = Signal(8)
++        self.comb += [
++            self.rst.eq(wait != 0),
++            self.rx_sample.eq(~self.attempt[0]),
++        ]
++        self.sync += [
++            If(reset,
++                wait.eq(0),
++                self.attempt.eq(0),
++            ).Elif(wait != 0,
++                wait.eq(wait + 1),
++            ).Elif(error & (self.attempt != 7),
++                wait.eq(1),
++                self.attempt.eq(self.attempt + 1),
++            )
++        ]
++
++class MemoryMarks(LiteXModule):
++    """
++    Status marks over the picture (light demo): what the memory answered. Shown while the memory isn't
++    working, or while ``force`` is set.
++
++    - Lines 0-35 and 36-71: the 9 memory pins (DQS, then DQ0 to DQ7, 4 lines each) during the first read
++      after the memory was set up, 64 samples of 2 pixels (3.7 ns each), then the next 64. Starts with
++      our own command, read back at the pins.
++    - Lines 72-79 and 80-87: 40 status bits, 8 pixels each, green for 1 and red for 0.
++    """
++    LEFT, CYCLES = 16, 128
++    def __init__(self, status, start, samples, force):
++        assert len(status) == 40
++        # gClk: position in the picture (x is taken one pixel late), color to show.
++        self.x      = Signal(8)
++        self.y      = Signal(8)
++        self.next   = Signal() # Pixel boundary.
++        self.active = Signal()
++        self.color  = Signal(18)
++
++        # # #
++
++        # xClk: the samples of the last first read.
++        mem = Memory(36, self.CYCLES)
++        wr  = mem.get_port(write_capable=True, clock_domain="xclk")
++        rd  = mem.get_port(clock_domain="gclk")
++        self.specials += mem, wr, rd
++        count = Signal(max=self.CYCLES + 1, reset=self.CYCLES)
++        self.sync.xclk += If(start, count.eq(0)).Elif(count != self.CYCLES, count.eq(count + 1))
++        self.comb += [
++            wr.adr.eq(count),
++            wr.dat_w.eq(samples),
++            wr.we.eq(count != self.CYCLES),
++        ]
++
++        # gClk.
++        bits = Signal(40)
++        show = Signal()
++        self.specials += [MultiReg(status[n], bits[n], "gclk") for n in range(40)]
++        self.specials += MultiReg(force | ~status[0] | status[1] | ~status[4] | status[5], show, "gclk")
++        sx    = Signal(8)
++        group = Signal()
++        line  = Signal(8)
++        self.comb += [
++            sx.eq(self.x - self.LEFT),
++            group.eq(self.y >= 36),
++            line.eq(Mux(group, self.y - 36, self.y)),
++            rd.adr.eq(Cat(sx[3:7], group)),
++        ]
++        # One gClk behind x, with the memory.
++        x_r, sx_r = Signal(8), Signal(8)
++        self.sync.gclk += [x_r.eq(self.x), sx_r.eq(sx)]
++        sample = Signal()
++        lanes  = Array(rd.dat_r[4*n:4*n + 4] for n in range(9))
++        nibble = Signal(4)
++        self.comb += [
++            nibble.eq(lanes[line[2:6]]),
++            sample.eq(Array(nibble[n] for n in range(4))[sx_r[1:3]]),
++        ]
++        bit = Signal()
++        self.comb += bit.eq(Array(bits[n] for n in range(40))[x_r[3:8] + Mux(self.y >= 80, 20, 0)])
++        white, yellow, blue, green, red = 0x3ffff, 0x00fff, 0x18000, 0x00fc0, 0x00020
++        self.sync.gclk += If(self.next,
++            self.active.eq(show & (self.y < 88)),
++            self.color.eq(0),
++            If(self.y < 72,
++                If((sx_r < 128) & (line[0:2] != 3),
++                    self.color.eq(Mux(sample, Mux(line[2:6] == 0, yellow, white), blue)),
++                )
++            ).Elif((x_r[0:3] != 7) & (self.y[0:3] != 7),
++                self.color.eq(Mux(bit, green, red)),
++            )
++        )
+diff --git a/chromatix/gateware/sources.py b/chromatix/gateware/sources.py
+index 0ba9e5a..a76f63f 100644
+--- a/chromatix/gateware/sources.py
++++ b/chromatix/gateware/sources.py
+@@ -14,13 +14,17 @@ VERILOG_PATH = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "ve
+ VERILOG_SOURCES = [
+     # EMU: Emulation system.
+     "emu/audio_filter.v",
++    "emu/audio_biquad_dsp.v",
++    "emu/audio_iir1_dsp.v",
+     "emu/cart.v",
++    "emu/cartridge_interface.v",
+     "emu/emu_system_top.v",
+     "emu/iir_filter.sv",
+ 
+     # EMU: Game Boy Core (modified MiSTer).
+     "emu/CORE/cheatcodes.sv",
+     "emu/CORE/dpramV.v",
++    "emu/dpram_demo.v",
+     "emu/CORE/dpram_difV.v",
+     "emu/CORE/gb.v",
+     "emu/CORE/link.v",
+@@ -43,6 +47,10 @@ VERILOG_SOURCES = [
+     "Gameboy_MiSTer/rtl/reg_savestates.vhd",
+     "Gameboy_MiSTer/rtl/hdma.v",
+     "Gameboy_MiSTer/rtl/timer.v",
++
++    # Light engine.
++    "light/light_engine.v",
++    "light/light_tap.v",
+ ]
+ 
+ def add_verilog_sources(platform):
+diff --git a/chromatix/gateware/sysmon.py b/chromatix/gateware/sysmon.py
+index 030376e..a0388c8 100644
+--- a/chromatix/gateware/sysmon.py
++++ b/chromatix/gateware/sysmon.py
+@@ -514,6 +514,8 @@ class SystemMonitorPayloads(LiteXModule):
+         self.system_control                 = Signal(16)
+         self.lowpower_backlight             = Signal()
+         self.gbc_mode                       = Signal()
++        self.color_temp                     = Signal(3)
++        self.color_temp_known               = Signal()
+         self.gpd                            = Signal(64)
+         self.tx_channel                     = Signal(max=num_channels)
+         self.tx_bytepos                     = Signal(8)
+@@ -557,7 +559,8 @@ class SystemMonitorPayloads(LiteXModule):
+                 ~self.menu_disabled,
+                 (~self.menu_disabled | self.request_version),
+                 ~self.menu_disabled,
+-                (~self.menu_disabled | self.request_system_status_extended),
++                # Not before the ESP32 sent its color warmth: it saves the value it reads back here.
++                (~self.menu_disabled | self.request_system_status_extended) & self.color_temp_known,
+                 self.request_gpd,
+             )),
+             self.tx_byte_count.eq(byte_counts[self.tx_channel]),
+@@ -595,6 +598,7 @@ class SystemMonitorPayloads(LiteXModule):
+             })],
+             8: [Case(self.tx_bytepos, {
+                 0: [self.tx_senddata.eq(Cat(self.lowpower_backlight, self.gbc_mode, Constant(0, 6)))],
++                1: [self.tx_senddata.eq(Cat(self.color_temp, Constant(0, 5)))],
+             })],
+             9: [Case(self.tx_bytepos, {
+                 0: [self.tx_senddata.eq(self.gpd[0:8])],
+@@ -687,6 +691,8 @@ class SystemMonitorControl(LiteXModule):
+         self.menu_disabled      = Signal(reset=1)
+         self.lcd_init_done      = Signal()
+         self.lcd_pwm            = Signal()
++        self.color_temp         = Signal(3)
++        self.color_temp_known   = Signal()
+         self.lcd_backlight_init = Signal()
+ 
+         # ADC.
+@@ -783,6 +789,8 @@ class SystemMonitorControl(LiteXModule):
+         self.sync += [
+             If(self.reset,
+                 self.system_control.eq(0),
++                self.color_temp.eq(0),
++                self.color_temp_known.eq(0),
+                 self.mcu_buttons.eq(0),
+                 self.request_gpd.eq(0),
+             ).Else(
+@@ -796,6 +804,15 @@ class SystemMonitorControl(LiteXModule):
+                 ),
+ 
+                 If(self.rx_data_val,
++                    # Color warmth: not applied, only kept for the status packet (as ModRetro's v18.14).
++                    If(self.rx_address == 0xe,
++                        self.color_temp_known.eq(1),
++                        If((self.rx_data[8:16] != 0) | (self.rx_data[:8] == 0),
++                            self.color_temp.eq(self.rx_data[8:16]),
++                        ).Else(
++                            self.color_temp.eq(self.rx_data[:8]),
++                        ),
++                    ),
+                     If(self.rx_address == 0xd,
+                         self.request_gpd.eq(1),
+                     ),
+diff --git a/chromatix/gateware/usb_device.py b/chromatix/gateware/usb_device.py
+index 6df38db..74d7dea 100644
+--- a/chromatix/gateware/usb_device.py
++++ b/chromatix/gateware/usb_device.py
+@@ -68,211 +68,11 @@ class USBDevice(LiteXModule):
+         # # #
+ 
+         # Clocking ---------------------------------------------------------------------------------
+-        self.cd_phy     = ClockDomain("phy")
+-        self.cd_usb_960 = ClockDomain("usb_960", reset_less=True)
+-        self.pll = pll = GW5APLL(devicename=platform.devicename, device=platform.device, name="usb_pll")
+-        pll.register_clkin(clk_24, 24e6)
+-        pll.create_clkout(self.cd_usb_960, 960e6, with_reset=False)
+-        pll.create_clkout(self.cd_phy,      60e6, with_reset=False)
+-        self.comb += [
+-            pll.reset.eq(self.reset),
+-            self.locked.eq(pll.locked),
+-        ]
+-
+-        # Reset: held for 32 cycles after the PLL lock / reset release (counter not reset by the "phy"
+-        # domain reset, which is this reset).
+-        rst_cnt = Signal(8, reset_less=True)
+-        rst     = Signal()
+-        self.sync.phy += [
+-            If(~pll.locked | self.reset,
+-                rst_cnt.eq(0),
+-            ).Elif(rst_cnt < 32,
+-                rst_cnt.eq(rst_cnt + 1),
+-            )
+-        ]
+-        self.comb += [
+-            rst.eq(rst_cnt < 32),
+-            self.cd_phy.rst.eq(rst),
+-        ]
+-
+-        # Start-up: disconnected (PHY/LUNA in reset, no pull-up) for 100ms after the reset, so that the
+-        # host sees a clean connection once the PHY is running (as after a disconnect).
+-        startup_cnt = Signal(max=int(0.1*60e6) + 1)
+-        startup     = Signal()
+-        self.sync.phy += If(rst, startup_cnt.eq(0)).Elif(startup, startup_cnt.eq(startup_cnt + 1))
+-        self.comb += startup.eq(startup_cnt != int(0.1*60e6))
+-
+-        # LUNA USB 2.0 Device ----------------------------------------------------------------------
+-        self.luna = luna = ClockDomainsRenamer("phy")(LUNAUSBController(platform, reset=rst | startup))
+-        usbrst = Signal()
+-        self.comb += usbrst.eq(luna.bus_reset)
+-
+-        # USB 2.0 PHY ------------------------------------------------------------------------------
+-        self.phy_crg = phy_crg = GW5AUSB2PHYCRG(cd_utmi="phy", cd_960="usb_960")
+-        self.phy = usb_phy = USB2PHY(pads, cd_utmi="phy", serdes_rst=phy_crg.serdes_rst)
+-        self.comb += [
+-            usb_phy.reset.eq(rst | startup),
+-            usb_phy.tx_data.eq(luna.utmi_tx_data),
+-            usb_phy.tx_valid.eq(luna.utmi_tx_valid & ~startup),
+-            usb_phy.op_mode.eq(Mux(startup, 0, luna.utmi_op_mode)),
+-            usb_phy.xcvr_select.eq(Mux(startup, 0b01, luna.utmi_xcvr_select)),
+-            usb_phy.term_select.eq(luna.utmi_term_select & ~startup),
+-            luna.utmi_rx_data.eq(usb_phy.rx_data),
+-            luna.utmi_tx_ready.eq(usb_phy.tx_ready),
+-            luna.utmi_rx_valid.eq(usb_phy.rx_valid),
+-            luna.utmi_rx_active.eq(usb_phy.rx_active),
+-            luna.utmi_rx_error.eq(usb_phy.rx_error),
+-            luna.utmi_line_state.eq(usb_phy.line_state),
+-        ]
+-        if with_utmi_monitor:
+-            utmi = SimpleNamespace(
+-                txvalid    = luna.utmi_tx_valid,
+-                txready    = usb_phy.tx_ready,
+-                dataout    = luna.utmi_tx_data,
+-                rxactive   = usb_phy.rx_active,
+-                rxvalid    = usb_phy.rx_valid,
+-                datain     = usb_phy.rx_data,
+-                linestate  = usb_phy.line_state,
+-                termselect = luna.utmi_term_select,
+-                xcvrselect = luna.utmi_xcvr_select,
+-                opmode     = luna.utmi_op_mode,
+-            )
+-            self.utmi_monitor = UTMIMonitor(utmi)
+-
+-        # Descriptors ------------------------------------------------------------------------------
+-        self.desc = desc = ClockDomainsRenamer("phy")(USBDescriptors(uvc_frames=uvc_frames))
+-        self.comb += [
+-            desc.reset.eq(rst),
+-            desc.player_num.eq(self.player_num),
+-        ]
+-
+-        # EP0: class/descriptor request handlers ---------------------------------------------------
+-        setup = SimpleNamespace(
+-            header_ready  = luna.ep0_header_ready,
+-            bmRequestType = luna.ep0_bmRequestType,
+-            bRequest      = luna.ep0_bRequest,
+-            wValue        = luna.ep0_wValue,
+-            wIndex        = luna.ep0_wIndex,
+-            wLength       = luna.ep0_wLength,
+-            cdata_ofs     = luna.ep0_cdata_ofs,
+-        )
+-        handlers = []
+-        for name, cls, kwargs in [
+-            ("ctrl_uart", CDCACMControl, {}),
+-            ("ctrl_uvc",  UVCControl,    {"frames": uvc_frames}),
+-            ("ctrl_uac",  UACControl,    {})]:
+-            h = ClockDomainsRenamer("phy")(cls(setup, **kwargs))
+-            self.add_module(name=name, module=h)
+-            self.comb += [
+-                h.reset.eq(rst),
+-                h.rxdat.eq(luna.ep0_rxdat),
+-                h.rxact.eq(luna.ep0_rxact),
+-                h.rxval.eq(luna.ep0_rxval),
+-                h.txpop.eq(luna.ep0_txpop),
+-            ]
+-            handlers.append(h)
+-        ctrl_uart = handlers[0]
+-        self.ctrl_desc = ctrl_desc = ClockDomainsRenamer("phy")(USBDescriptorRequest(setup, desc))
+-        handlers.append(ctrl_desc)
+-
+-        # EP0 data: first active handler.
+-        ep0_cases = None
+-        for h in handlers:
+-            stmt = [luna.ep0_txdat.eq(h.txdat), luna.ep0_txlen.eq(h.txdat_len)]
+-            ep0_cases = If(h.txval, *stmt) if ep0_cases is None else ep0_cases.Elif(h.txval, *stmt)
+-        self.comb += [
+-            ep0_cases,
+-            luna.ep0_txval.eq(Reduce("OR", [h.txval for h in handlers])),
+-        ]
+-
+-        # Interfaces alternate settings.
+-        alts = {}
+-        for iface in [UART_DATA_IFACE, UVC_VS_INTERFACE, UAC_AS_INTERFACE]:
+-            a = ClockDomainsRenamer("phy")(InterfaceAltSelect())
+-            self.add_module(name=f"alt_iface{iface}", module=a)
+-            self.comb += [
+-                a.reset.eq(rst | usbrst),
+-                a.update.eq(luna.ep0_inf_set & (luna.ep0_inf_sel == iface)),
+-                a.alt_i.eq(luna.ep0_inf_alt_o),
+-            ]
+-            alts[iface] = a
+-        self.comb += Case(luna.ep0_inf_sel, {
+-            **{iface: luna.ep0_inf_alt_i.eq(a.alt_o) for iface, a in alts.items()},
+-            "default": luna.ep0_inf_alt_i.eq(0),
+-        })
+-
+-        # UVC (EP2) --------------------------------------------------------------------------------
+-        self.uvc = uvc = ClockDomainsRenamer({"sys": "phy", "video": "gclk"})(UVCVideo(frames=uvc_frames))
+-        uvc_txact = Signal()
+-        self.sync.phy += If(luna.ep2_requested, uvc_txact.eq(1)).Elif(luna.ep2_finished, uvc_txact.eq(0))
+-        self.comb += [
+-            uvc.reset.eq(rst),
+-            uvc.frame_index.eq(self.ctrl_uvc.frame_index),
+-            uvc.hbw.eq(alts[UVC_VS_INTERFACE].alt_o >= 2),
+-            uvc.line_valid.eq(self.line_valid),
+-            uvc.enable.eq(self.enable),
+-            uvc.frame_valid.eq(self.frame_valid),
+-            uvc.data.eq(self.video),
+-            uvc.sof.eq(luna.sof),
+-            uvc.txact.eq(uvc_txact),
+-            uvc.txpop.eq(luna.ep2_ready),
+-            luna.ep2_data.eq(uvc.txdat),
+-            luna.ep2_valid.eq(1),
+-            luna.ep2_bytes.eq(uvc.next_len),
+-        ]
+-
+-        # UAC (EP5) --------------------------------------------------------------------------------
+-        self.uac = uac = ClockDomainsRenamer({"sys": "phy", "audio": "gclk"})(UACEndpoint())
+-        self.comb += [
+-            uac.reset.eq(rst),
+-            uac.left.eq(self.left),
+-            uac.right.eq(self.right),
+-            uac.txpop.eq(luna.ep5_ready),
+-            luna.ep5_data.eq(uac.txdat),
+-            luna.ep5_valid.eq(1),
+-            luna.ep5_bytes.eq(uac.next_len),
+-        ]
+-
+-        # CDC-ACM (EP3) + UART ---------------------------------------------------------------------
+-        self.uart_rx_fifo = rx_fifo = ClockDomainsRenamer("phy")(ResetInserter()(
+-            stream.SyncFIFO([("data", 8)], 64)))
+-        self.comb += [
+-            # Device -> host (flushed when no more data is buffered).
+-            rx_fifo.reset.eq(usbrst | rst),
+-            luna.ep3_in_data.eq(rx_fifo.source.data),
+-            luna.ep3_in_valid.eq(rx_fifo.source.valid),
+-            rx_fifo.source.ready.eq(luna.ep3_in_ready),
+-            luna.ep3_in_flush.eq(~rx_fifo.source.valid),
+-            # UART control lines.
+-            self.uart_dtr.eq(ctrl_uart.ctl_sig[0]),
+-            self.uart_rts.eq(ctrl_uart.ctl_sig[1]),
+-        ]
+-        if with_cdc_stream:
+-            # Byte stream at the USB rate (no UART).
+-            self.comb += [
+-                self.cdc_source.valid.eq(luna.ep3_out_valid),
+-                self.cdc_source.data.eq(luna.ep3_out_data),
+-                luna.ep3_out_ready.eq(self.cdc_source.ready),
+-                self.cdc_sink.connect(rx_fifo.sink),
+-            ]
+-        else:
+-            self.uart = uart = ClockDomainsRenamer("phy")(CDCUART())
+-            self.comb += [
+-                uart.reset.eq(usbrst | rst),
+-                uart.baudrate.eq(ctrl_uart.dte_rate),
+-                # USB -> UART (bytes accepted when the UART FIFO is ready: no ready handshake).
+-                uart.tx_data.eq(luna.ep3_out_data),
+-                uart.tx_valid.eq(luna.ep3_out_valid & uart.tx_ready),
+-                luna.ep3_out_ready.eq(uart.tx_ready),
+-                # UART -> USB.
+-                rx_fifo.sink.valid.eq(uart.rx_valid),
+-                rx_fifo.sink.data.eq(uart.rx_data),
+-                self.uart_txd.eq(uart.txd),
+-                uart.rxd.eq(self.uart_rxd),
+-            ]
+-
+-# UTMI Monitor -------------------------------------------------------------------------------------
++        # Fit test only: no USB at all.
++        self.comb += self.locked.eq(~self.reset)
++        self.cd_phy = ClockDomain("phy"); self.comb += [self.cd_phy.clk.eq(clk_24), self.cd_phy.rst.eq(self.reset)]
+ 
++# ----
+ class UTMIMonitor(LiteXModule):
+     """
+     Debug: UTMI packet/state recorder (to check the USB traffic without a protocol analyzer).
+diff --git a/chromatix/gateware/video.py b/chromatix/gateware/video.py
+index d674f40..0f92b78 100644
+--- a/chromatix/gateware/video.py
++++ b/chromatix/gateware/video.py
+@@ -125,15 +125,16 @@ class ColorCorrection(LiteXModule):
+         glcd  = Signal(16)
+         blcd  = Signal(16)
+         self.comb += [
+-            rlcd1.eq(r[1:]*216 + g[1:]*30),
+-            rlcd2.eq(b[1:]*25),
++            # Light: all 6 bits used (same result as the original when the 6th bit is 0).
++            rlcd1.eq(r*216 + g*30),
++            rlcd2.eq(b*25),
+             rlcd3.eq(Mux(rlcd1 < rlcd2, 0, rlcd1 - rlcd2)),
+-            glcd.eq(r[1:]*39 + g[1:]*137 + b[1:]*24),
+-            blcd.eq(r[1:]*21 + g[1:]*24  + b[1:]*125),
++            glcd.eq(r*39 + g*137 + b*24),
++            blcd.eq(r*21 + g*24  + b*125),
+         ]
+         def clamp(v):
+-            # /128, saturated to 6-bit when bit 13 is set (as the original; never set in practice).
+-            return Mux(v[13], 0x3f, v[7:13])
++            # /256, saturated to 6-bit when bit 14 is set (never set in practice).
++            return Mux(v[14], 0x3f, v[8:14])
+ 
+         self.sync += [
+             self.valid_out.eq(self.valid),
+@@ -175,6 +176,7 @@ class ST7785PanelMaster(LiteXModule):
+         # gClk.
+         self.nrst      = Signal()
+         self.lcd_en    = Signal()
++        self.black     = Signal()
+         self.de        = Signal()
+         self.lcd_hsync = Signal()
+         self.lcd_vsync = Signal()
+@@ -182,6 +184,12 @@ class ST7785PanelMaster(LiteXModule):
+         self.db        = Signal(6)
+         self.uvc_en    = Signal()
+         self.uvc_db    = Signal(18)
++        # gClk: marks over the picture (position, pixel boundary, color).
++        self.mark_x      = Signal(8)
++        self.mark_y      = Signal(8)
++        self.mark_next   = Signal()
++        self.mark_active = Signal()
++        self.mark_color  = Signal(18)
+ 
+         # # #
+ 
+@@ -267,6 +275,12 @@ class ST7785PanelMaster(LiteXModule):
+         ]
+         pixel_lcd = rd_port.dat_r[0:18]
+         pixel_uvc = rd_port.dat_r[18:36]
++        pixel_out = Mux(self.mark_active, self.mark_color, pixel_lcd)
++        self.comb += [
++            self.mark_x.eq(rd_count),
++            self.mark_y.eq(v_count - (self.V_LW + self.V_FP)),
++            self.mark_next.eq(phase == 2),
++        ]
+ 
+         # Game Boy vsync (hClk) sampled in gClk (the original has two identical copies, merged).
+         self.sync.gclk += [
+@@ -355,9 +369,9 @@ class ST7785PanelMaster(LiteXModule):
+             If((hoffset >= self.OFFSET) & on_aligned,
+                 If(self.lcd_en,
+                     Case(phase, {
+-                        2: self.db.eq(pixel_lcd[12:18]), # Blue.
+-                        1: self.db.eq(pixel_lcd[6:12]),  # Green.
+-                        0: self.db.eq(pixel_lcd[0:6]),   # Red.
++                        2: self.db.eq(pixel_out[12:18]), # Blue.
++                        1: self.db.eq(pixel_out[6:12]),  # Green.
++                        0: self.db.eq(pixel_out[0:6]),   # Red.
+                         "default": [],
+                     }),
+                     self.uvc_db.eq(pixel_uvc),
+@@ -371,7 +385,8 @@ class ST7785PanelMaster(LiteXModule):
+                 self.db.eq(0),
+                 self.uvc_db.eq(0),
+                 self.uvc_en.eq(0),
+-            )
++            ),
++            If(self.black, self.db.eq(0)),
+         ]
+ 
+ # Video Pipeline -----------------------------------------------------------------------------------
+@@ -393,6 +408,8 @@ class VideoPipeline(LiteXModule):
+         self.gb_on         = Signal()
+         self.gb_vsync      = Signal()
+ 
++        self.gb_lsb        = Signal(3) # Light: 6th bit of R, G, B (0: Game Boy pixel).
++
+         # Frame buffer (hClk).
+         self.fb_new_line   = Signal()
+         self.fb_address    = Signal(23)
+@@ -405,6 +422,7 @@ class VideoPipeline(LiteXModule):
+         self.menu_disabled = Signal()
+         self.lcd_init_done = Signal()
+         self.lcd_en        = Signal()
++        self.black         = Signal() # gClk.
+         self.frame_blend   = Signal()
+         self.correct_lcd   = Signal()
+         self.correct_uvc   = Signal()
+@@ -467,9 +485,9 @@ class VideoPipeline(LiteXModule):
+             prev = self.fb_prev[5*i:5*(i+1)]
+             cur  = self.gb_data[5*i:5*(i+1)]
+             s = Signal(7)
+-            self.comb += s.eq(Cat(0, prev) + Cat(0, cur))
++            self.comb += s.eq(Cat(0, prev) + Cat(self.gb_lsb[i], cur))
+             c = Signal(6)
+-            self.comb += c.eq(Mux(self.frame_blend, s[1:7], Cat(0, cur)))
++            self.comb += c.eq(Mux(self.frame_blend, s[1:7], Cat(self.gb_lsb[i], cur)))
+             game.append(c)
+         pixel = Cat(*game) # {B, G, R}.
+ 
+@@ -660,6 +678,7 @@ class VideoPipeline(LiteXModule):
+             panel.lcd_on.eq(self.gb_on),
+             panel.nrst.eq(self.lcd_init_done),
+             panel.lcd_en.eq(self.lcd_en),
++            panel.black.eq(self.black),
+             lcd_pads.enable.eq(panel.de),
+             lcd_pads.hsync.eq(panel.lcd_hsync),
+             lcd_pads.vsync.eq(panel.lcd_vsync),
+diff --git a/chromatix/verilog/emu/CORE/gb.v b/chromatix/verilog/emu/CORE/gb.v
+index 1a71ea9..f0fb5cd 100644
+--- a/chromatix/verilog/emu/CORE/gb.v
++++ b/chromatix/verilog/emu/CORE/gb.v
+@@ -19,7 +19,9 @@
+ // along with this program.  If not, see <http://www.gnu.org/licenses/>. 
+ //
+ 
+-module gb (
++module gb #(
++    parameter LIGHT_DEMO = 0
++) (
+    input reset,
+    
+     input clk_sys,
+@@ -74,9 +76,15 @@ module gb (
+     // Megaduck?
+     input megaduck,
+ 
++    // Light demo: built-in game, read from the upper half of the work memory (see dpram_demo.v)
++    input  [15:0] demo_a,
++    output [7:0]  demo_q,
++
+     // lcd interface
+     output reg lcd_clkena,
+     output reg [14:0] lcd_data,
++    output reg [6:0] lcd_tag,
++    output reg lt_wr, output reg [7:0] lt_a, output reg [7:0] lt_d, // light: one table byte written (toggles)
+     output reg [1:0] lcd_data_gb,
+     output reg [1:0] lcd_mode,
+     output reg lcd_on,
+@@ -335,6 +343,8 @@ wire [7:0] cpu_di =
+         sel_FF72?FF72: // unused register, all bits read/write
+         sel_FF73?FF73: // unused register, all bits read/write
+         sel_FF74?FF74: // unused register, all bits read/write, only in CGB mode
++        (isGBC && cpu_addr == 16'hff78)?8'h4c: // light: the part is here
++        (isGBC && cpu_addr == 16'hff79)?8'h01: // light: format number
+         sel_FF75?{1'b1,FF75, 4'b1111}: // unused register, bits 4-6 read/write
+         sel_FF50?{6'b0, fast_boot_en, boot_gba_en}: // MiSTer special instruction register 
+         8'hff;
+@@ -562,6 +572,16 @@ assign joy_p54 = p54;
+ // ------------------------------ unused regs -------------------------
+ // --------------------------------------------------------------------
+ 
++// Light registers: FF78 = address, steps after each write to FF79 = data. 40-7F marks, second set; 80-BF marks; C0-C2 ambient; C3 control
++reg [7:0] lt_ix;
++always @(posedge clk_sys) begin
++    if(reset_ss) begin lt_ix <= 8'd0; lt_wr <= 1'b0; end
++    else if(ce_cpu && !cpu_wr_n_edge && isGBC) begin
++        if (cpu_addr == 16'hff78) lt_ix <= cpu_do;
++        if (cpu_addr == 16'hff79) begin lt_a <= lt_ix; lt_d <= cpu_do; lt_wr <= ~lt_wr; lt_ix <= lt_ix + 8'd1; end
++    end
++end
++
+ assign SS_Top_BACK[34:27] = FF72;
+ assign SS_Top_BACK[42:35] = FF73;
+ assign SS_Top_BACK[50:43] = FF74;
+@@ -720,6 +740,7 @@ wire [7:0] dma_data = (isGBC & dma_sel_wram) ? wram_do :
+ 
+ wire lcd_clkena_int;
+ wire [14:0] lcd_data_int;
++wire [6:0] lcd_tag_int;
+ wire [1:0] lcd_data_gb_int;
+ wire [1:0] lcd_mode_int;
+ wire lcd_vsync_int;
+@@ -743,6 +764,7 @@ begin
+       if (lcd_on_int && ~lcd_off_overwrite) begin
+          lcd_clkena <= lcd_clkena_int;
+          lcd_data   <= lcd_data_int;
++         lcd_tag    <= lcd_tag_int;
+          lcd_data_gb <= lcd_data_gb_int;
+          lcd_mode <= lcd_mode_int;
+          lcd_on <= lcd_on_int;
+@@ -798,6 +820,7 @@ video video (
+     .lcd_on      ( lcd_on_int        ),
+     .lcd_clkena  ( lcd_clkena_int),
+     .lcd_data    ( lcd_data_int      ),
++    .lcd_tag     ( lcd_tag_int       ),
+     .lcd_data_gb ( lcd_data_gb_int   ),
+     .mode        ( lcd_mode_int      ),
+     .lcd_vsync   ( lcd_vsync_int     ),
+@@ -1000,20 +1023,36 @@ wire [2:0] wram_bank_o = (!wram_bank ? 3'd1 : wram_bank);
+ wire [14:0] wram_addr = (wram_addr_i[12]) ? { wram_bank_o, wram_addr_i[11:0] }  // bank 1-7 $D000-DFFF
+                                           : {        3'd0, wram_addr_i[11:0] }; // bank 0   $C000-CFFF
+                               
+-dpramV #(15) wram ( 
+-    .clock_a   (clk_sys),
+-    .ce_a      (ce_cpu),
+-    .address_a (wram_addr),
+-    .wren_a    (wram_wren),
+-    .data_a    (cpu_do),
+-    .q_a       (wram_do),
+-    
+-    .clock_b   (clk_sys),
+-    .address_b (Savestate_RAMAddr[14:0]),
+-    .wren_b    (Savestate_RAMRWrEn[0]),
+-    .data_b    (Savestate_RAMWriteData),
+-    .q_b       (Savestate_RAMReadData_WRAM)
+-);
++generate if (LIGHT_DEMO) begin : g_wram_demo
++    // Banks 4-7 hold the game, read-only. Its ROM space is 0000-1FFF and 4000-5FFF.
++    dpram_demo wram (
++        .clock     (clk_sys),
++        .ce_a      (ce_cpu),
++        .address_a (wram_addr),
++        .wren_a    (wram_wren),
++        .data_a    (cpu_do),
++        .q_a       (wram_do),
++        .address_b ({1'b1, demo_a[14], demo_a[12:0]}),
++        .q_b       (demo_q)
++    );
++    assign Savestate_RAMReadData_WRAM = 8'd0;
++end else begin : g_wram
++    dpramV #(15) wram (
++        .clock_a   (clk_sys),
++        .ce_a      (ce_cpu),
++        .address_a (wram_addr),
++        .wren_a    (wram_wren),
++        .data_a    (cpu_do),
++        .q_a       (wram_do),
++
++        .clock_b   (clk_sys),
++        .address_b (Savestate_RAMAddr[14:0]),
++        .wren_b    (Savestate_RAMRWrEn[0]),
++        .data_b    (Savestate_RAMWriteData),
++        .q_b       (Savestate_RAMReadData_WRAM)
++    );
++    assign demo_q = 8'hFF;
++end endgenerate
+ 
+ //GBC WRAM banking
+ assign SS_Top_BACK[2:0] = wram_bank;
+diff --git a/chromatix/verilog/emu/CORE/video.v b/chromatix/verilog/emu/CORE/video.v
+index f489487..7772427 100644
+--- a/chromatix/verilog/emu/CORE/video.v
++++ b/chromatix/verilog/emu/CORE/video.v
+@@ -48,6 +48,7 @@ module video (
+ 	output lcd_on,
+ 	output lcd_clkena,
+ 	output [14:0] lcd_data,
++	output reg [6:0] lcd_tag, // light: which palette entry made this pixel {attribute bit 4, sprite, palette, color}
+ 	output  [1:0] lcd_data_gb,
+ 	output lcd_vsync,
+ 
+@@ -1130,6 +1131,7 @@ always @(posedge clk) begin
+ 		lcd_clk_out <= lcd_clk;
+ 		if (lcd_clk) begin
+ 			lcd_data_out <= (sprite_pixel_visible) ? sprite_pix : pix_rgb_data;
++			lcd_tag <= (sprite_pixel_visible) ? {spr_pal_shift[7], 1'b1, sprite_palette_index[5:1]} : {bg_tile_attr[4], 1'b0, palette_index[5:1]};
+ 			lcd_data_gb_out <= (sprite_pixel_visible) ? obp_data : bgp_data;
+ 		end
+ 
+diff --git a/chromatix/verilog/emu/audio_biquad_dsp.v b/chromatix/verilog/emu/audio_biquad_dsp.v
+new file mode 100644
+index 0000000..b9e65ac
+--- /dev/null
++++ b/chromatix/verilog/emu/audio_biquad_dsp.v
+@@ -0,0 +1,71 @@
++// Mono Direct Form I: y = b0*x+b1*x1+b2*x2-a1*y1-a2*y2.
++// 27-bit sample histories (10 fractional bits), signed Q16 coefficients.
++// One dedicated DSP per channel. ce must be separated by at least 7 clocks.
++module audio_biquad_dsp #(
++    parameter signed [17:0] B0 = 18'sd4711,
++    parameter signed [17:0] B1 = 18'sd0,
++    parameter signed [17:0] B2 = -18'sd4711,
++    parameter signed [17:0] A1 = -18'sd121642,
++    parameter signed [17:0] A2 = 18'sd56107
++)(
++    input clk, input reset, input ce,
++    input signed [26:0] din,
++    output reg signed [26:0] dout,
++    output reg valid
++);
++    reg [2:0] phase;
++    reg signed [26:0] x, x1, x2, y1, y2;
++    reg signed [16:0] remainder;
++    reg signed [26:0] operand;
++    reg signed [17:0] coefficient;
++    wire signed [47:0] acc;
++    wire active = phase >= 1 && phase <= 5;
++    // First product starts with the saved fraction through C and zero preload.
++    // Later products use the DSP's internal accumulator feedback, with C off.
++    wire first_product = phase == 1;
++    wire round_up = acc[15] && (!acc[47] || (|acc[14:0]));
++    wire signed [31:0] rounded = $signed(acc[47:16]) + $signed({31'd0,round_up});
++    wire overflow = rounded[31:26] != {6{rounded[26]}};
++    wire signed [26:0] next_y = overflow ?
++        (rounded[31] ? {1'b1,26'd0} : {1'b0,{26{1'b1}}}) : rounded[26:0];
++    // A low-word carry was added by rounding, so subtract 65536 from
++    // the remainder in that case. This is exactly a signed 17-bit wiring.
++    wire signed [16:0] next_remainder = {round_up,acc[15:0]};
++    always @* begin
++        operand = 0; coefficient = 0;
++        case (phase)
++            1: begin operand = x;  coefficient = B0; end
++            2: begin operand = x1; coefficient = B1; end
++            3: begin operand = x2; coefficient = B2; end
++            4: begin operand = y1; coefficient = -A1; end
++            5: begin operand = y2; coefficient = -A2; end
++            default: begin end
++        endcase
++    end
++    always @(posedge clk or posedge reset) begin
++        if (reset) begin
++            phase <= 0; x <= 0; x1 <= 0; x2 <= 0;
++            y1 <= 0; y2 <= 0; remainder <= 0; dout <= 0; valid <= 0;
++        end else begin
++            valid <= 0;
++            if (phase == 0) begin
++                if (ce) begin x <= din; phase <= 1; end
++            end else if (phase == 6) begin
++                x2 <= x1; x1 <= x; y2 <= y1; y1 <= next_y;
++                remainder <= overflow ? 17'sd0 : next_remainder;
++                dout <= next_y; valid <= 1; phase <= 0;
++            end else phase <= phase + 1'b1;
++        end
++    end
++    MULTALU27X18 #(
++        .DYN_C_SEL("TRUE"), .DYN_ACC_SEL("TRUE"),
++        .PRE_LOAD(48'd0),
++        .OREG_CLK("CLK0"), .MULT_RESET_MODE("ASYNC")
++    ) dsp (
++        .A(operand), .D(26'd0), .B(coefficient), .C({{31{remainder[16]}},remainder}),
++        .DOUT(acc), .CASO(), .SOA(), .SIA(27'd0), .CASI(48'd0),
++        .PSEL(1'b0), .ASEL(1'b0), .CSEL(first_product), .CASISEL(1'b0),
++        .PADDSUB(1'b0), .ACCSEL(!first_product), .ADDSUB(2'b00),
++        .CLK({1'b0,clk}), .CE({1'b0,active}), .RESET({1'b0,reset})
++    );
++endmodule
+diff --git a/chromatix/verilog/emu/audio_filter.v b/chromatix/verilog/emu/audio_filter.v
+index c3539f2..052f57c 100644
+--- a/chromatix/verilog/emu/audio_filter.v
++++ b/chromatix/verilog/emu/audio_filter.v
+@@ -1,124 +1,88 @@
+-
+-module audio_filter
+-(
+-	input        reset,
+-	input        clk,
+-
+-	input [15:0] core_l,
+-	input [15:0] core_r,
+-
+-	output [15:0] filter_l,
+-	output [15:0] filter_r
+-);
+-
+-localparam CLK_RATE = 16777000; // hclk
+-
+-reg [31:0] flt_rate = 7056000;
+-reg [39:0] cx  = 4258969;
+-reg  [7:0] cx0 = 3;
+-reg  [7:0] cx1 = 3;
+-reg  [7:0] cx2 = 1;
+-reg [23:0] cy0 = 24'hA123C9;
+-reg [23:0] cy1 = 24'h5DBD9A;
+-reg [23:0] cy2 = 24'hE11EA9;
+-
+-reg sample_ce;
+-reg [7:0] div = 0;
+-always @(posedge clk) begin
+-	div <= div + 1'd1;
+-	if(!div) begin
+-		div <= 2'd1;
+-	end
+-
+-	sample_ce <= !div;
+-end
+-
+-reg flt_ce;
+-reg [31:0] cnt = 0;
+-always @(posedge clk) begin
+-	flt_ce = 0;
+-	cnt = cnt + {flt_rate[30:0],1'b0};
+-	if(cnt >= CLK_RATE) begin
+-		cnt = cnt - CLK_RATE;
+-		flt_ce = 1;
+-	end
+-end
+-
+-reg [15:0] cl,cr;
+-reg [15:0] cl1,cl2;
+-reg [15:0] cr1,cr2;
+-always @(posedge clk) begin
+-	cl1 <= core_l; cl2 <= cl1;
+-	if(cl2 == cl1) cl <= cl2;
+-
+-	cr1 <= core_r; cr2 <= cr1;
+-	if(cr2 == cr1) cr <= cr2;
+-end
+-
+-reg a_en1 = 0, a_en2 = 0;
+-reg  [1:0] dly1 = 0;
+-reg [14:0] dly2 = 0;
+-always @(posedge clk, posedge reset) begin
+-	if(reset) begin
+-		dly1 <= 0;
+-		dly2 <= 0;
+-		a_en1 <= 0;
+-		a_en2 <= 0;
+-	end
+-	else begin
+-		if(flt_ce) begin
+-			if(~&dly1) dly1 <= dly1 + 1'd1;
+-			else a_en1 <= 1;
+-		end
+-
+-		if(sample_ce) begin
+-			if(!dly2[13]) dly2 <= dly2 + 1'd1;
+-			else a_en2 <= 1;
+-		end
+-	end
+-end
+-
+-wire [15:0] acl, acr;
+-IIR_filter #(.use_params(0)) IIR_filter
+-(
+-	.clk(clk),
+-	.reset(reset),
+-
+-	.ce(flt_ce & a_en1),
+-	.sample_ce(sample_ce),
+-
+-	.cx(cx),
+-	.cx0(cx0),
+-	.cx1(cx1),
+-	.cx2(cx2),
+-	.cy0(cy0),
+-	.cy1(cy1),
+-	.cy2(cy2),
+-
+-	.input_l(cl),
+-	.input_r(cr),
+-	.output_l(acl),
+-	.output_r(acr)
++// Stereo wrapper: hclk/2 low-pass -> hclk/16 biquad -> hclk/256 output.
++// Independent DSPs per channel. See docs/audio_dsp_analysis.py.
++module audio_filter (
++    input reset, input clk,
++    input [15:0] core_l, core_r,
++    output reg [15:0] filter_l, filter_r
+ );
+-
+-DC_blocker dcb_l
+-(
+-	.clk(clk),
+-	.ce(sample_ce),
+-	.sample_rate(0),
+-	.mute(~a_en2),
+-	.din(acl),
+-	.dout(filter_l)
+-);
+-
+-DC_blocker dcb_r
+-(
+-	.clk(clk),
+-	.ce(sample_ce),
+-	.sample_rate(0),
+-	.mute(~a_en2),
+-	.din(acr),
+-	.dout(filter_r)
+-);
+-
++    reg [1:0] reset_sync = 2'b11;
++    always @(posedge clk or posedge reset)
++        if (reset) reset_sync <= 2'b11;
++        else reset_sync <= {reset_sync[0],1'b0};
++    wire filter_reset = reset_sync[1];
++    reg [7:0] div;
++    always @(posedge clk or posedge filter_reset)
++        if (filter_reset) div <= 0;
++        else div <= div + 1'b1;
++    wire first_ce = !div[0];
++    wire biquad_ce = div[3:0] == 4'd1;
++    wire sample_ce = div == 8'd0;
++
++    // Preserve existing input acceptance, on the same hclk as the core.
++    reg [15:0] cl, cr, cl1, cl2, cr1, cr2;
++    always @(posedge clk or posedge filter_reset) begin
++        if (filter_reset) begin
++            cl<=0; cr<=0; cl1<=0; cl2<=0; cr1<=0; cr2<=0;
++        end else begin
++            cl1<=core_l; cl2<=cl1; if (cl2==cl1) cl<=cl2;
++            cr1<=core_r; cr2<=cr1; if (cr2==cr1) cr<=cr2;
++        end
++    end
++    wire signed [26:0] low_l, low_r, audio_l, audio_r;
++    audio_iir1_dsp lp_l (
++        .clk(clk),
++        .reset(filter_reset),
++        .ce(first_ce),
++        .din(cl),
++        .dout(low_l)
++    );
++    audio_iir1_dsp lp_r (
++        .clk(clk),
++        .reset(filter_reset),
++        .ce(first_ce),
++        .din(cr),
++        .dout(low_r)
++    );
++    audio_biquad_dsp bq_l (
++        .clk(clk),
++        .reset(filter_reset),
++        .ce(biquad_ce),
++        .din(low_l),
++        .dout(audio_l),
++        .valid()
++    );
++    audio_biquad_dsp bq_r (
++        .clk(clk),
++        .reset(filter_reset),
++        .ce(biquad_ce),
++        .din(low_r),
++        .dout(audio_r),
++        .valid()
++    );
++
++    function [15:0] pcm16;
++        input signed [26:0] value;
++        reg signed [17:0] rounded;
++        begin
++            rounded = $signed(value[26:10]) + $signed({17'd0,(value[9] && (!value[26] || (|value[8:0])))});
++            if (rounded > 18'sd32767) pcm16 = 16'h7fff;
++            else if (rounded < -18'sd32768) pcm16 = 16'h8000;
++            else pcm16 = rounded[15:0];
++        end
++    endfunction
++    // Keep the existing approximately 125 ms startup mute.
++    reg [12:0] mute_count;
++    reg unmuted;
++    always @(posedge clk or posedge filter_reset) begin
++        if (filter_reset) begin
++            mute_count<=0; unmuted<=0; filter_l<=0; filter_r<=0;
++        end else if (sample_ce) begin
++            if (!unmuted) begin
++                if (&mute_count) unmuted<=1;
++                else mute_count<=mute_count+1'b1;
++            end
++            filter_l <= unmuted ? pcm16(audio_l) : 16'd0;
++            filter_r <= unmuted ? pcm16(audio_r) : 16'd0;
++        end
++    end
+ endmodule
+diff --git a/chromatix/verilog/emu/audio_iir1_dsp.v b/chromatix/verilog/emu/audio_iir1_dsp.v
+new file mode 100644
+index 0000000..0baa6c3
+--- /dev/null
++++ b/chromatix/verilog/emu/audio_iir1_dsp.v
+@@ -0,0 +1,31 @@
++// Mono 40 kHz low-pass at hclk/2. Ten fractional sample bits, Q16 alpha.
++// Keep the unrounded accumulator: acc = y*65536 + remainder, so feeding
++// it back through C implements fraction saving without another wide adder.
++module audio_iir1_dsp #(
++    parameter signed [17:0] ALPHA = 18'sd1934
++)(
++    input clk, input reset, input ce,
++    input signed [15:0] din,
++    output signed [26:0] dout
++);
++    wire signed [47:0] acc;
++    // Nearest rounding, ties away from zero. For negative values, a tie
++    // rounds down; for positive values it rounds up.
++    wire round_up = acc[15] && (!acc[47] || (|acc[14:0]));
++    wire signed [31:0] rounded = $signed(acc[47:16]) + $signed({31'd0,round_up});
++    // The first-order convex update stays in the signed 16-bit input range.
++    wire signed [25:0] state_value = rounded[25:0];
++    assign dout = {state_value[25],state_value};
++
++    MULTALU27X18 #(
++        .P_SEL(1'b1), .P_ADDSUB(1'b1),
++        .C_SEL(1'b1), .ACC_SEL(1'b0),
++        .OREG_CLK("CLK0"), .MULT_RESET_MODE("ASYNC")
++    ) dsp (
++        .A({din[15],din,10'd0}), .D(state_value), .B(ALPHA), .C(acc),
++        .DOUT(acc), .CASO(), .SOA(), .SIA(27'd0), .CASI(48'd0),
++        .PSEL(1'b0), .ASEL(1'b0), .CSEL(1'b0), .CASISEL(1'b0),
++        .PADDSUB(1'b0), .ACCSEL(1'b0), .ADDSUB(2'b00),
++        .CLK({1'b0,clk}), .CE({1'b0,ce}), .RESET({1'b0,reset})
++    );
++endmodule
+diff --git a/chromatix/verilog/emu/cart.v b/chromatix/verilog/emu/cart.v
+index 5c86d61..a92c34e 100644
+--- a/chromatix/verilog/emu/cart.v
++++ b/chromatix/verilog/emu/cart.v
+@@ -23,7 +23,8 @@ module cart
+     output  reg [15:0]  CART_A,
+     output              CART_CLK,
+     output  reg         CART_CS = 1'd1,
+-    inout   [7:0]       CART_D,
++    input   [7:0]       CART_D_IN,
++    output  [7:0]       CART_D_OUT,
+     output  reg         CART_RD,
+     output  reg         CART_WR = 1'd1,
+     output              CART_DATA_DIR_E,
+@@ -38,10 +39,10 @@ module cart
+     assign CART_CLK = phi; 
+     
+     reg [7:0]   CART_DOUT_r1;
+-    assign CART_D = CART_DATA_DIR ? CART_DOUT_r1 : {8{1'bZ}};
++    assign CART_D_OUT = CART_DOUT_r1;
+ 
+     wire [7:0]  CART_DIN; 
+-    assign CART_DIN = CART_D;
++    assign CART_DIN = CART_D_IN;
+     // Sample cartridge data in the CPU clock domain (hclk). The original negedge pclk sampling
+     // left only half a pclk period (14.9ns) for the CART_DIN_r1 -> CPU path (~17ns of logic in the
+     // T80), which only worked depending on placement. Cartridge data is valid for several hclk
+@@ -73,6 +74,7 @@ module cart
+             CART_RD <= 1'd1;
+             CART_WR <= 1'd1;
+             CART_CS <= 1'd1;
++            CART_DATA_DIR <= 1'd0;
+             counter <= 'd9;
+             phi     <= 'd0;
+         end
+diff --git a/chromatix/verilog/emu/cartridge_interface.v b/chromatix/verilog/emu/cartridge_interface.v
+new file mode 100644
+index 0000000..8ab5f81
+--- /dev/null
++++ b/chromatix/verilog/emu/cartridge_interface.v
+@@ -0,0 +1,110 @@
++// Cartridge power and pin isolation. OE is active high on this board.
++// Run from the always-running hClk, independently of emulator reset.
++module cartridge_interface #(
++    parameter integer CLK_HZ = 16777216,
++    parameter integer POWER_UP_CYCLES = (CLK_HZ + 19) / 20,
++    parameter integer SETTLE_CYCLES = (CLK_HZ + 99) / 100,
++    parameter integer POWER_DOWN_CYCLES = (CLK_HZ + 99) / 100
++) (
++    input clk,
++    input reset_n,
++    input cartridge_enable,
++    input version_detect,
++    output cartridge_ready,
++    input [15:0] core_a,
++    input core_clk, core_cs, core_rd, core_wr,
++    input [7:0] core_d_out,
++    input core_data_dir_e,
++    output [7:0] core_d_in,
++    output [15:0] CART_A,
++    output CART_CLK, CART_CS, CART_RD, CART_WR,
++    inout [7:0] CART_D,
++    inout CART_RST,
++    output CART_DATA_DIR_E,
++    output CART_CTRL_OE,
++    output CART_PWR_EN
++);
++    localparam OFF = 3'd0, POWER_UP = 3'd1, SETTLE = 3'd2,
++               RUNNING = 3'd3, POWER_DOWN = 3'd4;
++    reg [2:0] state = OFF;
++    reg [31:0] timer = 0;
++    reg [1:0] enable_sync = 0;
++    reg [1:0] version_sync = 0;
++    reg [2:0] version_valid = 0;
++    reg legacy = 0;
++
++    always @(posedge clk or negedge reset_n) begin
++        if (!reset_n) begin
++            enable_sync <= 0;
++            version_sync <= 0;
++            version_valid <= 0;
++            legacy <= 0;
++        end else begin
++            enable_sync <= {enable_sync[0], cartridge_enable};
++            version_sync <= {version_sync[0], version_detect};
++            version_valid <= {version_valid[1:0], 1'b1};
++            // The board strap is static; latch it after synchronization.
++            if (!version_valid[2]) legacy <= version_sync[1];
++        end
++    end
++
++    always @(posedge clk or negedge reset_n) begin
++        if (!reset_n) begin
++            state <= OFF;
++            timer <= 0;
++        end else begin
++            case (state)
++                OFF: begin
++                    timer <= 0;
++                    if (version_valid[2] && enable_sync[1]) state <= POWER_UP;
++                end
++                POWER_UP, SETTLE, RUNNING: begin
++                    if (!enable_sync[1]) begin
++                        state <= POWER_DOWN;
++                        timer <= 0;
++                    end else if (state == POWER_UP) begin
++                        if (timer == POWER_UP_CYCLES - 1) begin
++                            state <= SETTLE;
++                            timer <= 0;
++                        end else timer <= timer + 1'b1;
++                    end else if (state == SETTLE) begin
++                        if (timer == SETTLE_CYCLES - 1) begin
++                            state <= RUNNING;
++                            timer <= 0;
++                        end else timer <= timer + 1'b1;
++                    end
++                end
++                POWER_DOWN: begin
++                    // Finish shutdown even if the switch is turned back on.
++                    if (timer == POWER_DOWN_CYCLES - 1) begin
++                        state <= OFF;
++                        timer <= 0;
++                    end else timer <= timer + 1'b1;
++                end
++                default: begin state <= OFF; timer <= 0; end
++            endcase
++        end
++    end
++
++    assign cartridge_ready = state == RUNNING;
++    assign CART_PWR_EN = state == POWER_UP || state == SETTLE || state == RUNNING;
++    // Legacy OE retains its previous switch-controlled behavior.
++    assign CART_CTRL_OE = legacy ? enable_sync[1] : (state == SETTLE || state == RUNNING);
++    wire pass_pins = legacy || cartridge_ready;
++    wire drive_low = !legacy && state == OFF;
++    assign CART_A = pass_pins ? core_a : 16'b0;
++    assign CART_CLK = pass_pins ? core_clk : !drive_low;
++    assign CART_CS = pass_pins ? core_cs : !drive_low;
++    assign CART_RD = pass_pins ? core_rd : !drive_low;
++    assign CART_WR = pass_pins ? core_wr : !drive_low;
++    // DIR_E low means FPGA -> cartridge. During startup/shutdown idle,
++    // release data; only drive it low once the shutdown delay has elapsed.
++    assign CART_DATA_DIR_E = pass_pins ? core_data_dir_e : !drive_low;
++    // Same logic as ModRetro's, with a single tri-state choice at the end. yosys turns the original nested
++    // form (z inside an inner "?:") into an output that always drives, against the cartridge.
++    wire cart_d_drive = drive_low || (pass_pins && !core_data_dir_e);
++    assign CART_D = cart_d_drive ? (drive_low ? 8'b0 : core_d_out) : 8'bz;
++    // Reset can also be driven by cartridges: never actively drive it high.
++    assign CART_RST = drive_low ? 1'b0 : 1'bz;
++    assign core_d_in = cartridge_ready ? CART_D : 8'b0;
++endmodule
+diff --git a/chromatix/verilog/emu/dpram_demo.v b/chromatix/verilog/emu/dpram_demo.v
+new file mode 100644
+index 0000000..d85f7bf
+--- /dev/null
++++ b/chromatix/verilog/emu/dpram_demo.v
+@@ -0,0 +1,28 @@
++// dpram_demo.v
++
++// Work memory of the light demo: 32 KB, the lower half is the Game Boy's work memory (banks 0-3), the
++// upper half holds a small game loaded with the design and is never written.
++module dpram_demo (
++    input             clock,
++    input             ce_a,
++    input      [14:0] address_a,
++    input      [7:0]  data_a,
++    input             wren_a,
++    output reg [7:0]  q_a,
++    input      [14:0] address_b,
++    output reg [7:0]  q_b
++);
++    reg [7:0] dpram [0:32767];
++    initial $readmemh("light_demo.hex", dpram);
++
++    wire write = wren_a & ~address_a[14];
++
++    always@(posedge clock) begin
++        if (ce_a) begin
++            if (write) dpram[address_a] <= data_a;
++            else       q_a <= dpram[address_a];
++        end
++    end
++
++    always@(posedge clock) q_b <= dpram[address_b];
++endmodule
+diff --git a/chromatix/verilog/emu/emu_system_top.v b/chromatix/verilog/emu/emu_system_top.v
+index c84655b..675aae6 100644
+--- a/chromatix/verilog/emu/emu_system_top.v
++++ b/chromatix/verilog/emu/emu_system_top.v
+@@ -35,11 +35,16 @@ module emu_system_top
+     inout               CART_RST,
+     output              CART_WR,
+     output              CART_DATA_DIR_E,
++    input               CART_RESET_N,    // clocks running (independent of the emulator reset)
++    input               VERSION_DET,     // board: 1 original, 0 revised
++    output              CART_CTRL_OE,    // revised board: control level shifter enable
++    output              CART_PWR_EN,     // revised board: cartridge power
+ 
+     input               IR_RX,
+     output              IR_LED,
+ 
+     inout               LINK_CLK,
++    output              LINK_CLK_DIR_LV, // revised board: 1 FPGA -> link port
+     input               LINK_IN,
+     output              LINK_OUT,
+ 
+@@ -52,6 +57,10 @@ module emu_system_top
+     input               LCD_INIT_DONE,
+     output              gb_lcd_clkena,
+     output [14:0]       gb_lcd_data,
++    output [6:0]        gb_lcd_tag,
++    output              lt_wr,
++    output [7:0]        lt_a,
++    output [7:0]        lt_d,
+     output [1:0]        gb_lcd_mode,
+     output              gb_lcd_on,
+     output              gb_lcd_vsync,
+@@ -76,6 +85,7 @@ module emu_system_top
+ );
+ 
+     parameter SRSIZE = 15;
++    parameter LIGHT_DEMO = 0; // 1: game built into the chip, cartridge side kept off
+ 
+     reg [SRSIZE-1:0] BTN_DPAD_DOWN_sr;
+     reg [SRSIZE-1:0] BTN_DPAD_UP_sr;
+@@ -166,8 +176,33 @@ module emu_system_top
+     wire [7:0] CART_DOUT;
+     wire nCS;
+ 
+-    wire [7:0]  CART_DIN; 
+-    assign CART_DIN = CART_D;
++    // Cartridge pads: power and isolation sequence from ModRetro's v18.14 (both board revisions).
++    wire        cartridge_ready;
++    wire [15:0] core_a;
++    wire        core_clk, core_cs, core_rd, core_wr, core_dir_e;
++    wire [7:0]  core_d_out, core_d_in;
++    wire [15:0] cart_a_phys;
++    wire        cart_clk_phys, cart_wr_phys, cart_dir_e_phys;
++    // The demo has no cartridge: the pads stay in the idle state.
++    assign core_a     = LIGHT_DEMO ? 16'd0 : cart_a_phys;
++    assign core_clk   = LIGHT_DEMO ? 1'b1  : cart_clk_phys;
++    assign core_wr    = LIGHT_DEMO ? 1'b1  : cart_wr_phys;
++    assign core_dir_e = LIGHT_DEMO ? 1'b1  : cart_dir_e_phys;
++    // Power switch for the demo (the cartridge interface does this otherwise).
++    reg  [1:0]  power_good_sync = 2'b00;
++    always@(posedge hclk) power_good_sync <= {power_good_sync[0], POWER_GOOD};
++    reg  [1:0]  cartridge_reset_sync = 2'b00;
++    always@(posedge hclk or negedge CART_RESET_N)
++        if (!CART_RESET_N) cartridge_reset_sync <= 2'b00;
++        else               cartridge_reset_sync <= {cartridge_reset_sync[0], 1'b1};
++    cartridge_interface u_cartridge_interface (
++        .clk(hclk), .reset_n(cartridge_reset_sync[1]), .cartridge_enable(LIGHT_DEMO ? 1'b0 : POWER_GOOD),
++        .version_detect(VERSION_DET), .cartridge_ready(cartridge_ready),
++        .core_a(core_a), .core_clk(core_clk), .core_cs(core_cs), .core_rd(core_rd), .core_wr(core_wr),
++        .core_d_out(core_d_out), .core_d_in(core_d_in), .core_data_dir_e(core_dir_e),
++        .CART_A(CART_A), .CART_CLK(CART_CLK), .CART_CS(CART_CS), .CART_RD(CART_RD), .CART_WR(CART_WR),
++        .CART_D(CART_D), .CART_RST(CART_RST), .CART_DATA_DIR_E(CART_DATA_DIR_E),
++        .CART_CTRL_OE(CART_CTRL_OE), .CART_PWR_EN(CART_PWR_EN));
+ 
+     wire cpu_speed;
+     wire cpu_halt;
+@@ -186,12 +221,18 @@ module emu_system_top
+ 
+     wire cart_wait = VCART_EN & VCART_WAIT;
+ 
++    // Only looked at while the core is paused, which happens once after reset (default state load, single
++    // speed: the bus is stable for more than two hclk cycles there). Registered to keep the long CPU
++    // bus paths out of speedcontrol's falling edge.
++    reg cart_act_r;
++    always@(posedge hclk) cart_act_r <= rd | wr;
++
+     speedcontrol u_speedcontrol
+     (
+         .clk_sys     (hclk),
+         .pause       (sleep_savestate),
+         .speedup     (1'd0),
+-        .cart_act    (rd | wr),
++        .cart_act    (cart_act_r),
+         .cart_wait   (cart_wait),
+         .DMA_on      (1'd0),
+         .ce          (ce),
+@@ -203,7 +244,7 @@ module emu_system_top
+     wire sel_cram = a[15:13] == 3'b101;           // 8k cart ram at $a000
+     wire cart_oe = (rd & ~a[15]) | (sel_cram & rd);
+ 
+-    assign CART_RST = 1'bZ;
++    // (input only: yosys would turn the constant Z into an unknown driver)
+ 
+     reg gbreset;
+     reg gbreset_ungated;
+@@ -224,13 +265,13 @@ module emu_system_top
+         begin
+             CART_RST_r1 <= CART_RST;
+             CART_RST_r2 <= CART_RST_r1;
+-            gbreset_ungated <= (~LCD_INIT_DONE | VCART_HOLD) ? 1'b1 : ~CART_RST_r2;
++            gbreset_ungated <= (~LCD_INIT_DONE | VCART_HOLD) ? 1'b1 : (LIGHT_DEMO ? 1'b0 : ~CART_RST_r2);
+             if(~ce_2x_r1 & ce_2x & ce)
+                 gbreset <= gbreset_ungated;
+                 
+             if (MENU_CLOSED & BTN_MENU & BTN_A & BTN_B & BTN_START & BTN_SEL) gbreset <= 1'd1;
+             
+-            if (~POWER_GOOD) gbreset <= 1'b1;
++            if (LIGHT_DEMO ? ~power_good_sync[1] : ~cartridge_ready) gbreset <= 1'b1;
+         end
+     end
+     
+@@ -238,8 +279,8 @@ module emu_system_top
+     wire hdma_active;
+     wire CART_CS_phys;
+     wire CART_RD_phys;
+-    assign CART_CS = VCART_EN ? 1'b1 : CART_CS_phys;
+-    assign CART_RD = VCART_EN ? 1'b1 : CART_RD_phys;
++    assign core_cs = (VCART_EN || LIGHT_DEMO) ? 1'b1 : CART_CS_phys;
++    assign core_rd = (VCART_EN || LIGHT_DEMO) ? 1'b1 : CART_RD_phys;
+ 
+     // Virtual cartridge bus.
+     assign VCART_A     = a;
+@@ -272,13 +313,14 @@ module emu_system_top
+        .DMA_on          (DMA_on         ),
+        .hdma_active     (hdma_active    ),
+                                         
+-       .CART_A          (CART_A         ),
+-       .CART_CLK        (CART_CLK       ),
++       .CART_A          (cart_a_phys    ),
++       .CART_CLK        (cart_clk_phys  ),
+        .CART_CS         (CART_CS_phys   ),
+-       .CART_D          (CART_D         ),
++       .CART_D_IN       (core_d_in      ),
++       .CART_D_OUT      (core_d_out     ),
+        .CART_RD         (CART_RD_phys   ),
+-       .CART_WR         (CART_WR        ),
+-       .CART_DATA_DIR_E (CART_DATA_DIR_E),
++       .CART_WR         (cart_wr_phys   ),
++       .CART_DATA_DIR_E (cart_dir_e_phys),
+        .CART_DIN_r1     (CART_DIN_r1    )
+     );
+ 
+@@ -301,6 +343,7 @@ module emu_system_top
+         serial_data_out_r1 <= serial_data_out;
+     end
+ 
++    assign LINK_CLK_DIR_LV = sc_int_clock2_r1;
+     assign LINK_CLK = sc_int_clock2_r1 ? serial_clk_out_r1 : 1'bZ;
+     assign serial_clk_in = LINK_CLK_r1;
+ 
+@@ -333,7 +376,9 @@ module emu_system_top
+     wire [15:0] snd_l;  
+     wire [15:0] snd_r;  
+ 
+-    gb u_gb(
++    wire [7:0] demo_q;
++
++    gb #(.LIGHT_DEMO(LIGHT_DEMO)) u_gb(
+         .reset(gbreset),
+ 
+         .clk_sys(hclk),
+@@ -357,7 +402,7 @@ module emu_system_top
+         .ext_bus_a15(a[15]),
+         .cart_rd(rd),
+         .cart_wr(wr),
+-        .cart_do(VCART_EN ? VCART_DATA : CART_DIN_r1),
++        .cart_do(LIGHT_DEMO ? demo_q : VCART_EN ? VCART_DATA : CART_DIN_r1),
+         .cart_di(CART_DOUT),
+         .cart_oe(cart_oe),
+         .TSTATEo(TSTATEo),
+@@ -389,9 +434,15 @@ module emu_system_top
+         .IR_RX(IR_RX),
+         .IR_LED(IR_LED),
+ 
++        // light demo
++        .demo_a(a),
++        .demo_q(demo_q),
++
+         // lcd interface
+         .lcd_clkena(gb_lcd_clkena),
+         .lcd_data(gb_lcd_data),
++        .lcd_tag(gb_lcd_tag),
++        .lt_wr(lt_wr), .lt_a(lt_a), .lt_d(lt_d),
+         //      .lcd_data_gb(),
+         .lcd_mode(gb_lcd_mode),
+         .lcd_on(gb_lcd_on),
+diff --git a/chromatix/verilog/light/dispinit.hex b/chromatix/verilog/light/dispinit.hex
+new file mode 100644
+index 0000000..d5b594a
+--- /dev/null
++++ b/chromatix/verilog/light/dispinit.hex
+@@ -0,0 +1,1024 @@
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++0000
++000b
++000f
++0012
++0015
++0017
++0019
++001b
++001c
++001e
++001f
++0021
++0022
++0023
++0024
++0026
++0027
++0028
++0029
++002a
++002b
++002c
++002d
++002e
++002e
++002f
++0030
++0031
++0032
++0033
++0033
++0034
++0035
++0036
++0036
++0037
++0038
++0039
++0039
++003a
++003b
++003b
++003c
++003d
++003d
++003e
++003e
++003f
++0040
++0040
++0041
++0041
++0042
++0043
++0043
++0044
++0044
++0045
++0045
++0046
++0046
++0047
++0048
++0048
++0049
++004a
++004b
++004c
++004d
++004e
++004f
++0050
++0051
++0051
++0052
++0053
++0054
++0055
++0056
++0057
++0057
++0058
++0059
++005a
++005b
++005c
++005c
++005d
++005e
++005f
++005f
++0060
++0061
++0062
++0062
++0063
++0064
++0065
++0067
++0068
++0069
++006b
++006c
++006d
++006f
++0070
++0071
++0072
++0073
++0075
++0076
++0077
++0078
++0079
++007a
++007b
++007c
++007e
++007f
++0080
++0081
++0082
++0083
++0084
++0085
++0086
++0087
++0088
++0089
++008b
++008d
++008f
++0091
++0092
++0094
++0096
++0098
++0099
++009b
++009d
++009e
++00a0
++00a1
++00a3
++00a5
++00a6
++00a8
++00a9
++00ab
++00ac
++00ae
++00af
++00b0
++00b2
++00b3
++00b5
++00b6
++00b7
++00b9
++00ba
++00bc
++00bf
++00c1
++00c4
++00c6
++00c9
++00cb
++00ce
++00d0
++00d2
++00d4
++00d7
++00d9
++00db
++00dd
++00df
++00e2
++00e4
++00e6
++00e8
++00ea
++00ec
++00ee
++00f0
++00f2
++00f4
++00f6
++00f8
++00f9
++00fb
++00fd
++00ff
++0102
++0105
++0109
++010c
++0110
++0113
++0116
++011a
++011d
++0120
++0123
++0126
++0129
++012c
++012f
++0132
++0135
++0138
++013b
++013e
++0141
++0143
++0146
++0149
++014b
++014e
++0151
++0153
++0156
++0158
++015b
++015e
++0161
++0166
++016b
++0170
++0174
++0179
++017e
++0182
++0186
++018b
++018f
++0193
++0198
++019c
++01a0
++01a4
++01a8
++01ac
++01b0
++01b3
++01b7
++01bb
++01bf
++01c3
++01c6
++01ca
++01cd
++01d1
++01d5
++01d8
++01dc
++01df
++01e4
++01eb
++01f1
++01f8
++01fe
++0205
++020b
++0211
++0217
++021d
++0223
++0229
++022e
++0234
++023a
++023f
++0245
++024a
++024f
++0255
++025a
++025f
++0264
++0269
++026e
++0273
++0278
++027d
++0282
++0287
++028c
++0290
++0297
++02a1
++02aa
++02b3
++02bb
++02c4
++02cd
++02d5
++02dd
++02e5
++02ed
++02f5
++02fd
++0305
++030d
++0314
++031c
++0323
++032b
++0332
++0339
++0340
++0347
++034e
++0355
++035c
++0363
++0369
++0370
++0377
++037d
++0384
++038d
++039a
++03a6
++03b2
++03be
++03ca
++03d6
++03e1
++03ed
++03f8
++03ff
++03ff
++03ff
++03ff
++03ff
++03ff
++03ff
++03ff
++03ff
++03ff
++03ff
++03ff
++03ff
++03ff
++03ff
++03ff
++03ff
++03ff
++03ff
++03ff
++03ff
++03ff
++03ff
++03ff
++03ff
++03ff
++03ff
++03ff
++03ff
++03ff
++03ff
++03ff
++03ff
++03ff
++03ff
++03ff
++03ff
++03ff
++03ff
++03ff
++03ff
++03ff
++03ff
++03ff
++03ff
++03ff
++03ff
++03ff
++03ff
++03ff
++03ff
++03ff
++03ff
++03ff
++03ff
++03ff
++03ff
++03ff
++03ff
++03ff
++03ff
++03ff
++03ff
++03ff
++03ff
++03ff
++03ff
++03ff
++03ff
++03ff
++03ff
++03ff
++03ff
++03ff
++03ff
++03ff
++03ff
++03ff
++03ff
++03ff
++03ff
++03ff
++03ff
++03ff
++03ff
++03ff
++03ff
++03ff
++03ff
++03ff
++03ff
++03ff
++03ff
++03ff
++03ff
++03ff
++03ff
++03ff
++03ff
++03ff
++03ff
++03ff
++03ff
++03ff
++03ff
++03ff
++03ff
++03ff
++03ff
++03ff
++03ff
++03ff
++03ff
++03ff
++03ff
++03ff
++03ff
++03ff
++03ff
++03ff
++03ff
++03ff
++03ff
++03ff
++03ff
++03ff
++03ff
++03ff
++03ff
++03ff
++03ff
++03ff
++03ff
++03ff
++03ff
++03ff
++03ff
++03ff
++03ff
++03ff
++03ff
++03ff
++03ff
++03ff
++03ff
++03ff
++03ff
++03ff
++03ff
++03ff
++03ff
++03ff
++03ff
++03ff
++03ff
++03ff
++03ff
++03ff
++03ff
++03ff
++03ff
++03ff
++03ff
++03ff
++03ff
++03ff
++03ff
++03ff
++03ff
++03ff
++03ff
++03ff
++03ff
++03ff
++03ff
++03ff
++03ff
++03ff
++03ff
++03ff
++03ff
++03ff
+diff --git a/chromatix/verilog/light/light_engine.v b/chromatix/verilog/light/light_engine.v
+new file mode 100644
+index 0000000..ae6291f
+--- /dev/null
++++ b/chromatix/verilog/light/light_engine.v
+@@ -0,0 +1,339 @@
++`define LT_DSP
++// Chromatic light engine: light that spreads and casts soft shadows, computed between the Game Boy's
++// picture unit and the screen. One clock (67.1 MHz). Matches uc.h bit for bit.
++// Method: holographic radiance cascades (Freeman, Sannikov, Margel, arXiv 2505.02041), merges only.
++`default_nettype none
++
++// a*b + c, registered. Maps to one DSP block.
++module lt_mac #(parameter WA=9, WB=15, WC=8, WP=24)(input wire clk, input wire [WA-1:0] a, input wire [WB-1:0] b, input wire [WC-1:0] c, output wire [WP-1:0] p);
++`ifdef LT_DSP
++  wire [47:0] o; assign p=o[WP-1:0];
++  MULTALU27X18 #(.OREG_CLK("CLK0"),.MULT_RESET_MODE("ASYNC")) d(.A({{(27-WA){1'b0}},a}),.B({{(18-WB){1'b0}},b}),.C({{(48-WC){1'b0}},c}),.D(26'd0),.DOUT(o),
++    .SIA(27'd0),.CASI(48'd0),.PSEL(1'b0),.ASEL(1'b0),.CSEL(1'b1),.CASISEL(1'b0),.PADDSUB(1'b0),.ACCSEL(1'b0),.ADDSUB(2'b00),.CLK({1'b0,clk}),.CE(2'b01),.RESET(2'b00));
++`else
++  reg [WP-1:0] r; always @(posedge clk) r<=a*b+c; assign p=r;
++`endif
++endmodule
++
++// a*b, registered. Two of these share one DSP block.
++module lt_mul #(parameter WA=8, WB=8)(input wire clk, input wire [WA-1:0] a, input wire [WB-1:0] b, output wire [WA+WB-1:0] p);
++`ifdef LT_DSP
++  wire [23:0] o; assign p=o[WA+WB-1:0];
++  MULT12X12 #(.OREG_CLK("CLK0"),.MULT_RESET_MODE("ASYNC")) d(.A({{(12-WA){1'b0}},a}),.B({{(12-WB){1'b0}},b}),.DOUT(o),.CLK({1'b0,clk}),.CE(2'b01),.RESET(2'b00));
++`else
++  reg [WA+WB-1:0] r; always @(posedge clk) r<=a*b; assign p=r;
++`endif
++endmodule
++
++module lt_ram #(parameter W=32, A=9, INIT="")(input wire clk, input wire we, input wire [A-1:0] wa, input wire [W-1:0] wd, input wire [A-1:0] ra, output reg [W-1:0] rd);
++  (* ram_style="block" *) reg [W-1:0] m[0:(1<<A)-1];
++  initial if(INIT!="") $readmemh(INIT,m);
++  always @(posedge clk) begin if(we) m[wa]<=wd; rd<=m[ra]; end
++endmodule
++
++// ---------------------------------------------------------------------------------------------------
++module light_core #(parameter [22:0] BASE=23'h400000)(
++  input  wire clk, input wire rst,
++  // the core raises vsync when its line counter reads 0, so this is line 0, not the start of vertical blank: swap in a finished light picture and start the next one
++  input  wire fstart, input wire enable,
++  // picture side: one finished row of cells to store, light rows to fetch
++  input  wire cap_req, input wire [6:0] cap_row, output wire [7:0] cap_ra, input wire [15:0] cap_rd,
++  input  wire row_req, input wire [6:0] row_num, output reg row_we, output wire [7:0] row_wa, output wire [15:0] row_wd,
++  output reg  row_ack, output reg busy,
++  // memory port (same handshake as ModRetro's MultiPortRamCtrl)
++  output reg  m_req, output reg m_rnw, output reg [22:0] m_addr, output wire [10:0] m_len, output wire [15:0] m_din,
++  input  wire m_wnext, input wire m_done, input wire m_dvalid, input wire [15:0] m_dout);
++`include "tables.vh"
++  localparam [2:0] BT=0,CP=1,UP=2,DN=3,AC=4,BR=5;
++  localparam N=6;
++  function [6:0] colsm1(input odd, input [2:0] n); case({odd,n}) 4'd0: colsm1=79; 4'd1: colsm1=39; 4'd2: colsm1=19; 4'd3: colsm1=9; 4'd4: colsm1=4; 4'd5: colsm1=2;
++    4'd8: colsm1=71; 4'd9: colsm1=35; 4'd10: colsm1=17; 4'd11: colsm1=8; 4'd12: colsm1=4; default: colsm1=2; endcase endfunction
++  // a step: kind, quarter, level, column, item
++  reg [2:0] Lk,Ck,Wk; reg [1:0] Lq,Cq,Wq; reg [2:0] Ln,Cn,Wn; reg [6:0] La,Ca,Wa,Lb,Cb,Wb; reg vL,vC,vW;
++  reg [1:0] rl,rc,rp; reg st; reg page; reg newready;
++  wire [5:0] Lpow = 6'd1<<((Lk==UP)?Ln-3'd1:Ln);
++  wire [6:0] Lcm=colsm1(Lq[0],Ln);
++  wire Llast = (Lk==UP)? La==Lcm : La[6:1]==Lcm[6:1];
++  wire bend = (Lk==BT||Lk==BR)? Lb==7'd72 : Lk==CP? Lb==7'd79 : Lk==AC? Lb==7'd71 : Lb=={1'b0,Lpow};
++  reg c_done, x_done; wire go = busy & c_done & x_done;
++  always @(posedge clk) begin
++    if(rst) begin busy<=0; page<=0; newready<=0; vL<=0; vC<=0; vW<=0; rl<=0; rc<=2; rp<=1; st<=0; end
++    else begin
++      if(fstart) begin
++        if(!busy) begin if(newready) page<=~page; newready<=0; end
++        if(!busy && enable) begin busy<=1; vL<=1; vC<=0; vW<=0; Lk<=BT; Lq<=0; Ln<=1; La<=0; Lb<=0; end
++      end
++      if(go) begin
++        st<=~st; rl<=rp; rc<=rl; rp<=rc;
++        {vW,Wk,Wq,Wn,Wa,Wb}<={vC,Ck,Cq,Cn,Ca,Cb}; {vC,Ck,Cq,Cn,Ca,Cb}<={vL,Lk,Lq,Ln,La,Lb};
++        if(!vL&&!vC) begin busy<=0; newready<=1; end
++        if(vL) begin Lb<=bend?7'd0:Lb+7'd1;
++          if(bend) case(Lk)
++            BT: Lk<=CP;
++            CP: Lk<=UP;
++            UP: if(!Llast) La<=La+7'd1; else begin La<=0; if(Ln==N-1) Lk<=DN; else Ln<=Ln+3'd1; end
++            DN: if(!Llast) La<=La+7'd2; else begin La<=0; if(Ln==0) begin Lk<=AC; Ln<=1; end else Ln<=Ln-3'd1; end
++            AC: begin Lq<=Lq+2'd1; Lk<=(Lq==2'd3)?BR:UP; end
++            default: vL<=0;
++          endcase end
++      end end end
++  // ---- moving vectors between the big memory and the small ones: two writes, then two reads per step
++  reg [1:0] xs; reg act; reg [1:0] own; // own: 0 step, 1 capture row, 2 light row
++  wire ld=xs[1]; wire [2:0] sk=ld?Lk:Wk; wire [1:0] sq=ld?Lq:Wq; wire [2:0] sn=ld?Ln:Wn; wire [6:0] sa=ld?La:Wa, sb=ld?Lb:Wb; wire sv=ld?vL:vW;
++  wire sblur=(sk==BT||sk==BR);
++  wire [2:0] sl=(ld&&sk==UP)?sn-3'd1:sn;                                  // level of the rays being moved
++  wire [7:0] xx=(sk==UP&&ld)?{sa,xs[0]}:{1'b0,sa[6:1],sa[0]|(ld&xs[0])};
++  function f_odd(input q, input [2:0] n); f_odd = (n==3'd5)||(n==3'd4)||(q&&n==3'd3); endfunction
++  wire Lbnone = Llast && ((Lk==UP)? f_odd(Lq[0],Ln-3'd1) : f_odd(Lq[0],Ln)); // no neighbour column
++  reg need; always @* case({ld,sk})
++    {1'b0,BT},{1'b0,BR}: need=!xs[0]&&sb!=0;
++    {1'b0,CP},{1'b0,AC}: need=!xs[0];
++    {1'b0,UP}: need=xs[0]||sb!=0;
++    {1'b1,BT},{1'b1,BR}: need=xs[0];
++    {1'b1,AC}: need=!xs[0]&&sq!=0;
++    {1'b1,UP},{1'b1,DN}: need=!xs[0]||!Lbnone;
++    default: need=0; endcase
++  wire [7:0] pm1=sq[0]?8'd71:8'd79;
++  wire [7:0] kk=(sk==UP&&!ld)?{sb,1'b0}-{7'd0,~xs[0]}:{1'b0,sb};
++  wire [7:0] vecT=(xx<<(sl+3'd1))|kk;
++  wire [6:0] rowc=(ld&&sb==7'd72)?7'd71:(sblur&&!ld)?sb-7'd1:sb;
++  reg [3:0] pg; reg [7:0] vec;
++  always @* begin vec={1'b0,rowc}; case(sk)
++    BT: pg=ld?4'd8:4'd1; CP: pg=4'd0; AC: pg=4'd9; BR: pg=ld?4'd9:{3'b101,~page};
++    default: if(sl==0) begin pg={3'd0,sq[0]}; vec=sq[1]?pm1-xx:xx; end else begin pg={1'b0,sl}+4'd1; vec=vecT; end endcase end
++  wire s80=!(sk==CP||((sk==UP||sk==DN)&&!sq[0]));
++  reg len80; assign m_len=len80?11'd320:11'd288;
++  reg [7:0] hc; // half words moved
++  reg [15:0] lo;
++  reg capp,rowp; reg [6:0] capr,rowr;
++  wire [7:0] hn=hc+{7'd0,m_rnw?m_dvalid:m_wnext};
++  always @(posedge clk) begin
++    m_req<=0; row_ack<=0;
++    if(rst) begin act<=0; xs<=0; x_done<=0; capp<=0; rowp<=0; end
++    else begin
++      if(cap_req) begin capp<=1; capr<=cap_row; end
++      if(row_req) begin rowp<=1; rowr<=row_num; end
++      if(!act) begin hc<=0;
++        if(capp) begin act<=1; own<=1; m_rnw<=0; m_req<=1; m_addr<=BASE+{2'b0,4'd8,1'b0,capr,9'd0}; len80<=1; capp<=0; end
++        else if(rowp) begin act<=1; own<=2; m_rnw<=1; m_req<=1; m_addr<=BASE+{2'b0,3'b101,page,1'b0,rowr,9'd0}; len80<=1; rowp<=0; end
++        else if(busy&&!x_done) begin
++          if(sv&&need) begin act<=1; own<=0; m_rnw<=ld; m_req<=1; m_addr<=BASE+{2'b0,pg,vec,9'd0}; len80<=s80; end
++          else begin xs<=xs+2'd1; if(xs==2'd3) x_done<=1; end end
++      end else begin
++        hc<=hn;
++        if(m_done) begin act<=0; if(own==2'd2) row_ack<=1; if(own==0) begin xs<=xs+2'd1; if(xs==2'd3) x_done<=1; end end
++      end
++      if(go||!busy) begin x_done<=0; xs<=0; end
++    end end
++  always @(posedge clk) if(m_dvalid&&!hc[0]) lo<=m_dout;
++  // incoming words
++  reg in_we,in_b; reg [31:0] in_w; reg [6:0] in_a; reg [7:0] row_a;
++  always @(posedge clk) begin in_we<=act&&own==0&&m_dvalid&&hc[0]; row_we<=act&&own==2'd2&&m_dvalid; row_a<=hc; in_w<={m_dout,lo}; in_a<=hc[7:1]; in_b<=xs[0]; end
++  assign row_wa=row_a; assign row_wd=in_w[31:16];
++  function [5:0] sl5(input [2:0] s); sl5={1'b0,s,2'b00}+{3'd0,s}; endfunction          // slot*80/16
++  // which slot: A list 0..2, B list 3..5
++  wire isB=in_b; wire [8:0] in_wa={sl5({1'b0,rl}+(isB?3'd3:3'd0)),4'd0}+{2'd0,in_a};
++  // the small memories have one write port, so an incoming word travels beside the math in a gap made for it
++  localparam IL=10; reg [42:0] il[0:IL-1]; integer k;
++  always @(posedge clk) begin il[0]<={in_we,isB,in_wa,in_w}; for(k=1;k<IL;k=k+1) il[k]<=il[k-1]; if(rst) for(k=0;k<IL;k=k+1) il[k][42]<=0; end
++  wire hold=in_we;
++  // outgoing words
++  wire [31:0] cb_rd; wire [8:0] cb_ra={~st,xs[0],hn[7:1]}; assign cap_ra=hn;
++  reg hsel; always @(posedge clk) hsel<=hn[0]&act; assign m_din=(own==2'd1)?cap_rd:hsel?cb_rd[31:16]:cb_rd[15:0];
++
++  // ---- the passes of a step
++  reg [3:0] p; reg [6:0] y; reg crun; reg [3:0] drain;
++  wire Cblur=(Ck==BT||Ck==BR); wire CR=(Ck==BR);
++  // Facts about the step, registered: Ck.. change with "go", and the first pass starts (crun) one clock later, when these are ready.
++  wire C80=!(Ck==CP||((Ck==UP||Ck==DN)&&!Cq[0]));
++  wire [6:0] Ccm=colsm1(Cq[0],Cn);
++  wire Clast0=(Ck==UP)? Ca==Ccm : Ca[6:1]==Ccm[6:1];
++  wire [6:0] Cpow=7'd1<<((Ck==UP)?Cn-3'd1:Cn);
++  wire signed [8:0] vu0=$signed({1'b0,Cb,1'b0})-$signed({2'b0,Cpow});
++  reg [6:0] ylast; reg Clast,Cbnone,half0,half1; reg signed [8:0] vu,vum2;
++  always @(posedge clk) begin ylast<=C80?7'd79:7'd71; Clast<=Clast0; Cbnone<=Clast0&&((Ck==UP)? f_odd(Cq[0],Cn-3'd1) : f_odd(Cq[0],Cn));
++    half0<=(Cn!=0)&&Cb==7'd1; half1<=(Cn!=0)&&Cb==Cpow; vu<=vu0; vum2<=vu0-9'sd2; end
++  reg [3:0] pfirst,plast; always @* begin pfirst=0; plast=0; case(Ck) BT,BR: plast=(Cb==0)?4'd0:4'd3; UP: begin pfirst=(Cb==0)?4'd1:4'd0; plast=4'd1; end DN: plast=Cbnone?4'd8:4'd9; default:; endcase end
++  wire cskip=!vC||(Ck==DN&&Cb==0);
++  always @(posedge clk) if(rst||!busy||go) begin c_done<=0; crun<=0; p<=0; y<=0; drain<=0; end
++    else if(!c_done) begin
++      if(drain!=0) begin drain<=drain-4'd1; if(drain==4'd1) c_done<=1; end
++      else if(!crun) begin if(cskip) c_done<=1; else begin crun<=1; p<=pfirst; y<=0; end end
++      else if(hold) ;
++      else if(y==ylast) begin y<=0; if(p==plast) begin crun<=0; drain<=4'd13; end else p<=p+4'd1; end
++      else y<=y+7'd1; end
++  // what a pass does
++  reg xd; reg [2:0] xsl; reg [1:0] ys; reg [2:0] ysl; reg signed [8:0] off; reg clampy; reg [7:0] wa,wb; reg thru,keep,xR,yR,oR,xno,yno; reg [1:0] dk; reg [1:0] dsl2; reg noD; reg rsf,rss;
++  localparam [1:0] YB=0,YS=1,YE=2;  localparam [1:0] OC=0,OS=1,OD=2;
++  wire j=(p>=4'd4)&&(p!=4'd8); wire [6:0] ci=Cb-7'd1; wire half=j?half1:half0;
++  wire signed [8:0] vd=j?vu:vum2;
++  wire par=Ca[0]^y[0]; wire [7:0] wt=f_wt(Cn,ci[4:0]); wire [2:0] AC_=  {1'b0,rc}, AP_={1'b0,rp};
++  always @* begin xd=0; xsl=AC_; ys=YB; ysl=AC_+3'd3; off=0; clampy=0; wa=128; wb=64; thru=0; keep=0; xR=0; yR=0; oR=0; xno=0; yno=0; dk=OC; dsl2=0; noD=0; rsf=0; rss=0; 
++    case(Ck)
++    BT,BR: begin xR=CR; yR=CR; oR=CR; keep=1; wa=(CR&&!p[1])?8'd32:8'd64; wb=wa; clampy=1; dk=OD;
++      case(p[1:0]) 0: begin xsl=((Cb==0)?AC_:AP_)+3'd3; dsl2={1'b0,Cb[0]}; end
++        1: begin xd=1; xsl={2'b0,Cb[0]}; ys=YE; ysl={2'b0,~Cb[0]}; dsl2=2; end
++        2: begin xd=1; xsl=2; ys=YE; ysl=2; off=1; dsl2=3; end
++        default: begin xd=1; xsl=3; ys=YE; ysl=3; off=-9'sd1; dk=OC; dsl2=0; end endcase end
++    CP: begin xno=1; ys=YS; thru=1; end
++    UP: begin yno=Cbnone; thru=1; dsl2={1'b0,p[0]}; off=vu;
++      if(!p[0]) begin if(par) ysl=AP_+3'd3; else begin xsl=AP_; off=vum2; end end end
++    DN: case(p)
++      0,4: begin xsl=j?AC_:AP_; ysl=(j?AC_:AP_)+3'd3; yno=Cbnone; off=vd; thru=1; dk=OD; dsl2=0; end
++      1,5: begin xd=1; xsl=0; ys=YS; rsf=1; rss=j; off={vd[7:0],1'b0}; yR=1; oR=1; thru=1; wa=half?8'd64:8'd128; yno=Clast||Cn==N-1; dk=OD; dsl2=3; end
++      2,6: begin xd=1; xsl=3; xR=1; ys=YS; rss=j; yR=1; oR=1; wa=64; wb=64; yno=(Cn==N-1); dk=OD; dsl2=1; noD=j; end
++      3,7: begin xsl=(j?AC_:AP_)+3'd3; xno=Cbnone; ys=YS; rsf=1; rss=j; off=vd; yR=1; oR=1; thru=1; wa=half?8'd64:8'd128; yno=Clast||Cn==N-1; dk=OD; dsl2=2; noD=j; end
++      default: begin xd=1; xsl=p[0]?3'd2:3'd1; ys=YE; ysl=p[0]?3'd2:3'd1; xR=1; yR=1; oR=1; wa=wt; wb=8'd128-wt; dk=OS; rss=p[0]; end endcase
++    default: begin xR=1; yR=1; oR=1; xno=(Cq==0); ys=YS; wb=128; end // AC
++    endcase end
++  // place in the on-chip light store: the columns of one level fold in place into the next
++  wire [5:0] X=Ca[6:1]+{5'd0,rsf}; wire [5:0] is={ci[4:0],rss};
++  reg [6:0] rloc; always @* case(Cn) 0: rloc={X[5:4],rss,X[0],X[1],X[2],X[3]}; 1: rloc={X[4:3],is[1:0],X[0],X[1],X[2]}; 2: rloc={X[3:2],is[2:0],X[0],X[1]}; 3: rloc={X[2:1],is[3:0],X[0]}; 4: rloc={X[1:0],is[4:0]}; default: rloc={X[0],rss,ci[4:0]}; endcase
++  wire [6:0] px0=Cq[0]?Cb:y; wire [6:0] px1=Cq[1]?(Cq[0]?7'd71:7'd79)-px0:px0;
++  wire [6:0] vv=(Ck==CP)?y:(Ck==AC)?{px1[6:5],px1[0],px1[1],px1[2],px1[3],px1[4]}:rloc;
++  wire elc=(Ck==CP)||(Ck==AC&&!Cq[0]);
++  wire signed [8:0] ely=elc?$signed({2'b0,Cb}):$signed({2'b0,y})+off;
++  wire lowy=ely[8], higy=!ely[8]&&(ely[7:0]>{1'b0,ylast})&&!elc;
++  wire [6:0] elq=clampy?(lowy?7'd0:higy?ylast:ely[6:0]):ely[6:0];
++  // T1
++  reg v1; reg x1d; reg [2:0] x1s; reg [1:0] y1s; reg [2:0] y1sl; reg [6:0] y1,e1; reg [6:0] vv1; reg [7:0] wa1,wb1; reg thru1,keep1,xR1,yR1,oR1,xno1,yno1; reg [1:0] dk1,ds1; reg noD1,rsw1; reg [6:0] ov1;
++  always @(posedge clk) begin v1<=crun&&!hold&&!rst&&!go; x1d<=xd; x1s<=xsl; y1s<=ys; y1sl<=ysl; y1<=y; e1<=elq; vv1<=vv; wa1<=wa; wb1<=wb; thru1<=thru; keep1<=keep; xR1<=xR; yR1<=yR; oR1<=oR; xno1<=xno; yno1<=yno||(!clampy&&(lowy||higy)); dk1<=dk; ds1<=dsl2; noD1<=noD; rsw1<=(dk==OS)||(Ck==BT&&dk==OC); ov1<=(Ck==BT)?ci:rloc; end
++  // T2: addresses
++  reg v2; reg [1:0] y2s; reg [9:0] xa2,ya2; reg [12:0] ra2; reg [7:0] wa2,wb2; reg thru2,keep2,xR2,yR2,oR2,xno2,yno2; reg [1:0] dk2,ds2; reg noD2,rsw2; reg [6:0] y2; reg [8:0] ob2;
++  wire [8:0] vv5={vv1,2'b00}+{2'b0,vv1};
++  always @(posedge clk) begin v2<=v1&&!rst; y2s<=y1s; xa2<=x1d?{1'b1,x1s[1:0],y1}:{1'b0,{sl5(x1s),4'd0}+{2'd0,y1}}; ya2<=y1s[1]?{1'b1,y1sl[1:0],e1}:{1'b0,{sl5(y1sl),4'd0}+{2'd0,e1}}; ra2<={vv5,4'd0}+{6'd0,e1};
++    wa2<=wa1; wb2<=wb1; thru2<=thru1; keep2<=keep1; xR2<=xR1; yR2<=yR1; oR2<=oR1; xno2<=xno1; yno2<=yno1; dk2<=dk1; ds2<=ds1; noD2<=noD1; rsw2<=rsw1; y2<=y1; ob2<={ov1,2'b00}+{2'b0,ov1}; end
++  // memories
++  wire [31:0] xb_q,yb_q; wire [27:0] rs_q; reg o_we,o_D,o_E,o_S,o_T; reg [31:0] o_w; reg [9:0] o_a; reg [12:0] o_ra;
++  lt_ram #(.A(10)) xb(clk,o_D,o_a,o_w,xa2,xb_q); // vectors from the big memory, and scratch
++  lt_ram #(.A(10)) yb(clk,o_E,o_a,o_w,ya2,yb_q);
++  lt_ram cb(clk,o_we,o_a[8:0],o_w,cb_ra,cb_rd);
++  wire [27:0] o_28={o_w[31:26],o_T?o_w[10]:o_w[25],o_w[24:19],o_T?o_w[5]:o_w[18],o_w[17:11],o_w[9:6],o_w[2:0]};
++  genvar g; generate for(g=0;g<14;g=g+1) begin:rs lt_ram #(.W(2),.A(13)) r(clk,o_S,o_ra,o_28[2*g+:2],ra2,rs_q[2*g+:2]); end endgenerate
++  // T3: words arrive
++  reg v3; reg [1:0] y3s; reg [7:0] wa3,wb3; reg thru3,keep3,xR3,yR3,oR3,xno3,yno3;
++  always @(posedge clk) begin v3<=v2&&!rst; y3s<=y2s; wa3<=wa2; wb3<=wb2; thru3<=thru2; keep3<=keep2; xR3<=xR2; yR3<=yR2; oR3<=oR2; xno3<=xno2; yno3<=yno2; end
++  wire [31:0] wx=xb_q; wire [31:0] rw3={rs_q[27:22],yR3&rs_q[21],rs_q[20:15],yR3&rs_q[14],rs_q[13:7],!yR3&rs_q[21],rs_q[6:3],!yR3&rs_q[14],2'b00,rs_q[2:0]}; wire [31:0] wy=y3s[0]?rw3:yb_q;
++  function [26:0] mant(input [31:0] w, input R); mant={w[31:25],w[11:10]&{2{R}},w[24:18],w[9:8]&{2{R}},w[17:12],R?w[7:5]:{w[4],2'b00}}; endfunction
++  // T4: opened up
++  reg v4; reg [26:0] xm4,ym4; reg [2:0] xe4,ye4; reg [7:0] xt4,yt4,wa4,wb4; reg oR4;
++  wire [7:0] xt3=(xR3||xno3)?8'd128:{1'b0,wx[11:5]}+{7'd0,wx[11]}; wire [7:0] yt3=(yR3||yno3||keep3)?8'd128:{1'b0,wy[11:5]}+{7'd0,wy[11]};
++  always @(posedge clk) begin v4<=v3&&!rst; xm4<=xno3?27'd0:mant(wx,xR3); ym4<=yno3?27'd0:mant(wy,yR3); xe4<=wx[2:0]; ye4<=wy[2:0]; xt4<=xt3; yt4<=yt3; wa4<=wa3; wb4<=thru3?xt3:wb3; oR4<=oR3; end
++  // T5: weights scaled
++  reg v5; reg [26:0] xm5,ym5; reg [14:0] wx5,wy5; reg oR5; wire [15:0] tp5;
++  always @(posedge clk) begin v5<=v4&&!rst; xm5<=xm4; ym5<=ym4; wx5<={7'd0,wa4}<<xe4; wy5<={7'd0,wb4}<<ye4; oR5<=oR4; end
++  lt_mul #(8,8) mt(clk,xt4,yt4,tp5);
++  // T6: X part. T7: plus Y part
++  reg v6,v7,oR6,oR7; reg [26:0] ym6; reg [14:0] wy6; wire [23:0] p6[0:2],s7[0:2]; reg [7:0] t6,t7,t8,t9,t10;
++  always @(posedge clk) begin v6<=v5&&!rst; v7<=v6&&!rst; oR6<=oR5; oR7<=oR6; ym6<=ym5; wy6<=wy5; t6<=(tp5+16'd64)>>7; t7<=t6; t8<=t7; t9<=t8; t10<=t9; end
++  // T8: 16 bits, held at the top. T9: how far to shift. T10: shifted and rounded
++  reg v8,v9,v10,oR8,oR9,oR10; reg [47:0] c8,c9; reg [7:0] sc9; reg [2:0] e9,e10; wire [24:0] k10[0:2];
++  wire [15:0] or8=c8[15:0]|c8[31:16]|c8[47:32];
++  wire [2:0] e8=or8[15]?3'd7:or8[14]?3'd6:or8[13]?3'd5:or8[12]?3'd4:or8[11]?3'd3:or8[10]?3'd2:or8[9]?3'd1:3'd0;
++  always @(posedge clk) begin v8<=v7&&!rst; v9<=v8&&!rst; v10<=v9&&!rst; oR8<=oR7; oR9<=oR8; oR10<=oR9; c9<=c8; e9<=e8; e10<=e9; sc9<=8'd128>>e8; end
++  generate for(g=0;g<3;g=g+1) begin:ch
++    lt_mac #(9,15,7,24) mx(clk,xm5[26-9*g-:9],wx5,7'd64,p6[g]);
++    lt_mac #(9,15,24,24) my(clk,ym6[26-9*g-:9],wy6,p6[g],s7[g]);
++    always @(posedge clk) c8[16*g+:16]<=s7[g][23]?16'hffff:s7[g][22:7];
++    lt_mac #(16,8,9,25) mk(clk,c9[16*g+:16],sc9,oR9?9'd64:9'd256,k10[g]);
++  end endgenerate
++  // T11: packed
++  wire [8:0] q0=(|k10[0][24:16])?9'd511:k10[0][15:7], q1=(|k10[1][24:16])?9'd511:k10[1][15:7], q2=(|k10[2][24:16])?9'd511:k10[2][15:7];
++  wire [6:0] ts=(t10[7]|(t10[6]&(|t10[5:0])))?t10[6:0]-7'd1:t10[6:0];
++  // destination travels along
++  localparam DL=8; reg [1+1+1+1+9+13-1:0] dl[0:DL-1]; integer i;
++  wire [25:0] dl_in={v2&&dk2==OC,v2&&dk2==OD&&!noD2,v2&&dk2==OD,v2&&rsw2,(dk2==OC)?{st,ds2[0],y2}:{ds2,y2},{ob2,4'd0}+{6'd0,y2}};
++  always @(posedge clk) begin dl[0]<=dl_in; for(i=1;i<DL;i=i+1) dl[i]<=dl[i-1]; if(rst) for(i=0;i<DL;i=i+1) dl[i][25:22]<=0;
++    {o_we,o_D,o_E,o_S}<=dl[DL-1][25:22]; o_a<={1'b1,dl[DL-1][21:13]}; o_ra<=dl[DL-1][12:0]; o_T<=!oR10;
++    o_w<={q0[8:2],q1[8:2],q2[8:3],oR10?{q0[1:0],q1[1:0],q2[2:0]}:ts,oR10?1'b0:q2[2],1'b0,e10};
++    if(il[IL-1][42]) begin o_D<=1; o_E<=il[IL-1][41]; o_a<={1'b0,il[IL-1][40:32]}; o_w<=il[IL-1][31:0]; end
++    if(rst) {o_we,o_D,o_E,o_S}<=0; end
++endmodule
++
++// ---------------------------------------------------------------------------------------------------
++// Pixels in, lit pixels out, about 16 clocks later. Also gathers 2x2 pixel cells for the engine.
++module light_pixel(
++  input  wire clk, input wire rst,
++  input  wire reg_we, input wire [7:0] reg_a, input wire [7:0] reg_d, output wire on, // 40-7F second set, 80-BF first set, C0-C2 ambient, C3 control
++  input  wire fstart, input wire px_valid, input wire [14:0] px_c, input wire [6:0] px_tag, // {attribute bit 4, sprite, palette, color}
++  output reg  out_valid, output reg [17:0] out_rgb,
++  output reg  cap_req, output reg [6:0] cap_row, input wire [7:0] cap_ra, output wire [15:0] cap_rd,
++  output reg  row_req, output reg [6:0] row_num, input wire row_we, input wire [7:0] row_wa, input wire [15:0] row_wd, input wire row_ack);
++`include "tables.vh"
++  // one small memory holds the two sets of 64 material bytes, the cell sums and the finished row of cells
++  reg [7:0] amb[0:2]; reg ctl,two; reg mw; reg [6:0] mwa; reg [7:0] mwd; wire mtake; wire rmisc=reg_we&&reg_a[7:6]==2'b11;
++  always @(posedge clk) begin if(reg_we&&(reg_a[7]^reg_a[6])) begin mw<=1; mwa<=reg_a[6:0]; mwd<=reg_d; end else if(mtake||rst) mw<=0; if(rst) {two,ctl}<=0; else if(rmisc&&reg_a[5:0]==6'd3) {two,ctl}<=reg_d[1:0];
++    if(rmisc&&reg_a[5:0]==6'd0) amb[0]<=reg_d; if(rmisc&&reg_a[5:0]==6'd1) amb[1]<=reg_d; if(rmisc&&reg_a[5:0]==6'd2) amb[2]<=reg_d; end
++  assign on=ctl;
++  reg [7:0] x,y; reg [18:0] ph; reg [14:0] c; reg [6:0] tag; reg [7:0] m; reg plain; reg [7:0] nx,ny; // ph: one-hot step of this pixel. plain: mark 0F, own colors, no light given, blocked or received
++  // rows of light: which of three slots holds the row above, this row, the row below
++  reg [1:0] sp,sc,sn; reg [1:0] rq; reg [6:0] rn; reg [1:0] rs_,rw;
++  wire newline=px_valid&&nx==0;
++  always @(posedge clk) begin
++    ph<={ph[17:0],px_valid};
++    if(px_valid) begin c<=px_c; tag<=px_tag; x<=nx; y<=ny; if(nx==8'd159) begin nx<=0; ny<=ny+8'd1; end else nx<=nx+8'd1; end
++    if(fstart) begin nx<=0; ny<=0; end
++    if(ph[1]) begin m<=aq[7:0]; plain<=aq[7:0]==8'h0f; end
++    if(rst) begin ph<=0; nx<=0; ny<=0; end end
++  reg wt_; // a row is being fetched
++  always @(posedge clk) begin row_req<=0;
++    if(rst) begin rq<=0; wt_<=0; sp<=2; sc<=0; sn<=1; end
++    else begin
++      if(fstart) begin sp<=2; sc<=0; sn<=1; rq<=2; rn<=0; rs_<=0; end
++      else if(newline&&!ny[0]&&ny!=0) begin sp<=sc; sc<=sn; sn<=sp; end
++      else if(newline&&ny[0]&&ny[7:1]<7'd70) begin rq<=1; rn<=ny[7:1]+7'd2; rs_<=sp; end
++      else if(rq!=0&&!wt_) begin row_req<=1; row_num<=rn; rw<=rs_; rn<=rn+7'd1; rs_<=rs_+2'd1; rq<=rq-2'd1; wt_<=1; end
++      if(row_ack) wt_<=0; end end
++  // light at the four nearest cells, weights 9 3 3 1
++  function [8:0] s160(input [1:0] s); s160={s,7'd0}+{2'd0,s,5'd0}; endfunction
++  wire [6:0] cx=x[7:1]; wire [6:0] ox=x[0]?((cx==7'd79) ? 7'd79 : cx+7'd1):(cx==0?7'd0:cx-7'd1);
++  wire [1:0] so=y[0]?((y[7:1]==7'd71) ? sc : sn):((y[7:1]==7'd0) ? sc : sp);
++  wire t0=ph[1]|ph[3]|ph[5]|ph[7], t1=ph[2]|ph[3]|ph[6]|ph[7], t2=|ph[7:4]; // ph0 near, ph2 beside, ph4 above or below, ph6 corner, two halves each
++  reg gsel; reg [8:0] gidx; wire [15:0] dq; reg [15:0] dl_;
++  reg row_we2; reg [8:0] row_a2; reg [15:0] row_d2; always @(posedge clk) begin row_we2<=row_we; row_a2<=s160(rw)+{1'b0,row_wa}; row_d2<=row_wd; end
++  lt_ram #(.W(16),.A(10),.INIT("dispinit.hex")) dr(clk,row_we2,{1'b0,row_a2},row_d2,gsel?{1'b1,gidx}:{1'b0,s160(t2?so:sc)+{1'b0,t1?ox:cx,t0}},dq);
++  wire tv1=ph[2]|ph[4]|ph[6]|ph[8]; reg tv2,tv3,tf2,tf3; reg [26:0] um; reg [10:0] uw; wire [3:0] w0=ph[2]?4'd9:ph[8]?4'd1:4'd3;
++  always @(posedge clk) begin dl_<=dq; tv2<=tv1; tv3<=tv2; tf2<=ph[2]; tf3<=tf2; um<={dq[15:9],dl_[11:10],dq[8:2],dl_[9:8],dq[1:0],dl_[15:12],dl_[7:5]}; uw<={7'd0,w0}<<dl_[2:0]; end
++  wire [19:0] pr[0:2]; reg [20:0] ac[0:2]; genvar g;
++  generate for(g=0;g<3;g=g+1) begin:tap lt_mul #(9,11) mu(clk,um[26-9*g-:9],uw,pr[g]); always @(posedge clk) if(tv3) ac[g]<=(tf3?21'd0:ac[g])+{1'b0,pr[g]}; end endgenerate
++  // ph11,12,13: one channel each. add ambient and own glow, look up brightness, multiply the color
++  wire [1:0] q7=ph[12]?2'd1:ph[13]?2'd2:2'd0; reg [14:0] cd; reg [1:0] yx; reg [15:0] v8; reg [1:0] q8,q9,q10; wire [17:0] sm={1'b0,ac[q7][20:4]}+{8'd0,amb[q7],2'b00}+((m[7:4]!=0)?18'd1024:18'd0);
++  reg [3:0] ex; reg [4:0] fr; always @* begin casez(v8[15:5])
++    11'b1??????????: begin ex=11; fr=v8[14:10]; end 11'b01?????????: begin ex=10; fr=v8[13:9]; end 11'b001????????: begin ex=9; fr=v8[12:8]; end 11'b0001???????: begin ex=8; fr=v8[11:7]; end
++    11'b00001??????: begin ex=7; fr=v8[10:6]; end 11'b000001?????: begin ex=6; fr=v8[9:5]; end 11'b0000001????: begin ex=5; fr=v8[8:4]; end 11'b00000001???: begin ex=4; fr=v8[7:3]; end
++    11'b000000001??: begin ex=3; fr=v8[6:2]; end 11'b0000000001?: begin ex=2; fr=v8[5:1]; end 11'b00000000001: begin ex=1; fr=v8[4:0]; end default: begin ex=0; fr=v8[4:0]; end endcase end
++  wire [9:0] gm=dq[9:0]; wire [4:0] cq=(q10==0)?cd[4:0]:(q10==1)?cd[9:5]:cd[14:10]; wire [14:0] pg; 
++  lt_mul #(5,10) mg(clk,cq,gm,pg);
++  wire [1:0] dth=(yx==2'd0)?2'd0:(yx==2'd1)?2'd2:(yx==2'd2)?2'd3:2'd1;
++  wire [20:0] ot={pg,6'd0}+{6'd0,pg}+{8'd0,dth,1'b1,10'd0};
++  always @(posedge clk) begin if(plain) v8<=16'd1024; else v8<=(|sm[17:16])?16'hffff:sm[15:0]; q8<=q7; gidx<={ex,fr}; q9<=q8; gsel<=ph[12]|ph[13]|ph[14]; if(ph[13]) begin cd<=c; yx<={y[0],x[0]}; end q10<=q9;
++    if(ph[15]) out_rgb[17:12]<=(|ot[20:19])?6'd63:ot[18:13]; if(ph[16]) out_rgb[11:6]<=(|ot[20:19])?6'd63:ot[18:13]; if(ph[17]) out_rgb[5:0]<=(|ot[20:19])?6'd63:ot[18:13]; out_valid<=ph[17]&!rst; end
++  // ---- cells: glow and cover of 2x2 pixels, summed four items a cell
++  wire [1:0] ci=ph[3]?2'd1:ph[4]?2'd2:ph[5]?2'd3:2'd0; reg [1:0] c2; wire cv1=|ph[5:2]; reg cv2; wire [4:0] cc=(ci==0)?c[4:0]:(ci==1)?c[9:5]:c[14:10]; wire [14:0] gk={7'd0,m[4]?8'd181:8'd128}<<m[7:5]; wire [22:0] gp;
++  lt_mac #(8,15,8,23) mc(clk,(m[7:4]==0||ci==2'd3)?8'd0:f_lin(cc),gk,8'd128,gp);
++  wire [17:0] aq; wire first=!x[0]&&!y[0]; wire [17:0] nw=(first?18'd0:aq)+((c2==2'd3)?{10'd0,f_tcell(plain?4'd0:m[3:0])}:{3'd0,gp[22:8]});
++  wire lastp=x[0]&y[0]; reg [15:0] n0,n1,n2; reg [2:0] ne; reg [6:0] nt; wire [9:0] ta=nw[9:0]+10'd2; wire [15:0] ns=(|nw[17:16])?16'hffff:nw[15:0]; wire big=|{n0[15:9],n1[15:9],n2[15:9]};
++  wire [9:0] r0={1'b0,n0[8:0]}+10'd2,r1={1'b0,n1[8:0]}+10'd2,r2={1'b0,n2[8:0]}+10'd2; wire [6:0] z0=r0[8:2]|{7{r0[9]}},z1=r1[8:2]|{7{r1[9]}},z2=r2[8:2]|{7{r2[9]}};
++  wire [31:0] cw={z0,z1,z2[6:1],nt,z2[0],1'b0,ne}; wire cw_we=(ph[14]|ph[15])&lastp; assign mtake=mw&!cv2&!cw_we;
++  lt_ram #(.W(18),.A(10)) acr(clk,cv2|cw_we|mw,cv2?{1'b0,cx,c2}:cw_we?{2'b10,cx,ph[15]}:{3'b111,!mwa[6],mwa[5:0]},cv2?nw:cw_we?{2'd0,ph[15]?cw[31:16]:cw[15:0]}:{10'd0,mwd},
++    ph[0]?{3'b111,!(two&tag[6]),tag[5:0]}:cv1?{1'b0,cx,ci}:{2'b10,cap_ra},aq);
++  assign cap_rd=aq[15:0];
++  always @(posedge clk) begin cv2<=cv1; c2<=ci;
++    if(cv2) begin if(c2==0) n0<=ns; if(c2==1) n1<=ns; if(c2==2) n2<=ns; if(c2==3) nt<=(ta[9]|(ta[8]&(|ta[7:2])))?ta[8:2]-7'd1:ta[8:2]; end
++    if(ph[6]) ne<=0; else if(big&&(|ph[13:7])) begin n0<=n0>>1; n1<=n1>>1; n2<=n2>>1; ne<=ne+3'd1; end
++    cap_req<=ph[15]&&x==8'd159&&y[0]&&!rst; cap_row<=y[7:1]; end
++endmodule
++
++// ---------------------------------------------------------------------------------------------------
++module chromatic_light #(parameter [22:0] BASE=23'h400000)(
++  input  wire clk, input wire rst, input wire reg_we, input wire [7:0] reg_a, input wire [7:0] reg_d, output wire on, output wire busy,
++  input  wire fstart, input wire px_valid, input wire [14:0] px_c, input wire [6:0] px_tag, output wire out_valid, output wire [17:0] out_rgb,
++  output wire m_req, output wire m_rnw, output wire [22:0] m_addr, output wire [10:0] m_len, output wire [15:0] m_din,
++  input  wire m_wnext, input wire m_done, input wire m_dvalid, input wire [15:0] m_dout);
++  wire cap_req,row_req,row_we,row_ack; wire [6:0] cap_row,row_num; wire [7:0] cap_ra,row_wa; wire [15:0] cap_rd,row_wd;
++  light_core #(BASE) core(.clk(clk),.rst(rst),.fstart(fstart),.enable(on),.cap_req(cap_req),.cap_row(cap_row),.cap_ra(cap_ra),.cap_rd(cap_rd),.row_req(row_req),.row_num(row_num),.row_we(row_we),.row_wa(row_wa),.row_wd(row_wd),.row_ack(row_ack),.busy(busy),
++    .m_req(m_req),.m_rnw(m_rnw),.m_addr(m_addr),.m_len(m_len),.m_din(m_din),.m_wnext(m_wnext),.m_done(m_done),.m_dvalid(m_dvalid),.m_dout(m_dout));
++  light_pixel pix(.clk(clk),.rst(rst),.reg_we(reg_we),.reg_a(reg_a),.reg_d(reg_d),.on(on),.fstart(fstart),.px_valid(px_valid),.px_c(px_c),.px_tag(px_tag),.out_valid(out_valid),.out_rgb(out_rgb),
++    .cap_req(cap_req),.cap_row(cap_row),.cap_ra(cap_ra),.cap_rd(cap_rd),.row_req(row_req),.row_num(row_num),.row_we(row_we),.row_wa(row_wa),.row_wd(row_wd),.row_ack(row_ack));
++endmodule
++`default_nettype wire
+diff --git a/chromatix/verilog/light/light_tap.v b/chromatix/verilog/light/light_tap.v
+new file mode 100644
+index 0000000..d45b9a7
+--- /dev/null
++++ b/chromatix/verilog/light/light_tap.v
+@@ -0,0 +1,12 @@
++// Joins the light engine to the Game Boy core: takes pixels, labels and register writes over from the
++// core's clock (16.8 MHz) to the memory clock (67.1 MHz). Both come from the same clock source.
++module light_tap(input wire hclk, input wire clk, input wire rst,
++  input wire lcd_clkena, input wire [14:0] lcd_data, input wire [6:0] lcd_tag, input wire lcd_vsync, input wire lt_wr, input wire [7:0] lt_a, input wire [7:0] lt_d,
++  output wire on, output wire busy, output wire out_valid, output wire [17:0] out_rgb,
++  output wire m_req, output wire m_rnw, output wire [22:0] m_addr, output wire [10:0] m_len, output wire [15:0] m_din, input wire m_wnext, input wire m_done, input wire m_dvalid, input wire [15:0] m_dout);
++  reg pt=0; reg [14:0] pd; reg [6:0] pg; reg vs; always @(posedge hclk) begin vs<=lcd_vsync; if(lcd_clkena) begin pt<=~pt; pd<=lcd_data; pg<=lcd_tag; end end
++  reg [2:0] ps,vq,wq; reg [14:0] pd2; reg [6:0] pg2; reg pv,fs,rw; reg [7:0] ra; reg [7:0] rd;
++  always @(posedge clk) begin ps<={ps[1:0],pt}; vq<={vq[1:0],vs}; wq<={wq[1:0],lt_wr}; pv<=ps[2]^ps[1]; pd2<=pd; pg2<=pg; fs<=vq[1]&~vq[2]; rw<=wq[2]^wq[1]; ra<=lt_a; rd<=lt_d; end
++  chromatic_light l(.clk(clk),.rst(rst),.reg_we(rw),.reg_a(ra),.reg_d(rd),.on(on),.busy(busy),.fstart(fs),.px_valid(pv),.px_c(pd2),.px_tag(pg2),.out_valid(out_valid),.out_rgb(out_rgb),
++    .m_req(m_req),.m_rnw(m_rnw),.m_addr(m_addr),.m_len(m_len),.m_din(m_din),.m_wnext(m_wnext),.m_done(m_done),.m_dvalid(m_dvalid),.m_dout(m_dout));
++endmodule
+diff --git a/chromatix/verilog/light/tables.vh b/chromatix/verilog/light/tables.vh
+new file mode 100644
+index 0000000..39efbd9
+--- /dev/null
++++ b/chromatix/verilog/light/tables.vh
+@@ -0,0 +1,6 @@
++function [7:0] f_lin(input [4:0] i); case(i)
++5'd0: f_lin=8'd0; 5'd1: f_lin=8'd0; 5'd2: f_lin=8'd1; 5'd3: f_lin=8'd1; 5'd4: f_lin=8'd3; 5'd5: f_lin=8'd5; 5'd6: f_lin=8'd7; 5'd7: f_lin=8'd10; 5'd8: f_lin=8'd13; 5'd9: f_lin=8'd17; 5'd10: f_lin=8'd21; 5'd11: f_lin=8'd26; 5'd12: f_lin=8'd32; 5'd13: f_lin=8'd38; 5'd14: f_lin=8'd44; 5'd15: f_lin=8'd52; 5'd16: f_lin=8'd60; 5'd17: f_lin=8'd68; 5'd18: f_lin=8'd77; 5'd19: f_lin=8'd87; 5'd20: f_lin=8'd97; 5'd21: f_lin=8'd108; 5'd22: f_lin=8'd120; 5'd23: f_lin=8'd132; 5'd24: f_lin=8'd145; 5'd25: f_lin=8'd159; 5'd26: f_lin=8'd173; 5'd27: f_lin=8'd188; 5'd28: f_lin=8'd204; 5'd29: f_lin=8'd220; 5'd30: f_lin=8'd237; 5'd31: f_lin=8'd255; endcase endfunction
++function [7:0] f_tcell(input [3:0] i); case(i)
++4'd0: f_tcell=8'd128; 4'd1: f_tcell=8'd110; 4'd2: f_tcell=8'd93; 4'd3: f_tcell=8'd78; 4'd4: f_tcell=8'd64; 4'd5: f_tcell=8'd52; 4'd6: f_tcell=8'd41; 4'd7: f_tcell=8'd32; 4'd8: f_tcell=8'd24; 4'd9: f_tcell=8'd18; 4'd10: f_tcell=8'd12; 4'd11: f_tcell=8'd8; 4'd12: f_tcell=8'd5; 4'd13: f_tcell=8'd2; 4'd14: f_tcell=8'd1; 4'd15: f_tcell=8'd0; endcase endfunction
++function [7:0] f_wt(input [2:0] n, input [4:0] i); case({n,i})
++{3'd0,5'd0}: f_wt=8'd64; {3'd1,5'd0}: f_wt=8'd52; {3'd1,5'd1}: f_wt=8'd76; {3'd2,5'd0}: f_wt=8'd56; {3'd2,5'd1}: f_wt=8'd60; {3'd2,5'd2}: f_wt=8'd68; {3'd2,5'd3}: f_wt=8'd72; {3'd3,5'd0}: f_wt=8'd60; {3'd3,5'd1}: f_wt=8'd60; {3'd3,5'd2}: f_wt=8'd61; {3'd3,5'd3}: f_wt=8'd63; {3'd3,5'd4}: f_wt=8'd65; {3'd3,5'd5}: f_wt=8'd67; {3'd3,5'd6}: f_wt=8'd68; {3'd3,5'd7}: f_wt=8'd68; default: f_wt=8'd64; endcase endfunction
+diff --git a/chromatix/verilog/sim/dsp_model.v b/chromatix/verilog/sim/dsp_model.v
+new file mode 100644
+index 0000000..501044b
+--- /dev/null
++++ b/chromatix/verilog/sim/dsp_model.v
+@@ -0,0 +1,15 @@
++// Simulation model of the two Gowin DSP blocks, only the modes used here (output register, no other registers).
++module MULTALU27X18(DOUT, CASO, SOA, A, SIA, B, C, D, CASI, ACCSEL, PSEL, ASEL, PADDSUB, CSEL, CASISEL, ADDSUB, CLK, CE, RESET);
++parameter P_SEL=1'b0; parameter P_ADDSUB=1'b0; parameter C_SEL=1'b1; parameter ACC_SEL=1'b0; parameter DYN_C_SEL="FALSE"; parameter DYN_ACC_SEL="FALSE";
++parameter PRE_LOAD=48'd0; parameter OREG_CLK="BYPASS"; parameter MULT_RESET_MODE="SYNC";
++output reg [47:0] DOUT; output [47:0] CASO; output [26:0] SOA; input [26:0] A,SIA; input [17:0] B; input [47:0] C; input [25:0] D; input [47:0] CASI; input ACCSEL,PSEL,ASEL,PADDSUB,CSEL,CASISEL; input [1:0] ADDSUB,CLK,CE,RESET;
++wire signed [26:0] pa = P_SEL ? (P_ADDSUB ? $signed(A)-$signed({D[25],D}) : $signed(A)+$signed({D[25],D})) : $signed(A);
++wire signed [47:0] m = pa*$signed(B);
++wire cs = (DYN_C_SEL=="TRUE") ? CSEL : C_SEL; wire as = (DYN_ACC_SEL=="TRUE") ? ACCSEL : ACC_SEL;
++always @(posedge CLK[0] or posedge RESET[0]) if(RESET[0]) DOUT<=48'd0; else if(CE[0]) DOUT<=m+(cs?C:48'd0)+(as?DOUT:PRE_LOAD);
++assign CASO=48'd0; assign SOA=27'd0;
++endmodule
++module MULT12X12(DOUT, A, B, CLK, CE, RESET);
++parameter OREG_CLK="BYPASS"; parameter MULT_RESET_MODE="SYNC"; output reg [23:0] DOUT; input [11:0] A,B; input [1:0] CLK,CE,RESET;
++always @(posedge CLK[0] or posedge RESET[0]) if(RESET[0]) DOUT<=24'd0; else if(CE[0]) DOUT<=$signed(A)*$signed(B);
++endmodule
+diff --git a/chromatix_platform.py b/chromatix_platform.py
+index 9a61ab7..b73175d 100644
+--- a/chromatix_platform.py
++++ b/chromatix_platform.py
+@@ -59,6 +59,9 @@ _io = [
+         Subsignal("down_io",   Pins("P11"), IOStandard("LVCMOS33")),
+         Subsignal("vbus_det",  Pins("G15"), IOStandard("LVCMOS33")),
+         Subsignal("usbc_flip", Pins("A14"), IOStandard("LVCMOS33")),
++        # Board revision strap (1: original, 0: revised board) and charger enable (revised boards).
++        Subsignal("version",   Pins("M8"),  IOStandard("LVCMOS33"), Misc("PULL_MODE=UP")),
++        Subsignal("chg_en",    Pins("K11"), IOStandard("LVCMOS33")),
+     ),
+ 
+     # ESP32 control.
+@@ -113,6 +116,9 @@ _io = [
+         Subsignal("data_dir_e", Pins("L7"),  IOStandard("LVCMOS33"), Misc("DRIVE=8"), Misc("PULL_MODE=NONE")),
+         Subsignal("det",        Pins("N3"),  IOStandard("LVCMOS33"), Misc("PULL_MODE=UP"), Misc("PULL_STRENGTH=WEAK")),
+         Subsignal("audin",      Pins("N14"), IOStandard("LVCMOS33")),
++        # Revised boards (ModRetro v18.11): cartridge power switch and control level shifter enable.
++        Subsignal("pwr_en",     Pins("M12"), IOStandard("LVCMOS33")),
++        Subsignal("ctrl_oe",    Pins("C11"), IOStandard("LVCMOS33")),
+     ),
+ 
+     # LCD interface.
+@@ -160,6 +166,9 @@ _io = [
+         Subsignal("in",  Pins("T8"), IOStandard("LVCMOS33"), Misc("PULL_MODE=NONE")),
+         Subsignal("out", Pins("P6"), IOStandard("LVCMOS33"), Misc("PULL_MODE=NONE"), Misc("DRIVE=8")),
+         Subsignal("sd",  Pins("R7"), IOStandard("LVCMOS33")),
++        # Revised boards (ModRetro v18.9): level shifter directions, 1: FPGA -> link port.
++        Subsignal("clk_dir", Pins("N6"), IOStandard("LVCMOS33")),
++        Subsignal("sd_dir",  Pins("L8"), IOStandard("LVCMOS33")),
+     ),
+ 
+     # I2C.
+diff --git a/chromatix_sim.py b/chromatix_sim.py
+index 3e8bed7..96087fa 100755
+--- a/chromatix_sim.py
++++ b/chromatix_sim.py
+@@ -42,6 +42,7 @@ from chromatix.gateware.sim     import parse_button_sequence, write_button_event
+ from chromatix.gateware.memory  import memory_port_layout, MemorySystem
+ from chromatix.gateware.video   import VideoPipeline
+ from chromatix.gateware.vcart   import VirtualCart
++from chromatix.gateware.light   import Light
+ 
+ # IOs ----------------------------------------------------------------------------------------------
+ 
+@@ -193,12 +194,22 @@ class SimTop(LiteXModule):
+             ]
+             self.sync.hclk += If(ctrl.finish, Finish())
+ 
++        # Light engine (with the video pipeline): core signals.
++        core_clkena, core_data, core_mode, core_vsync = gb_lcd_clkena, gb_lcd_data, gb_lcd_mode, gb_lcd_vsync
++        core_light = {}
++        if video:
++            core_clkena, core_data, core_mode, core_vsync = Signal(), Signal(15), Signal(2), Signal()
++            core_tag, lt_wr, lt_a, lt_d = Signal(7), Signal(), Signal(8), Signal(8)
++            core_light = dict(o_gb_lcd_tag=core_tag, o_lt_wr=lt_wr, o_lt_a=lt_a, o_lt_d=lt_d)
++
+         # Game Boy core.
+         self.specials += Instance("emu_system_top",
+             i_hclk              = ClockSignal("hclk"),
+             i_pclk              = ClockSignal("pclk"),
+             i_reset_n           = reset_n,
+             i_POWER_GOOD        = 1,
++            i_CART_RESET_N      = 1,
++            i_VERSION_DET       = int(os.environ.get("BOARD_VERSION_DET", "1")),
+             i_customPaletteEna  = 0,
+             i_paletteOff        = 0,
+             i_paletteBGIn       = 0,
+@@ -226,11 +237,12 @@ class SimTop(LiteXModule):
+             i_LCD_INIT_DONE     = 1,
+             o_left              = audio_left,
+             o_right             = audio_right,
+-            o_gb_lcd_clkena     = gb_lcd_clkena,
+-            o_gb_lcd_data       = gb_lcd_data,
+-            o_gb_lcd_mode       = gb_lcd_mode,
+-            o_gb_lcd_vsync      = gb_lcd_vsync,
++            o_gb_lcd_clkena     = core_clkena,
++            o_gb_lcd_data       = core_data,
++            o_gb_lcd_mode       = core_mode,
++            o_gb_lcd_vsync      = core_vsync,
+             o_gb_lcd_on         = gb_lcd_on,
++            **core_light,
+             # Virtual cartridge.
+             **(dict(
+                 i_VCART_EN      = self.vcart.enable,
+@@ -262,6 +274,22 @@ class SimTop(LiteXModule):
+             mem_reset = Signal(reset=1)
+             mem_count = Signal(8)
+             self.sync.xclk += If(mem_count != 0xff, mem_count.eq(mem_count + 1)).Else(mem_reset.eq(0))
++            self.light = light = Light(memory.light_port, memory.ctrl.dout, mem_reset)
++            self.comb += [
++                light.core_clkena.eq(core_clkena),
++                light.core_data.eq(core_data),
++                light.core_tag.eq(core_tag),
++                light.core_mode.eq(core_mode),
++                light.core_vsync.eq(core_vsync),
++                light.lt_wr.eq(lt_wr),
++                light.lt_a.eq(lt_a),
++                light.lt_d.eq(lt_d),
++                gb_lcd_clkena.eq(light.clkena),
++                gb_lcd_data.eq(light.data),
++                gb_lcd_mode.eq(light.mode),
++                gb_lcd_vsync.eq(light.vsync),
++                video.gb_lsb.eq(light.lsb),
++            ]
+             self.comb += [
+                 memory.reset.eq(mem_reset),
+                 # Game Boy LCD -> video pipeline.
+@@ -299,9 +327,9 @@ class SimTop(LiteXModule):
+         # LCD capture (PPM frames, ends the simulation).
+         self.specials += Instance("gb_lcd_capture",
+             i_clk    = ClockSignal("hclk"),
+-            i_clkena = gb_lcd_clkena,
+-            i_data   = gb_lcd_data,
+-            i_vsync  = gb_lcd_vsync,
++            i_clkena = core_clkena,
++            i_data   = core_data,
++            i_vsync  = core_vsync,
+         )
+ 
+ # Build --------------------------------------------------------------------------------------------
+@@ -321,7 +349,7 @@ def build_sim(gateware_dir, rom,
+         platform.add_source(source)
+     platform.add_source(convert_vhdl(os.path.join(os.path.dirname(gateware_dir), "vhdl")))
+     for source in ["ereg_savestatev.v", "gb_buttons.v", "gb_lcd_capture.v", "uvc_capture.v", "dffc.v",
+-        "gb_cart_ram.v"]:
++        "gb_cart_ram.v", "dsp_model.v"]:
+         platform.add_source(os.path.join(SIM_VERILOG_PATH, source))
+     # LiteX simulation DDR output model (LCD dot clock).
+     import litex.build.sim

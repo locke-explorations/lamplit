@@ -1,0 +1,9 @@
+frame 0, light off, light pictures up to 0.00 ms, checked 0 frames, wrong 0
+frame 9: 0 pixels
+frame 21: 0 pixels
+frame 50, light on, light pictures up to 29.76 ms, checked 27 frames, wrong 0
+frame 100, light on, light pictures up to 29.76 ms, checked 77 frames, wrong 0
+frame 150, light on, light pictures up to 29.76 ms, checked 127 frames, wrong 0
+frame 200, light on, light pictures up to 29.76 ms, checked 177 frames, wrong 0
+frame 250, light on, light pictures up to 29.76 ms, checked 227 frames, wrong 0
+TOTAL frames checked 234, frames with any wrong pixel 0, wrong channels 0, slowest light picture 29.76 ms

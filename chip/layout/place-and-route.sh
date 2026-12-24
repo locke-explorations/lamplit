@@ -1,0 +1,3 @@
+# layouts with the corrected PLL table: place-and-route.sh in.json name seeds...
+cd .; J=$1; N=$2; shift 2
+for s in "$@"; do NEXTPNR/nextpnr-himbaechel --chipdb NEXTPNR/chipdb.bin --device GW5A-EV25UG256CC1/I0 --vopt cst=chromatic.cst --vopt sspi_as_gpio --vopt i2c_as_gpio --json $J --write $N.$s.json --sdc clk.sdc --freq 67.2 --seed $s $X > $N.$s.log 2>&1 & done; wait

@@ -1,0 +1,44 @@
+# Scenes
+
+Every scene is a finished cartridge file with its source beside it. Play most of them in [`play.html`](../play.html), where each has its own address to share, such as `play.html#turning-island`. The last column says whether a real console has run it.
+
+Writing a file to a rewritable cartridge replaces the game on it and may erase its save.
+
+**Only want the cartridges?** [`lamplit-cartridges.zip`](lamplit-cartridges.zip) has the finished ones, 8 MB, with a page about the buttons. `python3 cartridges.py` packs it again.
+
+## For any Game Boy Color
+
+The light was worked out beforehand, so these need no added part.
+
+| Scene | What happens | Size | On a real console |
+|---|---|---|---|
+| [The lakeside walk](lakeside-walk/README.md) | Walk along a lake through sunset, a pink sky, a moonlit night with fireflies, and sunrise. The live light's lakeside, rebuilt for ordinary consoles | 4 MB | Not yet |
+| [Be the firefly](firefly/README.md) | You fly the only light. Leaves, grass and lake light up as you pass, eight sleeping friends wake up, then the moon rises. Two pictures take turns, so it's smoothest with frame blending. Select makes it calm | 4 MB | Not yet |
+| [The turning island](turning-island/README.md) | A small island turns, and a year passes in a day: autumn, snow, blossom, summer | 4 MB | Not yet |
+| [Sunset by the lake](../baked/sunset-water/README.md) | A day and a night by a lake with living water. A skips a stone. The smaller one of the two, without the wind, not in `play.html` | 1 MB | Not yet |
+| [Sunset, the plain version](../baked/sunset/README.md) | The same day without the waves. Easier to learn from | 1 MB | **An earlier build ran on one unmodified Chromatic** |
+| [The creature of light](light-creature/README.md) | It hatches, swims, lights the trees and dives into the lake. The Game Boy works out every cell of it live. A bites it, and it heals | 4 MB | Not yet |
+| [The sunset in the wind](sunset-wind/README.md) | The sunset with living water, and the leaves and the grass move in a real wind | 4 MB | Not yet |
+| [Lanterns](../baked/README.md) | Walk past three lanterns and switch them. The maker's example, `baked/lanterns/lanterns.gbc` | 256 KB | Not yet |
+| [Lanterns by a pond](../baked/README.md#water-with-real-waves) | Three lanterns shimmer in a round pond. A and B switch them, Down skips a stone. `baked/pond/pond.gbc` | 256 KB | Not yet |
+| [Lamps by a lake](../baked/README.md#water-with-real-waves) | The same with a lake from side to side. `baked/lake/lake.gbc`, not in `play.html` | 256 KB | Not yet |
+
+## With the live light
+
+They glow in `play.html`, in an emulator with [the light part](../emulator/README.md), or on a Chromatic with it. Anywhere else you see the same scene without light.
+
+| Scene | What happens | Size | On a real console |
+|---|---|---|---|
+| [Lakeside, the sunrise and the meteor](lakeside-night/README.md) | Fireflies under the moon, a sunrise that breaks through pink clouds, and a burning meteor that falls apart over the lake. 30 seconds, by itself, with music | 32 KB | **Ran on one Chromatic**, built into the chip file |
+| [Lakeside, the whole day](lakeside-day/README.md) | Sunset, a pink sky with sun rays, moon and fireflies, and back to sunrise. It runs by itself, with music | 32 KB | Not yet |
+| [Lakeside, the first one](lakeside/README.md) | The same walk, simpler | 32 KB | **Glowed on one Chromatic**, built into the chip file |
+| [Test garden](test-garden/) | A garden at night with lamps you can place. For testing, in assembly | 32 KB | Not yet |
+| [Two small gardens](../kit/README.md) | The kit's examples, one in C and one in assembly, to copy from | 32 KB | Not yet |
+
+## License
+
+GPL-3.0, except the maker's and the kit's examples: the lanterns, the pond, the lake and the two small gardens are MIT. The music Skyfire is MIT everywhere. The numbers of the wind, `sunset-wind/make/motion.npy`, are CC BY-SA 4.0. [CREDITS.md](../CREDITS.md) lists what comes from others.
+
+## Put a scene of yours here
+
+Made one? Open an issue with a link. A scene is welcome if its source is there, if it says who made the art and the music, and if it says plainly what it was tested on.

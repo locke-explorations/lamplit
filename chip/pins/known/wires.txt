@@ -1,0 +1,5 @@
+wires 201916 | wires with a bit missing in the file 0 []
+with switches in the file 185652 | listed, but without a switch, so the file cannot show them 8007 | not in the database 8257
+no pip in the database for {'XD#<-F#': 8257} | of these the fixed links from a lookup table to the flip-flop beside it 8257 | one for each flip-flop True
+spines [('SPINE0', 'PLL8CLKOUT4', 'crg_clkout4'), ('SPINE1', 'PLL8CLKOUT1', 'crg_clkout1'), ('SPINE10', 'PLL8CLKOUT3', 'crg_clkout3'), ('SPINE11', 'PLL8CLKOUT2', 'crg_clkout2'), ('SPINE16', 'PLL8CLKOUT4', 'crg_clkout4'), ('SPINE17', 'PLL8CLKOUT1', 'crg_clkout1'), ('SPINE18', 'PLL8CLKOUT3', 'crg_clkout3'), ('SPINE19', 'PLL8CLKOUT2', 'crg_clkout2'), ('SPINE2', 'PLL8CLKOUT3', 'crg_clkout3'), ('SPINE24', 'PLL8CLKOUT4', 'crg_clkout4'), ('SPINE25', 'PLL8CLKOUT1', 'crg_clkout1'), ('SPINE26', 'PLL8CLKOUT3', 'crg_clkout3'), ('SPINE27', 'PLL8CLKOUT0', 'crg_clkout0'), ('SPINE28', 'PLL8CLKOUT2', 'crg_clkout2'), ('SPINE3', 'PLL8CLKOUT0', 'crg_clkout0'), ('SPINE4', 'PLL8CLKOUT2', 'crg_clkout2'), ('SPINE8', 'PLL8CLKOUT4', 'crg_clkout4'), ('SPINE9', 'PLL8CLKOUT1', 'crg_clkout1')]
+routing bits nobody asked for: 0 in tiles []

@@ -1,0 +1,26 @@
+{
+  "_resourceType": "variables",
+  "variables": [
+    {
+      "id": "0",
+      "name": "Big lamp",
+      "symbol": "var_big_lamp"
+    },
+    {
+      "id": "1",
+      "name": "Rose lamp",
+      "symbol": "var_rose_lamp"
+    },
+    {
+      "id": "2",
+      "name": "Teal lamp",
+      "symbol": "var_teal_lamp"
+    },
+    {
+      "id": "3",
+      "name": "Been here",
+      "symbol": "var_been_here"
+    }
+  ],
+  "constants": []
+}

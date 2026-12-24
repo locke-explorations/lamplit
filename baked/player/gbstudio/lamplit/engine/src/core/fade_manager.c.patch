@@ -1,0 +1,19 @@
+--- src/core/fade_manager.c
++++ src/core/fade_manager.c
+@@ -135,12 +135,14 @@
+ #endif
+ }
+ 
++extern UBYTE glow_on;           // Lamplit: a glowing scene fades its own colors, see glow.c
++
+ void ApplyPaletteChangeColor(UBYTE index) {
+     if (fade_style) {
+-        CGBFadeToBlackStep(BkgPalette, BCPS_REG_ADDR, index);
++        if (!glow_on) CGBFadeToBlackStep(BkgPalette, BCPS_REG_ADDR, index);
+         CGBFadeToBlackStep(SprPalette, OCPS_REG_ADDR, index);
+     } else {
+-        CGBFadeToWhiteStep(BkgPalette, BCPS_REG_ADDR, index);
++        if (!glow_on) CGBFadeToWhiteStep(BkgPalette, BCPS_REG_ADDR, index);
+         CGBFadeToWhiteStep(SprPalette, OCPS_REG_ADDR, index);
+     }
+ }

@@ -1,0 +1,8 @@
+wires wanted 201916 read back 185659 both 185548
+decode errors {}
+wanted, not read back under this name 114 [(('GT#', 'SPINE#'), 99), (('SPINE#', 'PLL#CLKOUT#'), 5), (('W#', 'VCC'), 5), (('N#', 'VCC'), 3), (('S#', 'VCC'), 2)]
+   of these: switches set, the decoder has another name 104 | a constant without a switch 10 | unexplained 0 []
+read back, not wanted under this name 111 [(('GT#', 'SPINE#'), 80), (('GT#', 'P#D'), 19), (('SPINE#', 'PLL#CLKOUT#'), 5), (('SPINE#', 'UNK#'), 5), (('LWSPINEBL#', 'MPLL#CLKOUT#'), 1), (('LWSPINEBR#', 'MPLL#CLKOUT#'), 1)]
+   of these: switches that a wanted wire needs 111 | unexplained 0 []
+lookup tables 17615 different 0
+flip-flops 8257 different kind 0 []

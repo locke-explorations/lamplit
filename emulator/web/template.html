@@ -1,0 +1,316 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Lamplit: play</title>
+<meta name="description" content="Glowing scenes for the Game Boy Color, playable in the page: an island that turns through its seasons, a sunset by a lake, lanterns in the woods. Some are made for any Game Boy Color, others use a light part that this emulator has inside: slide between the ordinary picture and the lit one, or open your own .gbc file. Dark night-time look, one large game screen, keyboard, touch and gamepad controls.">
+<link rel="icon" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAABABAMAAABYR2ztAAAAGFBMVEUYDiJ4Si7ocB7/vkb/9sgAAAAAAAAAAABPJGsBAAAACHRSTlP//////wAAAPM/dMYAAABbSURBVHjaY2AYeMCIzBGE0u+RxJgImUC5AmQXCGKy6OKGwaCAET0eGNDigw5uYIG5QBBD6j2d3YAeEu/pGRcsgyBfjCoYPApYGLCmxIFyw/uRXEYxDoLyYTAAAMcqCajPm/X+AAAAAElFTkSuQmCC">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Lamplit: play">
+<meta property="og:description" content="Glowing scenes for the Game Boy Color, playable in your browser.">
+<meta property="og:image" content="https://locke-explorations.github.io/lamplit/media/social-preview.png">
+<meta property="og:image:alt" content="A pink sunset behind trees by a lake, in Game Boy Color pixels">
+<meta property="og:url" content="https://locke-explorations.github.io/lamplit/play.html">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="viewport" content="width=device-width">
+<style>
+:root{color-scheme:dark;--ground:#17231c;--deep:#0d1511;--ink:#f3ead6;--soft:#b9bfa9;--line:#3a4a3d;--lamp:#ffc65c;--ember:#ff7a45}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--ground);color:var(--ink);font:16px/1.5 "Avenir Next",Avenir,"Segoe UI",Nunito,system-ui,sans-serif;display:flex;flex-direction:column;overflow-x:clip}
+header{display:flex;flex-wrap:wrap;align-items:center;gap:8px 20px;padding:12px 16px}
+h1{font:700 23px/1.1 "Avenir Next",Avenir,"Segoe UI",Nunito,system-ui,sans-serif;margin:0;letter-spacing:.01em}
+nav{display:flex;flex-wrap:wrap;gap:10px 24px;margin-inline-start:auto}
+.set{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.set b{font-weight:400;font-size:15px;color:var(--soft)}a.file{color:var(--ink);text-decoration:none}
+#views{display:contents}.baked #views,.baked #plain,.baked #cut,.baked .tag,.baked .row i{display:none}
+button,.file,select{font:inherit;color:var(--ink);background:var(--deep);border:1px solid var(--line);border-radius:6px;min-height:44px;padding:0 14px;cursor:pointer;display:inline-flex;align-items:center;gap:8px;touch-action:manipulation}
+button:hover,.file:hover,select:hover{border-color:var(--soft)}
+button:disabled{opacity:.45;cursor:default;border-color:var(--line)}
+:focus-visible,.file:focus-within{outline:3px solid var(--lamp);outline-offset:2px}
+[aria-pressed=true]{background:var(--lamp);border-color:var(--lamp);color:#22190a}
+.file input{position:absolute;opacity:0;width:1px;height:1px}
+main{flex:1 0 auto;min-height:0;display:grid;grid-template-columns:minmax(0,1fr);justify-items:center;align-content:center;background:var(--deep);padding:16px 16px 20px;gap:14px}
+#stage{position:relative;width:min(100%,calc((100vh - 304px)*1.1111),960px);min-width:min(100%,320px);aspect-ratio:10/9;touch-action:pan-y;background:#000}
+#stage canvas{position:absolute;inset:0;width:100%;height:100%;image-rendering:pixelated;display:block}
+#plain{clip-path:inset(0 calc(100% - var(--cut,50%)) 0 0)}
+#cut{position:absolute;top:0;bottom:0;left:var(--cut,50%);width:44px;margin-left:-22px;padding:0;border:0;border-radius:0;background:none;min-height:0;cursor:ew-resize;touch-action:none;align-items:flex-end;justify-content:center;padding-bottom:7%}
+#cut::before{content:"";position:absolute;top:0;bottom:0;left:21px;width:2px;background:var(--ink)}
+#cut::after{content:"";position:relative;width:18px;height:34px;border-radius:4px;background:var(--ink);box-shadow:inset 6px 0 0 -4px #8a8576,inset -6px 0 0 -4px #8a8576}
+.tag{position:absolute;top:8px;background:#0d1511d9;padding:2px 8px;border-radius:4px;font-size:14px;pointer-events:none}
+#tagA{left:8px}#tagB{right:8px}
+.solo #plain,.solo #cut,.solo .tag{display:none}
+.bare #plain{clip-path:none}.bare #cut,.bare .tag{display:none}
+.row{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;width:100%}.row i{width:12px}
+#say{margin:0;color:var(--soft);max-width:66ch;text-align:center;min-height:1.5em}
+#say b{color:var(--ink);font-weight:700}
+#drop{position:fixed;inset:12px;border:3px dashed var(--lamp);border-radius:12px;background:#0d1511e6;display:none;place-content:center;font-size:24px;z-index:5;pointer-events:none}
+.over #drop{display:grid}
+footer{padding:14px 16px 22px;display:grid;gap:6px 32px;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));color:var(--soft);font-size:15px;max-width:1240px;width:100%;margin:auto}
+footer p{margin:0}kbd{font:inherit;color:var(--ink);border-bottom:2px solid var(--line);padding:0 3px}
+a{color:var(--lamp)}
+#pad{display:none;width:min(100%,520px);justify-content:space-between;align-items:center;user-select:none;-webkit-user-select:none;touch-action:none}
+#cross{display:grid;grid-template:repeat(3,52px)/repeat(3,52px)}
+#pad button{justify-content:center;padding:0;min-height:0;touch-action:none}
+#cross button{border-radius:4px}
+#cross :nth-child(1){grid-area:1/2}#cross :nth-child(2){grid-area:2/1}#cross :nth-child(3){grid-area:2/3}#cross :nth-child(4){grid-area:3/2}
+#ab{display:flex;gap:12px}#ab button{width:64px;height:64px;border-radius:50%;font-size:20px}#ab button:first-child{margin-top:26px}
+#ss{justify-content:flex-end;display:flex;gap:8px;margin-top:10px}#ss button{height:44px;width:68px;font-size:15px}
+#ab{justify-content:flex-end}#pick{display:none}
+@media(max-width:350px){#cross{grid-template:repeat(3,44px)/repeat(3,44px)}#ab button{width:56px;height:56px}#ss button{width:60px}}
+@media(pointer:coarse){#pad{display:flex}#stage{width:min(100%,560px)}main{align-content:start}#pad{order:1}.row{order:2}#say{order:3}}
+#stage:fullscreen{width:100vw;height:100vh;max-width:none;display:grid;place-items:center}
+#stage:fullscreen canvas{inset:0;margin:auto;width:min(100vw,111.11vh);height:min(100vh,90vw)}
+#stage:fullscreen #cut,#stage:fullscreen .tag{display:none}#stage:fullscreen #plain{display:none}
+main:fullscreen{width:100vw;height:100vh;overflow:hidden;align-content:space-evenly;padding:8px 16px}main:fullscreen .row,main:fullscreen #say{display:none}
+#leave{display:none}main:fullscreen #leave{display:inline-flex;position:absolute;top:6px;right:16px;font-size:15px}
+main:fullscreen #stage{width:min(100%,calc((100vh - 220px)*1.1111));min-width:0}
+@media(max-width:700px),(pointer:coarse) and (max-height:500px){header{flex-wrap:nowrap;padding:8px 16px;gap:14px}h1{flex:none}nav .set{display:none}nav{flex:1;margin:0}#pick{display:block;width:100%}main{padding-top:8px;gap:12px}.row .set{flex-basis:100%;justify-content:center}}
+@media(pointer:coarse) and (max-height:500px){main{grid-template-columns:164px minmax(0,1fr) 164px;align-items:center;padding:8px 16px}#pad{display:contents}#cross{grid-area:1/1}#stage{grid-area:1/2;min-width:0;width:min(100%,calc((100vh - 16px)*1.1111))}#right{grid-area:1/3}.row,#say{grid-column:1/-1}main:fullscreen{align-content:center}main:fullscreen #stage{width:min(100%,calc((100vh - 16px)*1.1111))}}
+</style>
+</head><body>
+<header>
+  <h1>Lamplit: play</h1>
+  <nav aria-label="Games" id="games"></nav>
+</header>
+<main>
+  <div id="stage">
+    <canvas id="lit" width="160" height="144" role="img" aria-label="The game with the light"></canvas>
+    <canvas id="plain" width="160" height="144" aria-hidden="true"></canvas>
+    <span class="tag" id="tagA">Without the light</span><span class="tag" id="tagB">With the light</span>
+    <button id="cut" role="slider" aria-label="How much of the picture without the light to show" aria-valuemin="0" aria-valuemax="100" aria-valuenow="50"></button>
+  </div>
+  <p id="say" role="status">Starting…</p>
+  <div class="row">
+    <span id="views"><button id="v-both" aria-pressed="true">Compare</button><button id="v-lit" aria-pressed="false">With the light</button><button id="v-plain" aria-pressed="false">Without the light</button></span><i></i>
+    <button id="pause">Pause</button><button id="sound" aria-pressed="false">Sound</button><button id="again">Restart</button><button id="full" disabled>Full screen</button>
+    <select id="colors" aria-label="Colors"><option value="raw">Plain colors</option><option value="chromatic">Chromatic screen colors</option></select>
+  </div>
+  <div id="pad" aria-label="Touch controls">
+    <div id="cross"><button data-k="4" aria-label="Up">▲</button><button data-k="2" aria-label="Left">◀</button><button data-k="1" aria-label="Right">▶</button><button data-k="8" aria-label="Down">▼</button></div>
+    <div id="right"><div id="ab"><button data-k="32">B</button><button data-k="16">A</button></div>
+    <div id="ss"><button data-k="64">Select</button><button data-k="128">Start</button></div></div>
+  </div>
+  <button id="leave">Leave full screen</button>
+</main>
+<footer>
+  <p><kbd>Arrow keys</kbd> move, <kbd>X</kbd> is A, <kbd>Z</kbd> is B, <kbd>Enter</kbd> is Start, <kbd>Shift</kbd> is Select. A gamepad works too.</p>
+  <p id="about"></p>
+  <p>Scenes for <b>any Game Boy Color</b> are ordinary cartridges, their light was worked out beforehand. One of them, the sunset without the waves, has run on a real Chromatic. The rest were tested in emulators.</p>
+  <p>With <b>the light part</b> the light is worked out while you play. It matches the design for the ModRetro Chromatic’s chip. That design has run on one real console, with the first Lakeside built in. Your own files stay in this browser.</p>
+  <p><a href="maker.html">Make your own scene</a>, or see <a href="https://github.com/locke-explorations/lamplit">the whole project</a>: free, open source, and made with AI (Anthropic's Claude).</p>
+  <p>Built on <a href="https://github.com/LIJI32/SameBoy">SameBoy</a> 1.0.5 by Lior Halphon (Expat license). Not made by or connected to ModRetro or Nintendo.</p>
+</footer>
+<div id="drop">Drop a .gbc game, a .table, or both</div>
+<script>/*LIGHTCORE*/</script>
+<script>/*GAMES*/</script>
+<script>
+{
+const $ = id => document.getElementById(id), stage = $('stage')
+const RATE = 4194304 / 70224, bytes = text => Uint8Array.from(atob(text), c => c.charCodeAt(0))
+const litTo = $('lit').getContext('2d'), plainTo = $('plain').getContext('2d')
+let core, lit, plain, game, held = 0, touched = 0, paused = false, view = 'both', audio, soundAt = 0, due = 0, last = 0, since = 0
+
+/* ---- games */
+const nav = $('games')
+const buttons = baked => GAMES.map((g, i) => !g.baked == !baked ? `<button id="g-${i}" aria-pressed="false">${g.name}</button>` : '').join('')
+nav.innerHTML = '<span class="set"><b>Any Game Boy Color</b>' + buttons(true) + '</span><span class="set"><b>With the light part</b>' + buttons(false) + '</span><span class="set" id="yours"><b>Yours</b><a class="file" href="maker.html">Make a scene</a><label class="file" id="own">Open a game<input type="file" id="file" multiple accept=".gb,.gbc,.table"></label></span>'
+const menu = baked => GAMES.map((g, i) => !g.baked == !baked ? `<option value="${i}">${g.name}</option>` : '').join('') // on a small screen the buttons become one menu
+nav.insertAdjacentHTML('beforeend', `<select id="pick" aria-label="Scenes"><optgroup label="Any Game Boy Color">${menu(true)}</optgroup><optgroup label="With the light part">${menu(false)}</optgroup><option value="own" hidden>Your game</option></select>`)
+$('pick').onchange = e => { choose(+e.target.value); e.target.blur() }
+const small = matchMedia('(max-width:700px),(pointer:coarse) and (max-height:500px)'), place = () => small.matches ? document.querySelector('main .row').append($('yours')) : $('pick').before($('yours'))
+small.onchange = place; place()
+const unpack = async text => new Uint8Array(await new Response(new Blob([bytes(text)]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer())
+/* the larger scenes are files of their own in play/, and each of them calls scene(). A page that was downloaded without that folder gets them from the web */
+const ready = createLightCore().then(c => { core = c })
+const parts = {}
+self.scene = (id, data) => { parts[id] = data }
+const script = src => new Promise((done, failed) => { const s = document.createElement('script'); s.src = src; s.onload = done; s.onerror = failed; document.head.append(s) })
+const bring = g => script(`play/${g.id}.js`).catch(e => { if (location.protocol != 'file:') throw e; return script(`https://locke-explorations.github.io/lamplit/play/${g.id}.js`) })
+let choices = 0, asked = 0 // every choice gets a number, and asked is the newest one that can be played: a scene, or a file once it turned out to be a game
+async function open(i) {
+  const g = GAMES[i], n = asked = ++choices
+  if (!g.rom && !parts[g.id]) {
+    say(`Getting ${g.name}, ${g.mb} MB…`)
+    try { await bring(g) } catch { if (n == asked) say(`${g.name} didn’t arrive. Are you online? Pick it again to try once more.`); return }
+  }
+  const {rom, table, state} = g.rom ? g : parts[g.id], game = await unpack(rom)
+  if (n == asked) start({...g, rom: game, table: table && bytes(table), state: state && bytes(state)})
+}
+/* every scene has its own address, such as play.html#turning-island, to link to it */
+const find = id => GAMES.findIndex(g => g.id == id), named = () => { const i = find(location.hash.slice(1)); return i < 0 ? find('lakeside-night') : i } // without a name: one of the small ones inside this file
+function choose(i) { try { history.replaceState(null, '', '#' + GAMES[i].id) } catch {} return open(i) }
+addEventListener('hashchange', () => open(named()))
+GAMES.forEach((g, i) => $('g-' + i).onclick = () => { choose(i); $('g-' + i).blur() })
+$('file').onchange = e => { take([...e.target.files]); e.target.value = ''; e.target.blur() }
+
+function start(g) {
+  keep()
+  game = g
+  if (plain != lit) plain?.free()
+  lit?.free()
+  lit = core({light: !g.baked, sampleRate: 48000}); plain = g.baked ? lit : core({light: false, sampleRate: 48000}) // a baked scene needs no light part: one ordinary console is enough
+  document.body.classList.toggle('baked', !!g.baked)
+  const seed = Date.now() >>> 0
+  for (const gb of new Set([lit, plain])) { gb.load(g.rom, seed); const saved = g.own && recall(g); if (saved) gb.setBattery(saved) }
+  if (g.table) lit.setTable(g.table)
+  if (g.state) for (const gb of [lit, plain]) gb.loadState(g.state)
+  GAMES.forEach((o, i) => $('g-' + i).setAttribute('aria-pressed', o.name == g.name && !g.own))
+  $('own').setAttribute('aria-pressed', !!g.own); $('pick').value = g.own ? 'own' : GAMES.findIndex(o => o.name == g.name)
+  $('about').innerHTML = ''
+  if (g.own) $('about').textContent = g.name; else $('about').innerHTML = g.about
+  since = 0; due = 0; before = after = null; soundAt = 0; paused = false; $('pause').textContent = 'Pause'
+  if ($('full')) $('full').disabled = false
+  colors(); say(g.say || '')
+}
+const say = text => { $('say').innerHTML = ''; if (typeof text == 'string') $('say').textContent = text; else $('say').append(...text) }
+
+async function take(files) {
+  const n = ++choices
+  let rom, table
+  for (const f of files) {
+    const b = new Uint8Array(await f.arrayBuffer())
+    if (b.length == 132 || b.length == 68) table = b
+    else if (b.length >= 0x8000 && b.length <= 0x800000) rom = {name: f.name.replace(/\.gbc?$/i, ''), rom: b, own: true}
+    else return say(f.name + ' is not a Game Boy game or a light table.')
+  }
+  if (rom) {
+    await ready
+    if (n > asked) { asked = n; start({...rom, table}) } // not when something else was picked while the file was being read
+  }
+  else if (table && lit) { try { lit.setTable(table); game.table = table; say('Light table loaded.') } catch (e) { say(e.message) } }
+}
+addEventListener('dragover', e => { e.preventDefault(); document.body.classList.add('over') })
+addEventListener('dragleave', e => { if (!e.relatedTarget) document.body.classList.remove('over') })
+addEventListener('drop', e => { e.preventDefault(); document.body.classList.remove('over'); take([...e.dataTransfer.files]) })
+
+/* a cartridge's own save, kept in this browser */
+const slot = g => { let h = 5381; for (let i = 0; i < g.rom.length; i++) h = (h * 33 ^ g.rom[i]) >>> 0; return 'save-' + h.toString(16) }
+function recall(g) { try { const s = localStorage.getItem(g.slot ??= slot(g)); return s && bytes(s) } catch { return null } }
+function keep() {
+  if (!lit || !game?.own) return
+  const b = lit.battery(); if (!b) return
+  let s = ''; for (let i = 0; i < b.length; i += 4096) s += String.fromCharCode(...b.subarray(i, i + 4096))
+  try { localStorage.setItem(game.slot ??= slot(game), btoa(s)) } catch {}
+}
+addEventListener('pagehide', keep); setInterval(keep, 10000)
+
+/* ---- keys */
+const KEYS = {ArrowRight: 1, ArrowLeft: 2, ArrowUp: 4, ArrowDown: 8, KeyX: 16, KeyK: 16, KeyZ: 32, KeyJ: 32, KeyY: 32, ShiftLeft: 64, ShiftRight: 64, Backspace: 64, Enter: 128}
+addEventListener('keydown', e => {
+  if (e.ctrlKey || e.metaKey || e.altKey) return
+  const t = e.target, k = KEYS[e.code]
+  if (t.id == 'cut' && (k == 1 || k == 2)) return
+  if (t.matches('select,input') || (e.code == 'Enter' && t.matches('button'))) return
+  if (k) { held |= k; e.preventDefault() }
+})
+addEventListener('keyup', e => { const k = KEYS[e.code]; if (k) held &= ~k })
+addEventListener('blur', () => { held = touched = 0 })
+const fingers = new Map
+for (const type of ['pointerdown', 'pointermove', 'pointerup', 'pointercancel']) $('pad').addEventListener(type, e => {
+  if (type == 'pointerdown') e.target.releasePointerCapture?.(e.pointerId)
+  if (type == 'pointerup' || type == 'pointercancel') fingers.delete(e.pointerId)
+  else if (type == 'pointerdown' || fingers.has(e.pointerId)) fingers.set(e.pointerId, +document.elementFromPoint(e.clientX, e.clientY)?.dataset?.k || 0)
+  touched = [...fingers.values()].reduce((a, b) => a | b, 0)
+  for (const b of document.querySelectorAll('[data-k]')) b.setAttribute('aria-pressed', !!(touched & b.dataset.k))
+})
+function gamepad() {
+  let m = 0
+  try {
+    for (const p of navigator.getGamepads?.() || []) {
+      if (!p) continue
+      const b = i => p.buttons[i]?.pressed, [x, y] = p.axes
+      if (b(15) || x > .5) m |= 1; if (b(14) || x < -.5) m |= 2; if (b(12) || y < -.5) m |= 4; if (b(13) || y > .5) m |= 8
+      if (b(1) || b(3)) m |= 16; if (b(0) || b(2)) m |= 32; if (b(8)) m |= 64; if (b(9)) m |= 128
+    }
+  } catch {}
+  return m
+}
+
+/* ---- the picture */
+/* The console's own color matrix, 6 bits a channel */
+function chromatic(p) {
+  for (let i = 0; i < p.length; i += 4) {
+    const r = p[i] >> 2, g = p[i + 1] >> 2, b = p[i + 2] >> 2
+    const R = Math.min(Math.max(r * 216 + g * 30 - b * 25, 0) >> 8, 63), G = Math.min((r * 39 + g * 137 + b * 24) >> 8, 63), B = Math.min((r * 21 + g * 24 + b * 125) >> 8, 63)
+    p[i] = R << 2 | R >> 4; p[i + 1] = G << 2 | G >> 4; p[i + 2] = B << 2 | B >> 4
+  }
+  return p
+}
+let look = 'raw'
+const colors = () => { look = $('colors').value }
+$('colors').onchange = () => { colors(); draw() }
+function draw() {
+  if (!lit) return
+  const show = p => new ImageData(look == 'raw' ? p : chromatic(p), 160, 144)
+  if (view != 'plain' || game.baked) litTo.putImageData(show(game.mix && before ? before.map((v, i) => (v + after[i] + 1) >> 1) : lit.lit()), 0, 0)
+  if (view != 'lit' && !game.baked) plainTo.putImageData(show(plain.lit()), 0, 0)
+}
+const hush = new Set
+function play(samples) {
+  if (!audio || audio.state != 'running' || !samples.length) return
+  const n = samples.length / 2, b = audio.createBuffer(2, n, 48000), l = b.getChannelData(0), r = b.getChannelData(1)
+  for (let i = 0; i < n; i++) { l[i] = samples[2 * i]; r[i] = samples[2 * i + 1] }
+  const now = audio.currentTime
+  if (soundAt < now + .01) soundAt = now + .06
+  if (soundAt > now + .25) return
+  const s = audio.createBufferSource(); s.buffer = b; s.connect(audio.destination); s.start(soundAt); soundAt += n / 48000
+}
+let before, after // the last two pictures, for a scene in which two pictures take turns
+function step() {
+  const keys = held | touched | gamepad()
+  let shown = 3
+  for (const gb of new Set([lit, plain])) { gb.setKeys(keys); const type = gb.frame(); if (gb == lit) shown = type }
+  play(lit.sound()); if (plain != lit) plain.sound()
+  if (game.mix) { before = after; after = lit.lit() }
+  if (++since == 240 && game.own && !lit.isLit()) say('This game doesn’t use the light, so both pictures are the same. Open its .table file to light it.')
+  return shown != 3
+}
+function loop(now) {
+  requestAnimationFrame(loop)
+  if (!lit || paused) { last = now; return }
+  if (since < game.skip) { // the black seconds in which a scene unpacks itself go by as fast as the computer can
+    for (const end = performance.now() + 14; since < game.skip && performance.now() < end; since++) for (const gb of new Set([lit, plain])) { gb.frame(); gb.sound() }
+    last = now; return
+  }
+  due = Math.min(due + (now - last) / 1000 * RATE, 4); last = now
+  let fresh = false
+  while (due >= 1) { due--; fresh = step() || fresh }
+  if (fresh) draw()
+}
+
+/* ---- buttons */
+function show(v) {
+  view = v
+  stage.classList.toggle('solo', v == 'lit'); stage.classList.toggle('bare', v == 'plain')
+  for (const k of ['both', 'lit', 'plain']) $('v-' + k).setAttribute('aria-pressed', k == v)
+  draw()
+}
+for (const k of ['both', 'lit', 'plain']) $('v-' + k).onclick = e => { show(k); e.target.blur() }
+let cut = 50
+const slide = x => { cut = Math.min(Math.max(x, 0), 100); stage.style.setProperty('--cut', cut + '%'); $('cut').setAttribute('aria-valuenow', Math.round(cut)) }
+const at = e => { const r = stage.getBoundingClientRect(); slide((e.clientX - r.left) / r.width * 100) }
+$('cut').onpointerdown = e => { $('cut').setPointerCapture(e.pointerId); at(e) }
+$('cut').onpointermove = e => { if ($('cut').hasPointerCapture(e.pointerId)) at(e) }
+$('cut').onpointerup = () => $('cut').blur()
+$('cut').onkeydown = e => { if (e.code == 'ArrowLeft') slide(cut - 4); if (e.code == 'ArrowRight') slide(cut + 4) }
+$('pause').onclick = e => { paused = !paused; e.target.textContent = paused ? 'Go on' : 'Pause'; e.target.blur() }
+$('again').onclick = e => { if (game) start(game); e.target.blur() }
+$('sound').onclick = e => {
+  audio ??= new AudioContext({sampleRate: 48000, latencyHint: 'interactive'})
+  const on = e.target.getAttribute('aria-pressed') != 'true'
+  on ? audio.resume() : audio.suspend()
+  e.target.setAttribute('aria-pressed', on); e.target.blur()
+}
+if (!stage.requestFullscreen) $('full').remove(); else $('full').onclick = e => {
+  e.target.blur(); if (view != 'lit' && !game.baked) show('lit')
+  const whole = matchMedia('(pointer:coarse)').matches ? document.querySelector('main') : stage // on a touch screen the buttons come along
+  $('leave').onclick = () => document.exitFullscreen()
+  whole.requestFullscreen().catch(() => say('Full screen isn’t allowed here.'))
+}
+
+ready.then(async () => {
+  requestAnimationFrame(t => { last = t; requestAnimationFrame(loop) }) // before the first scene is there, because another one can be picked while it loads
+  self.player = {get lit() { return lit }, get plain() { return plain }, start, take, step, draw, core}
+  await open(named())
+}).catch(e => say('This browser can’t run the emulator (' + e.message + '). A recent Chrome, Safari, Firefox or Edge can.'))
+}
+</script>
+</body></html>

@@ -1,0 +1,13 @@
+{
+  "_resourceType": "background",
+  "id": "0474258c-54bd-49b0-a8cc-af55fbec1abd",
+  "name": "lanterns",
+  "symbol": "bg_lamplit_lanterns",
+  "tileColors": "",
+  "filename": "lanterns.png",
+  "width": 20,
+  "height": 18,
+  "imageWidth": 160,
+  "imageHeight": 144,
+  "autoColor": false
+}

@@ -1,0 +1,418 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Lamplit: make a scene</title>
+<link rel="icon" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAABABAMAAABYR2ztAAAAGFBMVEUYDiJ4Si7ocB7/vkb/9sgAAAAAAAAAAABPJGsBAAAACHRSTlP//////wAAAPM/dMYAAABbSURBVHjaY2AYeMCIzBGE0u+RxJgImUC5AmQXCGKy6OKGwaCAET0eGNDigw5uYIG5QBBD6j2d3YAeEu/pGRcsgyBfjCoYPApYGLCmxIFyw/uRXEYxDoLyYTAAAMcqCajPm/X+AAAAAElFTkSuQmCC">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Lamplit: make a scene">
+<meta property="og:description" content="Open a picture, hang lamps in it, and get a Game Boy Color cartridge that glows.">
+<meta property="og:image" content="https://locke-explorations.github.io/lamplit/media/social-preview.png">
+<meta property="og:image:alt" content="A pink sunset behind trees by a lake, in Game Boy Color pixels">
+<meta property="og:url" content="https://locke-explorations.github.io/lamplit/maker.html">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="viewport" content="width=device-width">
+<meta name="description" content="Open a picture, hang lamps in it, and get a cartridge file that glows, for an ordinary Game Boy Color. Everything runs in this page.">
+<style>
+:root{color-scheme:dark;--ground:#17231c;--deep:#0d1511;--ink:#f3ead6;--soft:#b9bfa9;--line:#3a4a3d;--lamp:#ffc65c}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--ground);color:var(--ink);font:16px/1.5 "Avenir Next",Avenir,"Segoe UI",Nunito,system-ui,sans-serif;overflow-x:clip}
+header{padding:14px 20px 12px}
+h1{font:700 26px/1.15 "Avenir Next",Avenir,"Segoe UI",Nunito,system-ui,sans-serif;margin:0}
+header p{margin:4px 0 0;color:var(--soft);max-width:62ch}
+main{display:grid;grid-template-columns:minmax(0,1fr) minmax(300px,380px);background:var(--deep)}
+.left{padding:18px;display:grid;gap:12px;justify-items:center;align-content:start;align-self:start;position:sticky;top:0}
+.right{background:var(--ground);padding:6px 20px 24px}
+button,.file,select{font:inherit;color:var(--ink);background:var(--deep);border:1px solid var(--line);border-radius:6px;min-height:44px;padding:0 14px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:8px;touch-action:manipulation}
+button:hover:enabled,.file:hover{border-color:var(--soft)}
+button:disabled{color:#7d877a;cursor:default}
+:focus-visible,.file:focus-within{outline:3px solid var(--lamp);outline-offset:2px}
+[aria-pressed=true]{background:var(--lamp);border-color:var(--lamp);color:#22190a}
+.file input{position:absolute;opacity:0;width:1px;height:1px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+#stage{position:relative;width:min(100%,calc((100vh - 170px)*1.1111),800px);min-width:min(100%,320px);aspect-ratio:10/9;background:#000;touch-action:none}
+#stage canvas{position:absolute;inset:0;width:100%;height:100%;image-rendering:pixelated;display:block}
+#stage.play,#stage.console{touch-action:auto}
+.spot{position:absolute;width:44px;height:44px;margin:-22px 0 0 -22px;padding:0;border:0;background:none;min-height:0;touch-action:none;cursor:grab;border-radius:50%}
+.spot::before{content:"";width:26px;height:26px;border-radius:50%;border:2px solid #fff;box-shadow:0 0 0 1px #000,inset 0 0 0 1px #000}
+.spot.chosen::before{width:36px;height:36px;border-color:var(--lamp)}
+#stage.play .spot,#stage.console .spot{display:none}
+#say{margin:0;color:var(--soft);min-height:1.5em;max-width:66ch;text-align:center}
+h2{font:700 19px/1.25 "Avenir Next",Avenir,"Segoe UI",Nunito,system-ui,sans-serif;margin:22px 0 8px}
+.hint{color:var(--soft);font-size:15px;margin:6px 0}
+h3{font-size:18px;margin:14px 0 2px}
+#studio .line{margin:10px 0} #studio button{margin:2px 0 8px}
+label.line{display:grid;grid-template-columns:7.5em minmax(0,1fr);gap:10px;align-items:center;min-height:40px}
+input[type=range]{width:100%;accent-color:var(--lamp);height:32px;margin:0}
+input[type=text]{width:100%;height:40px;padding:0 10px;background:var(--deep);color:inherit;border:1px solid var(--line);border-radius:6px;font:inherit}
+input[type=color]{width:52px;height:40px;padding:2px;background:var(--deep);border:1px solid var(--line);border-radius:6px;cursor:pointer}
+#lamps{display:grid;gap:8px;margin:8px 0;padding:0;list-style:none}
+#lamps li{border:1px solid var(--line);border-radius:8px;padding:8px 10px;background:var(--deep)}
+#lamps li.chosen{border-color:var(--lamp)}
+#lamps .top{display:flex;gap:8px;align-items:center}
+#lamps .top b{flex:1;font-weight:700}
+#lamps .more{display:none}#lamps .chosen .more{display:block}
+#make{width:100%;min-height:52px;background:var(--lamp);border-color:var(--lamp);color:#22190a;font-weight:700;font-size:18px}
+#make:disabled{background:#6d5c38;border-color:#6d5c38;color:#22190a}
+progress{width:100%;height:12px;accent-color:var(--lamp);display:block;margin:10px 0}
+#done{display:grid;gap:8px;margin-top:12px}
+[hidden]{display:none!important}
+#pad{display:none;width:min(100%,520px);justify-content:space-between;align-items:center;user-select:none;-webkit-user-select:none;touch-action:none}
+#pad button{touch-action:none;width:64px;height:64px;padding:0;font-size:20px}
+#pad .ab button{border-radius:50%}
+#pad div{display:flex;gap:12px}
+footer{padding:16px 20px 28px;color:var(--soft);font-size:15px;max-width:90ch}
+a{color:var(--lamp)}
+details{color:var(--soft);font-size:15px}summary{cursor:pointer;min-height:32px}
+pre{white-space:pre-wrap;font-size:13px}
+@media(max-width:820px){main{grid-template-columns:minmax(0,1fr)}.left{z-index:2;background:var(--deep);padding:8px 12px;gap:8px}h2{margin-top:16px}#stage{width:min(100%,46vh*1.1111)}.right{padding:0 16px 24px}}
+@media(pointer:coarse){.playing #pad{display:flex}}
+@media(max-width:430px){.left .row{gap:6px}.left .row button{padding:0 6px;font-size:15px}#pad button{width:52px;height:58px}#pad div{gap:8px}}
+</style>
+</head><body>
+<header><h1>Lamplit: make a scene</h1><p>Hang lamps in a picture and get a cartridge that glows, for an ordinary Game Boy Color. Nothing to install, and your picture never leaves this page.</p></header>
+<main>
+<div class="left">
+  <div class="row" role="group" aria-label="What to look at"><button id="t-scene" aria-pressed="true">Your scene</button><button id="t-console" aria-pressed="false" disabled>On the console</button><button id="t-play" aria-pressed="false" disabled>Play it</button><button id="undo" disabled>Undo</button></div>
+  <div id="stage"><canvas id="view" width="160" height="144" role="img" aria-label="Your scene with its lamps"></canvas></div>
+  <p id="say" role="status">Tap the picture to hang a lamp. Drag a ring to move one.</p>
+  <div id="pad" aria-label="Touch controls"><div><button data-k="2" aria-label="Left">◀</button><button data-k="1" aria-label="Right">▶</button><button data-k="8" id="stone" aria-label="Skip a stone" hidden>▼</button></div><div class="ab"><button data-k="32">B</button><button data-k="16">A</button></div></div>
+</div>
+<div class="right">
+  <h2>1. Your picture</h2>
+  <div class="row"><label class="file">Open a picture<input type="file" id="art" accept="image/*,.zip"></label><button id="example">Example: lanterns</button><button id="example2">Example: a pond</button></div>
+  <p class="hint">Any picture works, it's fitted to 160 x 144 dots. A .zip saved from this page opens the scene again. If your browser unpacked it, pack the folder again first. Even, daylight-like colors are best, because the lamps and the dark come from here.</p>
+  <h2>2. Lamps</h2>
+  <ul id="lamps"></ul>
+  <p class="hint" id="many"></p>
+  <h2>3. The dark, and what stops light</h2>
+  <label class="line">Night <input type="range" id="dark" min="0" max="100"></label>
+  <label class="line">Night color <input type="color" id="air"></label>
+  <label class="line">Mist <input type="range" id="haze" min="0" max="100"></label>
+  <label class="line">Dark spots are walls <input type="range" id="edge" min="0" max="100"></label>
+  <div class="row"><button id="paint" aria-pressed="false">Draw a wall</button><button id="same" aria-pressed="false">Pick a color</button><button id="wipe" aria-pressed="false">Rub out</button><button id="clear">No walls</button></div>
+  <p class="hint">Trunks, posts and houses stop the light and cast shadows. Draw them, or pick a color and everything near that color stops light. Walls are shown in red while you do.</p>
+  <label class="line">Walker's path <input type="range" id="ground" min="0" max="144"></label>
+  <p class="hint">The line a small walker walks on in the cartridge. All the way left: no walker.</p>
+  <h2>4. Water, if you like</h2>
+  <div class="row"><button id="pond" aria-pressed="false">Tap the water</button></div>
+  <p class="hint">Is there a pond or a lake in your picture? Press this, tap it there, and it gets real waves and mirrors what's above it. Or pull the slider for a lake from side to side.</p>
+  <label class="line">A lake or pond <input type="range" id="lake" min="40" max="120" step="8"></label>
+  <div id="banks" hidden>
+    <label class="line">Its size <input type="range" id="deep" min="16" max="32" step="8"></label>
+    <label class="line">The water's own color <input type="range" id="own" min="0" max="100"></label>
+    <p class="hint">Water you look across is a mirror. Water you look down on shows more of the color you drew.</p>
+    <div class="row"><button id="bank" aria-pressed="false">Draw a bank</button><button id="flood" aria-pressed="false">Draw water</button><button id="open">All water</button></div>
+    <p class="hint">Banks and islands are yellow while you draw them, and waves bounce off. Walls and floating lamps stand in front of the water too. In the cartridge, Down skips a stone.</p>
+    <p class="hint" id="wet" hidden>The water covers the walker's path, so nobody walks in this one. Move the lake up and the walker comes back.</p>
+  </div>
+  <h2>5. Your cartridge</h2>
+  <button id="make">Make the cartridge</button>
+  <progress id="bar" max="1" value="0" hidden></progress>
+  <div id="done" hidden>
+    <p class="hint" id="cost"></p>
+    <div class="row"><button id="save">Save the cartridge (.gbc)</button><button id="files">Files for your own game (.zip)</button></div>
+    <p class="hint">Putting the file on a rewritable cartridge replaces the game that's on it, and may erase its save.</p>
+    <div id="studio">
+      <h3>For a game in GB Studio</h3>
+      <label class="line">Its name there <input type="text" id="called" maxlength="16" value="Glow" autocomplete="off" spellcheck="false"></label>
+      <button id="plugin">Plugin for GB Studio (.zip)</button>
+      <p class="hint">Your scene as a background for <a href="https://www.gbstudio.dev/">GB Studio</a> 4.3, with a block for scripts that sets the lamps. No code. The README.txt in it has the few clicks it takes.</p>
+    </div>
+    <p class="hint" id="nostudio">GB Studio can't show the moving water yet.</p>
+  </div>
+</div>
+</main>
+<footer>
+<p>In the cartridge: left and right walk, A lights or puts out the nearest lamp, B all of them. Without a walker, hold left or right to get to another lamp. Here on the keyboard: arrow keys, <b>X</b> is A, <b>Z</b> is B.</p>
+<p>What this makes was tested in emulators (SameBoy, Gambatte and mGBA). One cartridge of this kind, the sunset, has run on a real Chromatic. Game Boy is a trademark of Nintendo, and this isn't made or endorsed by Nintendo.</p>
+<p><a href="https://locke-explorations.github.io/lamplit/play.html">Play the finished scenes</a>, or see <a href="https://github.com/locke-explorations/lamplit">the whole project</a>: free, open source, and made with AI (Anthropic's Claude).</p>
+<details><summary>Licenses</summary><pre>/*LICENSE*/</pre></details>
+</footer>
+<script id="maker">/*MAKER*/</script>
+<script>/*LIGHTCORE*/</script>
+<script>const EXAMPLES = /*EXAMPLES*/null, PROGRAM = /*PROGRAM*/null, WATER = /*WATER*/null, LAKE = /*LAKE*/null, PLAYER = /*PLAYER*/null, STUDIO = /*STUDIO*/null</script>
+<script>
+{
+const $ = id => document.getElementById(id), W = 160, H = 144, N = W * H, stage = $('stage'), to = $('view').getContext('2d')
+const bytes = t => Uint8Array.from(atob(t), c => c.charCodeAt(0)), clamp = (v, a, b) => Math.min(b, Math.max(a, v)), hex = c => '#' + c.map(v => Math.round(v).toString(16).padStart(2, '0')).join('')
+const LAMP = ['#ffa440', '#ff5c74', '#38c8ff', '#9cff70'], NAMES = ['amber', 'rose', 'blue', 'green']
+let S, chosen = 0, view = 'scene', tool = '', made = null, core = null, gb = null, held = 0, touched = 0
+
+/* ---- the scene */
+const fit = img => {
+  const c = new OffscreenCanvas(W, H), x = c.getContext('2d'), k = Math.max(W / img.width, H / img.height), w = img.width * k, h = img.height * k
+  x.imageSmoothingEnabled = k < 1; x.imageSmoothingQuality = 'high'; x.drawImage(img, (W - w) / 2, (H - h) / 2, w, h)
+  return x.getImageData(0, 0, W, H).data
+}
+const rgb = d => { const o = new Uint8Array(N * 3); for (let i = 0; i < N; i++) { o[i * 3] = d[i * 4]; o[i * 3 + 1] = d[i * 4 + 1]; o[i * 3 + 2] = d[i * 4 + 2] } return o }
+const load = async src => fit(await createImageBitmap(src instanceof Blob ? src : new Blob([src], {type: 'image/png'})))
+function walls() { // what's drawn, and what's dark enough
+  const o = new Uint8Array(N), e = S.edge / 100 * 0.6
+  for (let i = 0; i < N; i++) { const l = (S.art[i * 3] * 0.3 + S.art[i * 3 + 1] * 0.55 + S.art[i * 3 + 2] * 0.15) / 255; o[i] = S.drawn[i] >= 0 ? S.drawn[i] : e ? clamp((e - l) * 8, 0, 1) * 200 : 0 }
+  return o
+}
+function air() { const k = Math.pow(1 - S.dark / 100, 1.2) * 2; return S.sky.map(s => ({y: s.y, color: [1, 3, 5].map(i => Math.round(clamp(parseInt(s.color.slice(i, i + 2), 16) * k, 0, 255)))})) }
+const levels = () => S.lamps.length > 3 ? [0, 0.6, 1] : [0, 0.3, 0.82, 1]
+const spots = l => l.spots.map(s => ({...s}))
+const scene = () => ({name: 'GLOW', art: S.art, walls: S.wall, ambient: air(), haze: S.haze / 100 * 0.2, ground: S.ground, lake: water(), levels: levels(), on: S.lamps.map(l => l.on), // a copy: later changes to the scene don't reach it
+  lamps: S.lamps.map(l => ({name: l.name, color: l.color, power: l.power / 50, field: l.field, spots: spots(l)})), maker: {dark: S.dark, sky: S.sky.map(s => ({...s})), banks: !!S.dry}})
+const water = () => S.lake > 40 ? {from: S.lake, lines: S.deep, wind: 1, own: (S.own ?? 0) / 100, front: S.dry ? S.wall.map((w, i) => Math.max(w, S.dry[i])) : S.wall} : null // S.dry: 255 where banks and islands are
+function shore() { // the walker stays out of the water, and the water in the picture. S.want keeps what the sliders were set to, for when there's room again
+  const w = S.want ??= {lake: S.lake ?? 40, deep: S.deep ?? 32, ground: S.ground}; Object.assign(S, w)
+  if (S.lake > 40) { S.deep = Math.min(S.deep, 136 - S.lake); const end = S.lake + S.deep + 16; if (S.ground > S.lake && S.ground < end) S.ground = end > 144 ? 0 : end }
+  for (const k of ['lake', 'deep', 'ground']) $(k).value = S[k]; $('stone').hidden = $('banks').hidden = S.lake <= 40; if (S.lake <= 40 && LAND.includes(tool) && tool !== 'pond') pick(''); $('own').value = S.own ??= 0; $('wet').hidden = !(w.ground && !S.ground)
+}
+let due = 0, halt = null, busy = false // halt: stops the cartridge that is being made
+function dirty(what) { // what: 'walls', a lamp, or nothing
+  halt?.()
+  if (what === 'walls') { S.wall = null; S.lamps.forEach(l => l.field = null) } else if (what) what.field = null
+  if (made) { made = null; $('done').hidden = true; $('t-console').disabled = $('t-play').disabled = true; if (view !== 'scene') look('scene') }
+  if (!due) due = requestAnimationFrame(() => { due = 0; if (view === 'scene') draw() })
+}
+function draw() {
+  S.wall ??= walls(); for (const l of S.lamps) l.field ??= Scene.reach(l, S.wall)
+  const job = scene(); let p = Scene.light(job).picture(S.lamps.map(l => l.on ? 1 : 0)); const o = new ImageData(W, H); if (job.lake) p = LakeRom.mirror([p], LakeRom.check(job.lake, 0, 2, job.lamps), job.lamps, [S.lamps.map(l => l.on ? 1 : 0)])[0]
+  const land = LAND.includes(tool), sea = tool === 'pond' && S.dry, mark = sea ? [0.2, 0.55, 1] : land ? [1, 0.8, 0.2] : [1, 0.1, 0.1], wet = i => i >= S.lake * W && i < (S.lake + S.deep) * W
+  for (let i = 0; i < N; i++) { const w = sea ? (!S.dry[i] && wet(i) ? 0.35 : 0) : land ? (S.dry?.[i] && wet(i) ? 0.45 : 0) : tool ? S.wall[i] / 255 * 0.7 : 0; for (let q = 0; q < 3; q++) o.data[i * 4 + q] = (p[i * 3 + q] * (1 - w) + mark[q] * w) * 255; o.data[i * 4 + 3] = 255 }
+  to.putImageData(o, 0, 0)
+}
+/* ---- undo. Call remember() before a change. name: changes with the same name are one step until the next press */
+const past = []; let step = '', changes = 0, saved = 0 // saved: how many changes the last .zip has in it
+function remember(name) {
+  if (name && name === step) return; step = name; changes++
+  past.push({made, chosen, S: {...S, wall: null, drawn: S.drawn.slice(), dry: S.dry?.slice(), want: {...S.want}, lamps: S.lamps.map(l => ({...l, field: null, ring: null, spots: spots(l)}))}})
+  if (past.length > 100) past.shift(); $('undo').disabled = false
+}
+function undo() {
+  const p = past.pop(); if (!p) return; $('undo').disabled = !past.length; step = ''; drawing = false; changes++
+  show(p.S, p.chosen); if (p.made) finished(p.made)
+}
+$('undo').onclick = undo
+for (const e of ['pointerdown', 'keydown']) addEventListener(e, e => { if (!e.repeat) step = '' }, true)
+addEventListener('keydown', e => { if (e.code === 'KeyZ' && (e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && !e.target.matches('input[type=text]')) { e.preventDefault(); undo() } })
+addEventListener('beforeunload', e => { if (changes !== saved) e.preventDefault() })
+/* ---- lamps */
+function lamps() {
+  document.querySelectorAll('.spot').forEach(e => e.remove())
+  $('lamps').innerHTML = S.lamps.map((l, i) => `<li class="${i === chosen ? 'chosen' : ''}"><div class="top"><input type="color" value="${l.color}" aria-label="Color of lamp ${i + 1}" data-i="${i}" data-w="color"><b>Lamp ${i + 1}</b><button data-i="${i}" data-w="on" aria-pressed="${l.on}">${l.on ? 'Lit' : 'Out'}</button><button data-i="${i}" data-w="drop" aria-label="Take lamp ${i + 1} away">Remove</button></div>
+    <div class="more"><label class="line">Strength <input type="range" min="5" max="120" value="${l.power}" data-i="${i}" data-w="power"></label><label class="line">Size <input type="range" min="1" max="12" value="${l.spots[0].r}" data-i="${i}" data-w="size"></label></div></li>`).join('')
+  S.lamps.forEach((l, i) => {
+    const b = document.createElement('button'); b.className = 'spot' + (i === chosen ? ' chosen' : ''); b.setAttribute('aria-label', `Lamp ${i + 1}, move with the arrow keys`); stage.append(b); l.ring = b; put(l)
+    b.onpointerdown = e => { e.stopPropagation(); if (tool) return; b.setPointerCapture(e.pointerId); if (chosen !== i) { chosen = i; mark() } }
+    b.onpointermove = e => { if (b.hasPointerCapture(e.pointerId)) { const [x, y] = at(e); move(l, x, y) } }
+    b.onkeydown = e => { const d = {ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1]}[e.code]; if (d) { e.preventDefault(); move(l, l.spots[0].x + d[0], l.spots[0].y + d[1]) } }
+    b.onfocus = () => { if (chosen !== i) { chosen = i; mark() } }
+  })
+  const n = Math.pow(levels().length, S.lamps.length)
+  $('many').textContent = !S.lamps.length ? 'Tap the picture to hang your first lamp.' : S.lamps.length < 4 ? `Up to 4 lamps. With ${S.lamps.length} the cartridge holds ${n} states of light, about ${Math.round((6120 + n * 2336) / 1024)} KB.` : `That's all 4. The cartridge holds ${n} states of light, about ${Math.round((6120 + n * 2336) / 1024)} KB, and the lamps fade in fewer steps.`
+  $('make').disabled = busy || !S.lamps.length
+}
+const mark = () => { [...$('lamps').children].forEach((e, i) => e.classList.toggle('chosen', i === chosen)); S.lamps.forEach((l, i) => l.ring.classList.toggle('chosen', i === chosen)) }
+const put = l => { l.ring.style.left = (l.spots[0].x + 0.5) / W * 100 + '%'; l.ring.style.top = (l.spots[0].y + 0.5) / H * 100 + '%' }
+function move(l, x, y) { const [a] = l.spots, dx = Math.round(clamp(x, 0, W - 1)) - a.x, dy = Math.round(clamp(y, 0, H - 1)) - a.y; if (!dx && !dy) return; remember('move'); l.spots.forEach(s => { s.x += dx; s.y += dy }); put(l); dirty(l) }
+$('lamps').onclick = e => {
+  const li = e.target.closest('li'); if (!li) return; const i = [...$('lamps').children].indexOf(li), w = e.target.dataset.w, l = S.lamps[i]
+  if (w === 'on') { remember(); l.on = !l.on; e.target.textContent = l.on ? 'Lit' : 'Out'; e.target.setAttribute('aria-pressed', l.on); dirty() }
+  if (w === 'drop') { remember(); S.lamps.splice(i, 1); chosen = Math.min(chosen, S.lamps.length - 1); lamps(); return dirty() }
+  if (chosen !== i) { chosen = i; mark() }
+}
+$('lamps').oninput = e => { const l = S.lamps[e.target.dataset.i], w = e.target.dataset.w, v = e.target.value; remember(w + e.target.dataset.i); if (w === 'color') { l.color = v; dirty() } if (w === 'power') { l.power = +v; dirty() } if (w === 'size') { l.spots[0].r = +v; dirty(l) } }
+function tap(x, y) { // everything of this color that hangs together is water, or land again if it was water
+  remember(); x = clamp(x, 0, W - 1); y = clamp(y, 0, H - 1); const o = y * W + x, got = new Uint8Array(N), list = [o], c = S.art, like = i => Math.hypot(c[i * 3] - c[o * 3], c[i * 3 + 1] - c[o * 3 + 1], c[i * 3 + 2] - c[o * 3 + 2]) < 40
+  got[o] = 1; while (list.length) { const i = list.pop(), a = i % W, b = Math.floor(i / W); for (let v = Math.max(0, b - 2); v <= Math.min(H - 1, b + 2); v++) for (let u = Math.max(0, a - 2); u <= Math.min(W - 1, a + 2); u++) { const k = v * W + u; if (!got[k] && like(k)) { got[k] = 1; list.push(k) } } }
+  const land = S.dry ?? new Uint8Array(N).fill(255), to = land[o] ? 0 : 255; for (let i = 0; i < N; i++) if (got[i]) land[i] = to
+  const rows = Array.from({length: H}, (_, v) => { let n = 0; for (let u = 0; u < W; u++) n += !land[v * W + u]; return n }), all = rows.reduce((a, n) => a + n, 0); let best = null
+  for (const deep of [16, 24, 32]) for (let from = 48; from + deep <= 136; from += 8) { const n = rows.slice(from, from + deep).reduce((a, n) => a + n, 0); if (!best || n > best.n * 1.01) best = {from, deep, n} } // where most of it fits
+  if (!all) { S.dry = null; S.want.lake = 40; shore(); say('No water now. ' + HOW.pond); return dirty() }
+  if (!best.n) return undo(), say('Water can only be on lines 48 to 135, in the lower part of the picture. Tap it there.')
+  S.dry = land; S.want.lake = best.from; S.want.deep = best.deep; if (!S.own) S.own = 50; shore()
+  say(best.n < all * 0.98 ? 'There it is, in blue. Waves can be 32 lines high at most, and only in the lower part of the picture. The rest of your water stays as you drew it.' : 'There it is, in blue. Tap another piece to add it, or the same one to take it away. Then tap the button again.'); dirty()
+}
+const TOOLS = ['paint', 'same', 'wipe', 'pond', 'bank', 'flood'], LAND = ['pond', 'bank', 'flood']
+const HOW = {same: 'Tap a color in the picture. Red stops light.', pond: 'Tap the water in your picture.', bank: 'Draw the banks over the lake. Yellow is land.', flood: 'Draw water. Yellow is land.'}
+const hint = () => tool ? (HOW[tool] || 'Draw over the picture. Red stops light.') + ' Tap the button again when you are done.' : S.lamps.length ? 'Tap the picture to hang a lamp. Drag a ring to move one.' : 'Tap the picture to hang a lamp.'
+function pick(t) { tool = t; for (const u of TOOLS) $(u).setAttribute('aria-pressed', tool === u) }
+const at = e => { const r = stage.getBoundingClientRect(); return [(e.clientX - r.left) / r.width * W, (e.clientY - r.top) / r.height * H] }
+let drawing = false
+const brush = e => { const [x, y] = at(e); for (let j = -3; j <= 3; j++) for (let i = -3; i <= 3; i++) { const a = Math.floor(x + i), b = Math.floor(y + j); if (i * i + j * j < 10 && a >= 0 && b >= 0 && a < W && b < H) { if (tool === 'bank' || tool === 'flood') (S.dry ??= new Uint8Array(N))[b * W + a] = tool === 'bank' ? 255 : 0; else S.drawn[b * W + a] = tool === 'paint' ? 220 : 0 } } dirty(LAND.includes(tool) ? undefined : 'walls') }
+stage.onpointerdown = e => {
+  if (view !== 'scene' || e.target.closest('.spot') && !tool) return
+  if (tool === 'same') { remember(); const [x, y] = at(e), o = (clamp(Math.floor(y), 0, H - 1) * W + clamp(Math.floor(x), 0, W - 1)) * 3; for (let i = 0; i < N; i++) if (Math.hypot(...[0, 1, 2].map(q => S.art[i * 3 + q] - S.art[o + q])) < 24) S.drawn[i] = 220; return dirty('walls') }
+  if (tool === 'pond') return tap(...at(e).map(Math.floor))
+  if (tool) { remember(); drawing = true; stage.setPointerCapture(e.pointerId); return brush(e) }
+  if (S.lamps.length > 3) return say('Four lamps are the most. Drag one of the rings to move it.')
+  const [x, y] = at(e), i = LAMP.findIndex(c => !S.lamps.some(l => l.color === c)), k = i < 0 ? 0 : i
+  remember(); S.lamps.push({name: NAMES[k], color: LAMP[k], power: S.lamps.at(-1)?.power ?? 80, on: true, spots: [{x: Math.floor(x), y: Math.floor(y), r: 3}]}); chosen = S.lamps.length - 1; lamps(); dirty()
+}
+stage.onpointermove = e => { if (drawing) brush(e) }
+stage.onpointerup = stage.onpointercancel = () => { drawing = false }
+for (const t of TOOLS) $(t).onclick = () => { pick(tool === t ? '' : t); if (view !== 'scene') look('scene'); say(hint()); draw() }
+$('open').onclick = () => { remember(); S.dry = null; dirty() }
+$('clear').onclick = () => { remember(); S.drawn.fill(-1); S.edge = 0; $('edge').value = 0; dirty('walls') }
+for (const k of ['dark', 'haze', 'edge', 'own']) $(k).oninput = e => { remember(k); S[k] = +e.target.value; dirty(k === 'edge' ? 'walls' : undefined) }
+for (const k of ['lake', 'deep', 'ground']) $(k).oninput = e => { remember(k); const v = e.target.value; S.want[k] = +v; shore(); e.target.value = v; dirty() }
+for (const k of ['deep', 'ground']) $(k).onchange = shore
+$('air').oninput = e => { remember('air'); S.sky = [{y: 0, color: e.target.value}]; dirty() }
+const say = t => { $('say').textContent = t }
+
+function start(s) { if (S) remember(); show(s, 0) }
+function show(s, i) { S = s; chosen = i; for (const k of ['dark', 'haze', 'edge', 'ground']) $(k).value = S[k]; $('air').value = S.sky[0].color; shore(); lamps(); dirty('walls'); look('scene') }
+const first = async src => { const d = await load(src); return Uint8Array.from({length: N}, (_, i) => d[i * 4]) }
+async function example(e = EXAMPLES[0]) {
+  const w = rgb(await load(bytes(e.walls)))
+  start({art: rgb(await load(bytes(e.art))), drawn: Int16Array.from({length: N}, (_, i) => w[i * 3]), edge: 0, dark: 44, haze: 25, ground: e.scene.ground, lake: e.scene.lake?.from, deep: e.scene.lake?.lines, own: (e.scene.lake?.own ?? 0) * 100, dry: e.front && await first(bytes(e.front)), sky: e.scene.ambient,
+    lamps: e.scene.lamps.map((l, i) => ({name: l.name, color: l.color, power: Math.round(l.power * 50), on: e.scene.on ? e.scene.on[i] : i === 0, spots: l.spots.map(s => ({...s}))}))})
+}
+$('example').onclick = () => example(); $('example2').onclick = () => example(EXAMPLES[1])
+async function reopen(f) { // the .zip from the button below, also after it was unpacked and packed again
+  const d = new Uint8Array(await f.arrayBuffer()), v = new DataView(d.buffer), had = {}; let end = d.length - 22
+  while (v.getUint32(end, true) !== 0x06054B50) end-- // the list of files is at the end
+  for (let at = v.getUint32(end + 16, true), left = v.getUint16(end + 10, true); left--;) {
+    const packed = v.getUint16(at + 10, true), size = v.getUint32(at + 20, true), n = v.getUint16(at + 28, true), head = v.getUint32(at + 42, true), name = new TextDecoder().decode(d.subarray(at + 46, at + 46 + n)), file = name.split('/').pop()
+    if (['scene.json', 'art.png', 'walls.png', 'front.png'].includes(file) && !name.startsWith('__MACOSX')) {
+      const from = head + 30 + v.getUint16(head + 26, true) + v.getUint16(head + 28, true), data = d.subarray(from, from + size)
+      had[file] ??= packed ? new Uint8Array(await new Response(new Blob([data]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer()) : data
+    }
+    at += 46 + n + v.getUint16(at + 30, true) + v.getUint16(at + 32, true)
+  }
+  const j = JSON.parse(new TextDecoder().decode(had['scene.json'])), w = rgb(await load(had['walls.png']))
+  start({art: rgb(await load(had['art.png'])), drawn: Int16Array.from({length: N}, (_, i) => w[i * 3]), edge: 0, dark: j.maker.dark, haze: Math.round(j.haze * 500), ground: j.ground, lake: j.lake?.from, deep: j.lake?.lines, own: (j.lake?.own ?? 0) * 100, dry: had['front.png'] && await first(had['front.png']), sky: j.maker.sky, lamps: j.lamps.map((l, i) => ({...l, power: Math.round(l.power * 50), on: j.on[i]}))})
+}
+async function open(f) {
+  if (/\.zip$/i.test(f.name)) try { return await reopen(f) } catch { return say("That .zip isn't a scene saved from this page.") }
+  try { const art = rgb(await load(f)); start({art, drawn: new Int16Array(N).fill(-1), edge: 0, dark: 60, haze: 40, ground: 0, sky: [{y: 0, color: '#6070a0'}], lamps: []}); say('Now tap the picture to hang a lamp.') } catch { say("That file can't be opened as a picture. PNG, JPG and WebP work.") }
+}
+$('art').onchange = e => { if (e.target.files[0]) open(e.target.files[0]); e.target.value = '' }
+addEventListener('dragover', e => e.preventDefault()); addEventListener('drop', e => { e.preventDefault(); if (e.dataTransfer.files[0]) open(e.dataTransfer.files[0]) })
+
+/* ---- making it */
+function bake(job, program, tell, id) { // runs in a worker, or here if the browser refuses. id: a name for GB Studio instead of a cartridge
+  const lit = Scene.light(job), L = job.lamps.length, M = job.levels.length, steps = Scene.mixes(L, M), looks = steps.map(m => m.map(i => job.levels[i])), lake = job.lake && LakeRom.check(job.lake, job.ground, 2, job.lamps); let pics = looks.map(m => lit.picture(m)); if (lake) pics = LakeRom.mirror(pics, lake, job.lamps, looks)
+  const full = steps.map((m, i) => m.every(v => v === 0 || v === M - 1) ? i : -1).filter(i => i >= 0), baked = Glow.bake(pics, {mind: lit.mind, tries: 6, rounds: 200, every: id ? 4 : 2}, full, f => tell(lake ? f * 0.6 : f)); if (lake) LakeRom.into(baked, pics, lake)
+  let err = 0, n = 0; for (const k of [0, looks.length - 1]) { const g = LakeRom.show(Glow, baked, k), w = pics[k]; for (let y = 0; y < 144; y += 4) for (let x = 0; x < 160; x += 4) for (let q = 0; q < 3; q++) { let d = 0; for (let j = 0; j < 4; j++) for (let i = 0; i < 4; i++) { const o = ((y + j) * 160 + x + i) * 3 + q; d += g[o] - w[o] * 255 } err += Math.abs(d / 16); n++ } }
+  if (id) return {files: GbStudio.files(id, baked, pics, {...job, name: id, lamps: job.lamps.map((l, i) => ({...l, name: 'Lamp ' + (i + 1)}))}, (w, h, rgb) => rgb), looks: looks.length, err: err / n}
+  let rom = Rom.make(program, job, lit, looks, baked); if (lake) rom = LakeRom.finish(rom, baked, job.name, job.ground)
+  return {baked, rom, err: err / n}
+}
+async function work(job, program, tell, id) { // gives null if the scene changed meanwhile
+  const run = () => new Promise((yes, no) => {
+    const w = new Worker(URL.createObjectURL(new Blob([$('maker').textContent, `;${bake};onmessage = e => { const r = bake(e.data.job, e.data.program, f => postMessage({f}), e.data.id); postMessage({r}) }`], {type: 'text/javascript'})))
+    const end = (f, v) => { w.terminate(); halt = null; f(v) }; if (!id) halt = () => end(yes, null)
+    w.onmessage = e => { if (e.data.r) end(yes, e.data.r); else tell(e.data.f) }; w.onerror = e => end(no, e); w.postMessage({job, program, id})
+  })
+  try { return await run() } catch { await new Promise(f => setTimeout(f, 50)); return bake(job, program, tell, id) }
+}
+const rate = err => err < 2.5 ? 'The console comes very close to your scene.' : err < 4 ? 'The console comes close. Compare the two pictures.' : "It's a bit rough. Fewer lamps close together, or fewer different colors in one spot, help."
+function finished(m) {
+  m.changes ??= changes; made = m; $('t-console').disabled = $('t-play').disabled = false; $('done').hidden = false; $('studio').hidden = !!m.job.lake; $('nostudio').hidden = !m.job.lake
+  $('cost').textContent = `${m.baked.colors.length} states of light in ${Math.round((6120 + m.baked.colors.length * 2336) / 1024)} KB. ${rate(m.err)}`
+}
+$('make').onclick = async () => {
+  shore(); const job = scene(), program = bytes(job.lake ? WATER : PROGRAM), bar = $('bar'), tell = f => { bar.value = f }; busy = $('make').disabled = true; bar.hidden = false; bar.value = 0; say('Finding the best tiles and colors. This takes 10 seconds to a minute.')
+  try {
+    const r = await work(job, program, tell)
+    if (r) { finished({...r, job}); look('play') } else say('The scene changed, so its cartridge stopped half way. Press the button again when you are done.')
+  } catch (e) { say('That went wrong: ' + (e.message || e)) }
+  bar.hidden = true; busy = false; $('make').disabled = !S.lamps.length
+}
+/* ---- looking and playing */
+async function look(v) {
+  view = v; stage.className = v === 'scene' ? '' : v; document.body.classList.toggle('playing', v === 'play'); for (const k of ['scene', 'console', 'play']) $('t-' + k).setAttribute('aria-pressed', k === v)
+  if (v === 'scene') { draw(); say(hint()) }
+  if (v === 'console') { const M = made.job.levels.length, g = LakeRom.show(Glow, made.baked, S.lamps.reduce((a, l, i) => a + (l.on ? M - 1 : 0) * Math.pow(M, i), 0)), o = new ImageData(W, H); for (let i = 0; i < N; i++) { o.data.set([g[i * 3], g[i * 3 + 1], g[i * 3 + 2], 255], i * 4) } to.putImageData(o, 0, 0); say('The same light with the tiles and colors a Game Boy Color has.') }
+  if (v === 'play') { const touch = matchMedia('(pointer:coarse)').matches, one = S.lamps.length < 2; say('Your cartridge, running. ' + (made.job.ground ? (touch ? 'A switches the nearest lamp, B all of them.' : 'Arrow keys walk, X switches the nearest lamp, Z all of them.') : one ? (touch ? 'A switches the lamp.' : 'X switches the lamp.') : (touch ? 'Hold an arrow to get to another lamp, A switches it, B switches all.' : 'Hold left or right to get to another lamp, X switches it, Z switches all.')) + (made.job.lake ? ' Down skips a stone.' : '')); core ??= await createLightCore(); if (view !== 'play') return; gb?.free(); gb = core({light: false}); gb.load(made.rom, 1); last = 0; requestAnimationFrame(loop) }
+}
+for (const k of ['scene', 'console', 'play']) $('t-' + k).onclick = e => { e.target.blur(); look(k) }
+let last = 0, owed = 0
+function loop(now) {
+  if (view !== 'play') return; requestAnimationFrame(loop); owed = Math.min(owed + (last ? (now - last) / 1000 * 59.7275 : 1), 4); last = now
+  if (owed < 1) return; while (owed >= 1) { owed--; gb.setKeys(held | touched); gb.frame(); gb.sound() } to.putImageData(new ImageData(gb.lit(), W, H), 0, 0)
+}
+const KEYS = {ArrowRight: 1, ArrowLeft: 2, ArrowDown: 8, KeyX: 16, KeyZ: 32, KeyY: 32}
+addEventListener('keydown', e => { if (view === 'play' && KEYS[e.code] && !e.target.matches('input')) { held |= KEYS[e.code]; e.preventDefault() } })
+addEventListener('keyup', e => { held &= ~(KEYS[e.code] || 0) }); addEventListener('blur', () => { held = touched = 0 })
+for (const t of ['pointerdown', 'pointerup', 'pointercancel', 'pointerleave']) document.querySelectorAll('[data-k]').forEach(b => b.addEventListener(t, () => { touched = t === 'pointerdown' ? touched | b.dataset.k : touched & ~b.dataset.k }))
+
+/* ---- saving */
+const give = async (name, data) => { // gives true if it was saved
+  const packed = /\.zip$/.test(name), d = await self.claude?.use?.('downloads') // inside Claude, where only some kinds of files can be saved
+  if (d) { try { await d.save({filename: packed ? name : 'glow-cartridge.zip', data: packed ? data : zip([[name, data]])}); return true } catch (e) { if (e.code !== 'declined') say("The file can't be saved here. Open this page in a browser and try again.") } return }
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([data])); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 60000); return true }
+$('save').onclick = async () => { if (await give('glow.gbc', made.rom) && changes !== saved) say('To change this scene another day, save the .zip beside it too. The cartridge can\'t be opened here again.') }
+const png = async px => { const c = new OffscreenCanvas(W, H), d = new ImageData(W, H); for (let i = 0; i < N; i++) d.data.set([...px(i), 255], i * 4); c.getContext('2d').putImageData(d, 0, 0); return new Uint8Array(await (await c.convertToBlob({type: 'image/png'})).arrayBuffer()) }
+const CRC = Uint32Array.from({length: 256}, (_, n) => { for (let k = 0; k < 8; k++) n = n & 1 ? 0xEDB88320 ^ n >>> 1 : n >>> 1; return n >>> 0 })
+function zip(list) { // no packing, just one file
+  const text = new TextEncoder, parts = [], ends = []; let at = 0
+  for (const [name, d] of list) {
+    const n = text.encode(name), data = typeof d === 'string' ? text.encode(d) : d; let c = ~0; for (const b of data) c = CRC[(c ^ b) & 255] ^ c >>> 8; c = ~c >>> 0
+    const h = new DataView(new ArrayBuffer(30)); h.setUint32(0, 0x04034B50, true); h.setUint16(4, 20, true); h.setUint16(12, 0x5C21, true); h.setUint32(14, c, true); h.setUint32(18, data.length, true); h.setUint32(22, data.length, true); h.setUint16(26, n.length, true)
+    const e = new DataView(new ArrayBuffer(46)); e.setUint32(0, 0x02014B50, true); e.setUint16(4, 20, true); e.setUint16(6, 20, true); e.setUint16(14, 0x5C21, true); e.setUint32(16, c, true); e.setUint32(20, data.length, true); e.setUint32(24, data.length, true); e.setUint16(28, n.length, true); e.setUint32(42, at, true)
+    parts.push(h, n, data); ends.push(e, n); at += 30 + n.length + data.length
+  }
+  const size = ends.reduce((a, p) => a + p.byteLength, 0), z = new DataView(new ArrayBuffer(22)); z.setUint32(0, 0x06054B50, true); z.setUint16(8, list.length, true); z.setUint16(10, list.length, true); z.setUint32(12, size, true); z.setUint32(16, at, true)
+  return new Blob([...parts, ...ends, z])
+}
+// your scene itself, to open it here again
+const own = async job => {
+  const {banks, ...maker} = job.maker, json = {name: 'GLOW', art: 'art.png', walls: 'walls.png', ambient: job.ambient.map(s => ({y: s.y, color: hex(s.color)})), haze: job.haze, ground: job.ground, on: job.on, levels: job.levels, ...(job.lake && {lake: {from: job.lake.from, lines: job.lake.lines, wind: job.lake.wind, own: job.lake.own, front: banks ? 'front.png' : 'walls.png'}}), bake: {tries: 6, rounds: 200}, maker, lamps: job.lamps.map(l => ({name: l.name, color: l.color, power: l.power, spots: l.spots}))}
+  return [['scene.json', JSON.stringify(json, null, 2)], ['art.png', await png(i => job.art.subarray(i * 3, i * 3 + 3))], ['walls.png', await png(i => [job.walls[i], job.walls[i], job.walls[i]])], ...(job.lake && banks ? [['front.png', await png(i => { const v = job.lake.front[i] > 127 ? 255 : 0; return [v, v, v] })]] : [])]
+}
+$('files').onclick = async () => {
+  const {baked, job, rom, changes: now} = made
+  const looks = new Uint8Array(await new Blob(baked.colors.map((_, i) => Glow.colors(baked, i))).arrayBuffer())
+  if (await give('glow.zip', zip([['scene.gbc', rom], ['scene.tiles', Glow.tiles(baked)], ['scene.looks', looks], ['scene.inc', Rom.include('scene', baked, Rom.note(baked.colors.length, job)) + (job.lake ? LakeRom.include('scene', baked) : '')], ...(job.lake ? [['scene.lake', LakeRom.data(baked)], ['scene_water.asm', LakeRom.water(baked)], ['lake.asm', LAKE]] : []), ['glow.asm', PLAYER], ...await own(job),
+    ['README.txt', 'scene.gbc     the cartridge\nscene.tiles   tiles and attributes, 6120 bytes\nscene.looks   the colors, 2336 bytes for each state of the lamps\nscene.inc     INCLUDE this in a game written with RGBDS, after glow.asm\nglow.asm      shows the scene in your game, its first lines explain how (MIT license)\n' + (job.lake ? 'lake.asm, scene_water.asm, scene.lake   the water, the first lines of lake.asm explain how (MIT license)\n' : '') + 'scene.json, art.png, walls.png   your scene, for make.js: node make.js scene.json\n']]))) saved = now
+}
+const GUIDE = (id, job) => `Your glowing scene for GB Studio 4.3 (tried with 4.3.3)
+
+1. Close your project in GB Studio. Open the folder "plugins" in this .zip and copy the two folders
+   in it into the folder "plugins" of your project. If one of the two is there already, replace only
+   that one. Don't replace the whole folder "plugins", or you lose the other plugins in it.
+2. Open the project. Click an empty place beside your scenes and tick "Enable Color Mode" on the
+   right. In a blank project it's off, and then nothing can glow.
+3. Add a scene and choose "${id.toLowerCase()}" as its Background. The editor shows it in few
+   and wrong colors. That's normal, the light is only in the game.
+4. Under "On Init" press Add Event, type "Lamplit" and choose "Lamplit: ${id[0].toUpperCase() + id.slice(1).toLowerCase()}".
+   Set every lamp from 0 (out) to ${job.levels.length - 1} (full). A variable works too.
+   Lamp 1 is the first in the maker's list.
+5. Press Play. Its colors are duller than here, like an old screen: that's "Color Correction" in
+   GB Studio's settings.
+6. For a cartridge file: Game, Export As, Export ROM. It lands in your project's folder, under
+   build/rom, and ends in .gb. That's fine, it still has all its colors on a Game Boy Color.
+
+To switch a lamp while the game runs, use the same block again: in a character's script, on a
+button, in a trigger. It always sets all lamps, so keep their states in variables if they change
+one by one. After loading a saved game, put the block into the "On Load" part of the save event.
+
+Good to know
+- The scene is one screen, 160 x 144, and doesn't scroll. Characters, text, fades and music work.
+- At most two characters side by side on the same lines, and the player is one of them. With three
+  some dots beside them go wrong, with four or more you see it. GB Studio's Play window doesn't
+  show this fault, so look at your game in another emulator too, for example SameBoy.
+- A menu at the side of the screen leaves a few wrong squares beside it. Text boxes and menus at
+  the bottom don't.
+- Don't change background palettes while the scene is shown. It needs all of them.
+- Tested in emulators only. It hasn't run on a console yet.
+
+scene.json, art.png and walls.png are your scene. Open this .zip in the maker to go on with it.
+More: baked/player/gbstudio/ in https://github.com/locke-explorations/lamplit
+The plugin is free to use, also in games you sell (MIT license, in its files).
+`
+$('plugin').onclick = async () => {
+  const {job, changes: now} = made, id = $('called').value.trim().replace(/[^A-Za-z0-9]+/g, '_').slice(0, 16).replace(/^_+|_+$/g, '') || 'Glow', bar = $('bar'); $('called').value = id
+  busy = $('plugin').disabled = $('make').disabled = true; bar.hidden = false; bar.value = 0; say('Baking it for GB Studio, which gets half of the color changes, so that the rest of the game has time to run.')
+  try {
+    const r = await work(job, null, f => { bar.value = f }, id), list = []
+    for (const f in STUDIO) list.push(['plugins/' + f, STUDIO[f]])
+    for (const f in r.files) list.push(['plugins/' + f, /\.png$/.test(f) ? await png(i => r.files[f].subarray(i * 3, i * 3 + 3)) : r.files[f]])
+    if (await give(`gb-studio-${id.toLowerCase()}.zip`, zip([['README.txt', GUIDE(id, job)], ...list, ...await own(job)]))) saved = now; say(`Your plugin is ready, ${Math.round((6120 + r.looks * 1184) / 1024)} KB of the game. ${r.err < 4 ? '' : rate(r.err) + ' '}Open README.txt in the .zip for the clicks.`)
+  } catch (e) { say('That went wrong: ' + (e.message || e)) }
+  bar.hidden = true; busy = $('plugin').disabled = false; $('make').disabled = !S.lamps.length
+}
+const text64 = b => { let t = ''; for (let i = 0; i < b.length; i += 4096) t += String.fromCharCode(...b.subarray(i, i + 4096)); return btoa(t) }
+self.claude?.hot?.snapshot?.(() => S && {...S, wall: null, dry: S.dry && text64(S.dry), art: text64(S.art), drawn: text64(Uint8Array.from(S.drawn, v => v < 0 ? 1 : v & 254)), lamps: S.lamps.map(l => ({name: l.name, color: l.color, power: l.power, on: l.on, spots: l.spots}))})
+const begin = d => d?.art ? start({...d, art: bytes(d.art), dry: d.dry && bytes(d.dry), drawn: Int16Array.from(bytes(d.drawn), v => v === 1 ? -1 : v)}) : example()
+self.maker = {get state() { return S }, get made() { return made }, get gb() { return gb }, look, bake}
+self.claude?.hot?.ready ? self.claude.hot.ready(begin) : begin()
+}
+</script>
+</body></html>

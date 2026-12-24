@@ -1,0 +1,4 @@
+PLL slots [8]
+PLL differences from the vendor main PLL: {}
+bits differing []
+ADC slot equal True

@@ -1,0 +1,310 @@
+{
+  "_resourceType": "trigger",
+  "id": "5bd96b67-ecec-55fe-b9a4-87980bab4e25",
+  "name": "Under the teal lamp",
+  "prefabId": "",
+  "_index": 1,
+  "symbol": "trigger_1",
+  "x": 10,
+  "y": 14,
+  "width": 1,
+  "height": 3,
+  "prefabScriptOverrides": {},
+  "script": [
+    {
+      "id": "870684f2-ed78-559d-887f-f4acec041c07",
+      "command": "EVENT_COMMENT",
+      "args": {
+        "text": "Lit? Then out. Out? Then lit. The lamp takes the steps between, so it glows up softly."
+      }
+    },
+    {
+      "id": "a2edc6bc-3748-5961-a7ad-b458a0c85830",
+      "command": "EVENT_IF",
+      "args": {
+        "condition": {
+          "type": "eq",
+          "valueA": {
+            "type": "variable",
+            "value": "2"
+          },
+          "valueB": {
+            "type": "number",
+            "value": 0
+          }
+        }
+      },
+      "children": {
+        "true": [
+          {
+            "id": "43735c59-a65f-5711-a651-cb88914da602",
+            "command": "EVENT_SET_VALUE",
+            "args": {
+              "variable": "2",
+              "value": {
+                "type": "number",
+                "value": 1
+              }
+            }
+          },
+          {
+            "id": "08d8a58e-2454-5309-bcf6-a93d96e915b2",
+            "command": "EVENT_LAMPLIT_LANTERNS",
+            "args": {
+              "lamp0": {
+                "type": "variable",
+                "value": "0"
+              },
+              "lamp1": {
+                "type": "variable",
+                "value": "1"
+              },
+              "lamp2": {
+                "type": "variable",
+                "value": "2"
+              }
+            }
+          },
+          {
+            "id": "23d48816-32cb-5baa-b900-49d2bfd674a7",
+            "command": "EVENT_WAIT",
+            "args": {
+              "units": "frames",
+              "frames": {
+                "type": "number",
+                "value": 5
+              },
+              "time": {
+                "type": "number",
+                "value": 0.1
+              }
+            }
+          },
+          {
+            "id": "79c277eb-c5d9-51bf-8435-46c86a5d387f",
+            "command": "EVENT_SET_VALUE",
+            "args": {
+              "variable": "2",
+              "value": {
+                "type": "number",
+                "value": 2
+              }
+            }
+          },
+          {
+            "id": "39b81e7e-5f25-57ab-bd44-62c1d7a4f603",
+            "command": "EVENT_LAMPLIT_LANTERNS",
+            "args": {
+              "lamp0": {
+                "type": "variable",
+                "value": "0"
+              },
+              "lamp1": {
+                "type": "variable",
+                "value": "1"
+              },
+              "lamp2": {
+                "type": "variable",
+                "value": "2"
+              }
+            }
+          },
+          {
+            "id": "810926f6-78d5-5989-9797-aaec4a41f2fe",
+            "command": "EVENT_WAIT",
+            "args": {
+              "units": "frames",
+              "frames": {
+                "type": "number",
+                "value": 5
+              },
+              "time": {
+                "type": "number",
+                "value": 0.1
+              }
+            }
+          },
+          {
+            "id": "f3c2e274-30fd-5bb4-ad67-1ca552411b22",
+            "command": "EVENT_SET_VALUE",
+            "args": {
+              "variable": "2",
+              "value": {
+                "type": "number",
+                "value": 3
+              }
+            }
+          },
+          {
+            "id": "1235a86b-9b05-5bad-a62e-25a33761c5a2",
+            "command": "EVENT_LAMPLIT_LANTERNS",
+            "args": {
+              "lamp0": {
+                "type": "variable",
+                "value": "0"
+              },
+              "lamp1": {
+                "type": "variable",
+                "value": "1"
+              },
+              "lamp2": {
+                "type": "variable",
+                "value": "2"
+              }
+            }
+          },
+          {
+            "id": "9cb31c40-1d20-546f-9ab1-3a04c7d285e4",
+            "command": "EVENT_WAIT",
+            "args": {
+              "units": "frames",
+              "frames": {
+                "type": "number",
+                "value": 5
+              },
+              "time": {
+                "type": "number",
+                "value": 0.1
+              }
+            }
+          }
+        ],
+        "false": [
+          {
+            "id": "7c3fcae6-aa63-52db-9b05-01a3181c40fa",
+            "command": "EVENT_SET_VALUE",
+            "args": {
+              "variable": "2",
+              "value": {
+                "type": "number",
+                "value": 2
+              }
+            }
+          },
+          {
+            "id": "9f055b1a-fac1-5d7c-97e2-688994bfd746",
+            "command": "EVENT_LAMPLIT_LANTERNS",
+            "args": {
+              "lamp0": {
+                "type": "variable",
+                "value": "0"
+              },
+              "lamp1": {
+                "type": "variable",
+                "value": "1"
+              },
+              "lamp2": {
+                "type": "variable",
+                "value": "2"
+              }
+            }
+          },
+          {
+            "id": "c7703325-2614-5b5a-8fb3-05fd17f803c4",
+            "command": "EVENT_WAIT",
+            "args": {
+              "units": "frames",
+              "frames": {
+                "type": "number",
+                "value": 5
+              },
+              "time": {
+                "type": "number",
+                "value": 0.1
+              }
+            }
+          },
+          {
+            "id": "83e07746-6aae-5b0b-88ce-d3584ab79714",
+            "command": "EVENT_SET_VALUE",
+            "args": {
+              "variable": "2",
+              "value": {
+                "type": "number",
+                "value": 1
+              }
+            }
+          },
+          {
+            "id": "0c30d76d-ace7-5049-95e7-170be49ab0a7",
+            "command": "EVENT_LAMPLIT_LANTERNS",
+            "args": {
+              "lamp0": {
+                "type": "variable",
+                "value": "0"
+              },
+              "lamp1": {
+                "type": "variable",
+                "value": "1"
+              },
+              "lamp2": {
+                "type": "variable",
+                "value": "2"
+              }
+            }
+          },
+          {
+            "id": "393d9f9b-e9ce-5261-b180-61528ff7f228",
+            "command": "EVENT_WAIT",
+            "args": {
+              "units": "frames",
+              "frames": {
+                "type": "number",
+                "value": 5
+              },
+              "time": {
+                "type": "number",
+                "value": 0.1
+              }
+            }
+          },
+          {
+            "id": "5717b676-4b08-56c1-b4ee-7ad54a537571",
+            "command": "EVENT_SET_VALUE",
+            "args": {
+              "variable": "2",
+              "value": {
+                "type": "number",
+                "value": 0
+              }
+            }
+          },
+          {
+            "id": "434a95ab-3df3-5545-ace1-365fccf980c7",
+            "command": "EVENT_LAMPLIT_LANTERNS",
+            "args": {
+              "lamp0": {
+                "type": "variable",
+                "value": "0"
+              },
+              "lamp1": {
+                "type": "variable",
+                "value": "1"
+              },
+              "lamp2": {
+                "type": "variable",
+                "value": "2"
+              }
+            }
+          },
+          {
+            "id": "7b527409-5ae6-53ca-9ece-e259fc0ab30a",
+            "command": "EVENT_WAIT",
+            "args": {
+              "units": "frames",
+              "frames": {
+                "type": "number",
+                "value": 5
+              },
+              "time": {
+                "type": "number",
+                "value": 0.1
+              }
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "leaveScript": []
+}

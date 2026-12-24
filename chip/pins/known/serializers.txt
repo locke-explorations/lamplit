@@ -1,0 +1,10 @@
+9 ['ps_dq[2] MODDRX1/IDDRX1', 'ps_dqs MODDRX1/IDDRX1', 'ps_dq[4] MODDRX1/IDDRX1', 'ps_dq[3] MODDRX1/IDDRX1', 'ps_dq[0] MODDRX1/IDDRX1', 'ps_dq[5] MODDRX1/IDDRX1', 'ps_dq[6] MODDRX1/IDDRX1', 'ps_dq[1] MODDRX1/IDDRX1', 'ps_dq[7] MODDRX1/IDDRX1'] 
+   (vendor, ours): {'FCLKSEL1': ('HCLK2', None), 'FCLKSEL2': ('HCLK2_', None), 'FCLKSEL5': ('HCLK0', None), 'INMODE': ('IDDRX2', 'IDDRX1'), 'IOLOGIC_UNKNOWN104': (78, None), 'IOLOGIC_UNKNOWN123': ('0', None), 'IOLOGIC_UNKNOWN124': ('0', None), 'IOLOGIC_UNKNOWN126': (112, None), 'IOLOGIC_UNKNOWN127': (112, None), 'IOLOGIC_UNKNOWN136': (119, None), 'IOLOGIC_UNKNOWN91': (78, None), 'LSRIMUX_0': (None, '0'), 'LSROMUX_0': (None, '0'), 'OUTDEL': ('ENABLE', None), 'OUTMODE': ('ODDRX2', 'MODDRX1'), 'WRFCLKSEL': ('UNK102', None)}
+7 ['lcd_db[2] None/None', 'lcd_db[0] None/None', 'lcd_db[4] None/None', 'lcd_db[1] None/None', 'lcd_spi_sda None/None', 'lcd_db[3] None/None', 'lcd_db[5] None/None'] 
+   (vendor, ours): {'CLKOMUX': ('ENABLE', None), 'LSROMUX_0': (None, '0'), 'OUTMODE': ('OREG', None), 'SRMODE': ('LSR_OVER_CE', None)}
+7 ['lcd_reset None/None', 'lcd_spi_sclk None/None', 'lcd_pwm None/None', 'lcd_hsync None/None', 'lcd_dotclk MODDRX1/None', 'lcd_vsync None/None', 'lcd_te None/None'] 
+   (vendor, ours): {}
+2 ['ps_clk MODDRX1/None', 'ps_ce_n MODDRX1/None'] 
+   (vendor, ours): {'FCLKSEL1': ('HCLK2', None), 'FCLKSEL2': ('HCLK2_', None), 'IOLOGIC_UNKNOWN104': (78, None), 'IOLOGIC_UNKNOWN123': ('0', None), 'IOLOGIC_UNKNOWN124': ('0', None), 'IOLOGIC_UNKNOWN126': (112, None), 'IOLOGIC_UNKNOWN127': (112, None), 'IOLOGIC_UNKNOWN136': (119, None), 'IOLOGIC_UNKNOWN91': (78, None), 'LSROMUX_0': (None, '0'), 'OUTDEL': ('ENABLE', None), 'OUTMODE': ('ODDRX2', 'MODDRX1'), 'WRFCLKSEL': ('UNK102', None)}
+2 ['lcd_spi_csx None/None', 'lcd_enable None/None'] 
+   (vendor, ours): {'CEOMUX_1': ('1', None), 'CLKOMUX': ('ENABLE', None), 'OUTMODE': ('OREG', None)}
