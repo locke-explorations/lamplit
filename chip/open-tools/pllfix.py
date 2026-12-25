@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (C) 2026 locke-explorations
 # set the PLL of a placed and routed design to ModRetro's settings: same five output clocks, VCO at 805.3 MHz
 import json,sys
 j=json.load(open(sys.argv[1])); n=0

@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (C) 2026 locke-explorations
 # Mark the flip-flops that provably hold their value whenever the Game Boy core's two clock enables are both 0.
 # The enables come from speedcontrol: they are never 1 in two clocks in a row, and they fall on the same falling edge
 # on which such a falling-edge flip-flop changes. So a value from a marked falling-edge flip-flop has one and a half

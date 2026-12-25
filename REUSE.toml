@@ -1,0 +1,143 @@
+version = 1
+SPDX-PackageName = "Lamplit"
+SPDX-PackageDownloadLocation = "https://github.com/locke-explorations/lamplit"
+
+# The license of every file that can't say it in its own first lines: pictures, films, data, guides, and what tools write.
+# A line inside a file counts more than this list, and further down counts more than further up. The same in words: CREDITS.md
+# Cartridges built with GBDK also hold parts of its library (GPL-2.0 or later, with an exception for programs that link to it).
+# To check this list: pip install reuse, then reuse lint
+
+[[annotations]]
+path = "**"
+precedence = "closest"
+SPDX-FileCopyrightText = "2026 locke-explorations"
+SPDX-License-Identifier = "GPL-3.0-only"
+
+# What goes into your game, and the light for emulators
+[[annotations]]
+path = ["baked/**", "kit/**", "music/**", "emulator/**", "scenes/test-garden/city-night.table"]
+precedence = "closest"
+SPDX-FileCopyrightText = "2026 locke-explorations"
+SPDX-License-Identifier = "MIT"
+
+# Written by the maker, the light editor and the maker's GB Studio export
+[[annotations]]
+path = ["baked/lanterns/out/scene.inc", "kit/example/gbdk/garden_light.h", "kit/example/rgbds/garden_light.inc", "baked/player/gbstudio/example/plugins/lamplit_lanterns/**"]
+precedence = "closest"
+SPDX-FileCopyrightText = "2026 locke-explorations"
+SPDX-License-Identifier = "MIT"
+
+# Written by scripts, for the chip and for the player. The patch in chip/patch holds tables.vh too
+[[annotations]]
+path = ["chip/engine/tables.vh", "chip/layout/chromatic.cst", "play/firefly.js", "play/lakeside-walk.js", "play/light-creature.js", "play/sunset-wind.js", "play/turning-island.js"]
+precedence = "closest"
+SPDX-FileCopyrightText = "2026 locke-explorations"
+SPDX-License-Identifier = "GPL-3.0-only"
+
+# Two finished scenes and the tests that use the chip's model, inside those folders
+[[annotations]]
+path = ["baked/sunset/**", "baked/sunset-water/**", "emulator/tests/**"]
+precedence = "closest"
+SPDX-FileCopyrightText = "2026 locke-explorations"
+SPDX-License-Identifier = "GPL-3.0-only"
+
+# These write or look for license lines of other files, which the reuse tool would take for their own
+[[annotations]]
+path = "baked/water.js"
+precedence = "override"
+SPDX-FileCopyrightText = "2026 locke-explorations"
+SPDX-License-Identifier = "MIT"
+
+[[annotations]]
+path = ["baked/sunset-water/program/art.js", "scenes/sunset-wind/program/art.js", "tools/check_repo.py"]
+precedence = "override"
+SPDX-FileCopyrightText = "2026 locke-explorations"
+SPDX-License-Identifier = "GPL-3.0-only"
+
+# Pages and scripts with SameBoy inside
+[[annotations]]
+path = ["maker.html", "kit/editor.html", "emulator/core/lightcore.js", "emulator/sameboy-1.0.5-light.patch"]
+precedence = "override"
+SPDX-FileCopyrightText = ["2026 locke-explorations", "2015-2026 Lior Halphon"]
+SPDX-License-Identifier = "MIT"
+
+# The player: the page and SameBoy are MIT, the scenes inside aren't. All notices are in the page and in emulator/web/NOTICES.txt
+[[annotations]]
+path = "play.html"
+precedence = "override"
+SPDX-FileCopyrightText = ["2026 locke-explorations", "2015-2026 Lior Halphon"]
+SPDX-License-Identifier = "MIT AND GPL-3.0-only"
+
+[[annotations]]
+path = ["play/lanterns.js", "play/pond.js"]
+precedence = "override"
+SPDX-FileCopyrightText = "2026 locke-explorations"
+SPDX-License-Identifier = "MIT"
+
+# uCity, not changed
+[[annotations]]
+path = ["play/ucity.js", "emulator/web/city.state"]
+precedence = "override"
+SPDX-FileCopyrightText = ["2017-2019 Antonio Niño Díaz (AntonioND, SkyLyrac)", "2009-2016 Antonio Niño Díaz (GBT Player)"]
+SPDX-License-Identifier = "GPL-3.0-or-later AND CC-BY-SA-4.0 AND BSD-2-Clause"
+
+[[annotations]]
+path = "media/ucity-at-night.mp4"
+precedence = "override"
+SPDX-FileCopyrightText = ["2017-2019 Antonio Niño Díaz (AntonioND, SkyLyrac)", "2026 locke-explorations"]
+SPDX-License-Identifier = "CC-BY-SA-4.0"
+
+# The wind, measured in a film by Coyau
+[[annotations]]
+path = "scenes/sunset-wind/make/motion.npy"
+precedence = "override"
+SPDX-FileCopyrightText = ["Coyau / Wikimedia Commons (the film)", "2026 locke-explorations"]
+SPDX-License-Identifier = "CC-BY-SA-4.0"
+
+# GB Studio's engine, fonts, frame and settings are in the example game, and the patch quotes its engine
+[[annotations]]
+path = ["baked/player/gbstudio/example.gbc", "baked/player/gbstudio/example/**", "baked/player/gbstudio/**/fade_manager.c.patch"]
+precedence = "closest"
+SPDX-FileCopyrightText = ["2026 locke-explorations", "Chris Maltby, Toxa and GB Studio contributors"]
+SPDX-License-Identifier = "MIT"
+
+# Written by LiteX from ChromatiX with our patch, see chip/NOTICES.md
+[[annotations]]
+path = ["chip/whole/sim.v", "chip/layout/chromatic.v"]
+precedence = "override"
+SPDX-FileCopyrightText = ["2026 locke-explorations", "2012-2025 Enjoy-Digital and LiteX developers"]
+SPDX-License-Identifier = "GPL-3.0-only AND BSD-2-Clause"
+
+# Finished chip files hold all of these, see chromatic/NOTICES.md
+[[annotations]]
+path = ["chromatic/light-demo-12.fs", "chromatic/lamplit-chromatic.zip", "chip/layout/light-demo-4.fs", "chip/layout/light-demo-4.layout.json.gz"]
+precedence = "override"
+SPDX-FileCopyrightText = ["2026 locke-explorations", "ModRetro", "Till Harbaum, Sorgelig and MiSTer contributors", "2012-2025 Enjoy-Digital, LiteX and ChromatiX developers", "2001-2002 Daniel Wallner (T80)", "2015-2026 Lior Halphon (SameBoy's start-up program)"]
+SPDX-License-Identifier = "GPL-3.0-only AND GPL-3.0-or-later AND BSD-2-Clause AND LicenseRef-T80 AND MIT"
+
+# From LiteX, not changed
+[[annotations]]
+path = "chip/whole/oddr_verilog.v"
+precedence = "override"
+SPDX-FileCopyrightText = "2012-2025 Enjoy-Digital and LiteX developers"
+SPDX-License-Identifier = "BSD-2-Clause"
+
+# MiSTer's Game Boy core with the T80 processor, translated by GHDL
+[[annotations]]
+path = "chip/whole/gb_vhdl.v"
+precedence = "override"
+SPDX-FileCopyrightText = ["Till Harbaum, Sorgelig and MiSTer contributors", "2001-2002 Daniel Wallner (T80)"]
+SPDX-License-Identifier = "GPL-3.0-or-later AND LicenseRef-T80"
+
+# Changes to other people's tools keep those tools' licenses
+[[annotations]]
+path = "chip/open-tools/nextpnr-08f929d.patch"
+precedence = "override"
+SPDX-FileCopyrightText = ["nextpnr authors", "2026 locke-explorations"]
+SPDX-License-Identifier = "ISC"
+
+[[annotations]]
+path = ["chip/open-tools/bslib-2b32dff.patch", "chip/open-tools/gowin_pack-2b32dff.patch"]
+precedence = "override"
+SPDX-FileCopyrightText = ["Apicula authors", "2026 locke-explorations"]
+SPDX-License-Identifier = "MIT"

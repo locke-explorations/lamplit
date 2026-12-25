@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (C) 2026 locke-explorations
 import re
 def cst(p):
     t='\n'.join(l for l in open(p).read().splitlines() if not l.strip().startswith('//')); port=dict(re.findall(r'IO_PORT "([^"]+)" ([^;]+);',t)); d={}

@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (C) 2026 locke-explorations
 """python3 screens.py labels.bin [first every]: is every background line of every screen the drawn line, moved by one whole shift?
 Lines of one depth must share one shift. The hours without clouds use the second map, where the cloud tiles are plain sky. Sprites left out."""
 import sys, os, pickle

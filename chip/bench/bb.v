@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Copyright (C) 2026 locke-explorations
 module IOBUF(output O,inout IO,input I,OEN); endmodule
 module OSER4(input D3,D2,D1,D0,TX1,TX0,FCLK,PCLK,RESET,output Q1,Q0); parameter GSREN="false",LSREN="true",TXCLK_POL=0,HWL="false"; endmodule
 module IDES4(output Q3,Q2,Q1,Q0,input FCLK,PCLK,RESET,CALIB,D); parameter GSREN="false",LSREN="true"; endmodule

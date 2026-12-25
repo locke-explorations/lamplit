@@ -11,7 +11,7 @@ cd "$(dirname "$0")"; mkdir -p ../build; b=../build; CC=${CC:-cc}; CXX=${CXX:-c+
 cmp ../core/light.c "$SAMEBOY/Core/light.c"; cmp ../core/light.h "$SAMEBOY/Core/light.h"
 $CC -O3 -std=c99 -Wall -Wextra -Werror -c ../core/light.c -o $b/light.o
 $CC -O3 -w -std=gnu11 -D_GNU_SOURCE -I"$SAMEBOY" -I$b -c ../web/glue.c -o $b/glue.o
-for t in test_light test_chip; do $CXX -O2 -w -I../core -I../../chip/engine $t.cpp $b/light.o -lm -o $b/$t; done
+for t in test_light test_chip; do $CXX -O2 -Wall -Wextra -Werror -I../core -I../../chip/engine $t.cpp $b/light.o -lm -o $b/$t; done
 $CXX -O2 -w -I../../chip/engine test_timing.cpp $b/glue.o "$SAMEBOY/build/lib/libsameboy.a" -lm -o $b/test_timing
 $b/test_light
 $b/test_timing ../../scenes/test-garden/glow.gbc 1500

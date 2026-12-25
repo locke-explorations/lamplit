@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Copyright (C) 2026 locke-explorations
+// written by build.py
 #define T_TRUNK 0
 #define T_FOOT 16
 #define T_FLY 24

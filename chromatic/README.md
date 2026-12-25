@@ -46,7 +46,9 @@ It worked, or it didn't? Please [tell us](https://github.com/locke-explorations/
 [`try-the-light.sh`](try-the-light.sh) is short, so you can read it first. It checks that the chip file is the one that was checked, asks about the slot, looks for the console, loads the file into memory that
 forgets without power, and prints the way back. It stops at the first thing that isn't right. It has no command that writes the console's permanent memory. It can't see whether a cartridge is in, and it can't tell a Chromatic from another board with the same chip, so that part is up to you.
 
-It was tried with a stand-in for the loader in [23 trials](test/trials.sh), on Linux and on a Mac, most of them with some kind of trouble. Then a second Claude, whose job was to break it, ran it with the real loader against a make-believe console on Linux: 248 broken loads, and it never said DONE by mistake. On 24 December 2026 it loaded the demo before this one into one Chromatic, ours, from a Mac, and the demo ran. Since then only the file's name, its checksum and a few printed words have changed.
+It is tried with a stand-in for the loader in [28 trials](test/trials.sh), most of them with some kind of trouble. On 24 December 2026 a second Claude, whose job was to break it, ran it with the real loader against a make-believe console on Linux: 248 broken loads, and it never said DONE by mistake. The same day it loaded the demo before this one into one Chromatic, ours, from a Mac, and the demo ran.
+
+On 25 December 2026 it changed: it asks a stuck loader to stop before it ends it by force, it says so when a computer has no checksum tool, and the name of a temporary folder can't look like an error any more. That version has been through the trials, but not yet to a console. The commands it gives the loader are the same.
 
 ## By hand, or without a Mac
 
@@ -102,7 +104,7 @@ simulated from the source: one whole loop, in fast motion and at its own pace, 3
 |---|---|
 | `lamplit-chromatic.zip` | The small download: the script, the chip file, the steps as text, the licenses. `download.py` packs it |
 | `try-the-light.sh` | The script |
-| `test/` | The trials of the script, and `wording.py`, which checks that the switch-off steps are in the text of the guide, the script and the download. Neither needs a console |
+| `test/` | The trials of the script, about 45 seconds, and `wording.py`, which checks that the switch-off steps are in the text of the guide, the script and the download. Neither needs a console |
 | `light-demo-12.fs` | The file for the console's chip. [How it was built](../chip/README.md#how-the-file-was-built) |
 | `SHA256SUMS` | Its checksum |
 | `NOTICES.md` | Licenses of the parts inside |

@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: MIT
+# Copyright (C) 2026 locke-explorations
 # Needs RGBDS 1.0 or newer: https://rgbds.gbdev.io
 # If it isn't on your PATH, say where it is:  make RGBDS=/path/to/rgbds/
 RGBDS ?=

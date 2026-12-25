@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Copyright (C) 2026 locke-explorations
 // node run.js rom out.bin what frames "from:to:KEY,.." first every
 // what: lit = the lit pictures (160x144x4), labels = the label of every pixel. KEY is RIGHT, LEFT, UP, DOWN, A, B, SELECT, START, or RANDOM: buttons from a fixed list of chance
 // LIGHTCORE: path to lightcore.js from the emulator folder. SEED: what the random buttons and the memory at power-on start from

@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (C) 2026 locke-explorations
 # pin by pin: configuration bits of our file against the public Gowin-built file for the same board
 import sys; sys.path.insert(0,'.')
 from io_ import *

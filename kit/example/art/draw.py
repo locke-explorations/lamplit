@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: MIT
+# Copyright (C) 2026 locke-explorations
 """Draws the example's art: garden.png (one screen) and sprites.png. Needs numpy and Pillow.
 
 You don't need to run this to build the example. It is here so you can change the picture."""

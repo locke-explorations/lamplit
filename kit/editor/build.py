@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: MIT
+# Copyright (C) 2026 locke-explorations
 """Puts editor.html together: the page, the emulator core (lightcore.js) and the garden example, in one file.
 
 python3 editor/build.py path/to/lightcore.js"""

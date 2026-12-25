@@ -1,3 +1,6 @@
+#!/bin/bash
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (C) 2026 locke-explorations
 # conv.sh netlist.json out.v : small cells back to plain logic, the chip's own blocks stay as they are
 S=YOSYS_SHARE/yosys/gowin
 python3 - "$S" <<'P'

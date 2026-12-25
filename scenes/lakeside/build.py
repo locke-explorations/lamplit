@@ -57,9 +57,10 @@ info=dict(sky=(0,0),leaf1_f=(0,0),leaf2_f=(0,0),haze=(0,4),leaf1_n=(0,1),leaf2_n
 marks=[info[nm_[i]][0]<<4|info[nm_[i]][1] for p in P for i in p]
 bgcol=[rgb15(L.mats[i][0]) for p in P for i in p]
 tables=bytes(sky)+bytes(air)+bytes(near)+bytes(disc(12))+bytes(disc(6))
+TOP='// SPDX-License-Identifier: GPL-3.0-only\n// Copyright (C) 2026 locke-explorations\n// written by build.py\n'
 src='#pragma bank 1\n#include <stdint.h>\n'+arr('z_tiles0',squeeze('tiles, first half',raw[:n0*16]))+arr('z_tiles1',squeeze('tiles, second half',raw[n0*16:]))+arr('z_map',squeeze('map',bytes(mp)))+arr('z_att',squeeze('attributes',bytes(at)))+arr('z_sprites',squeeze('sprites',spr))+arr('z_tables',squeeze('tables',tables))+arr('bg_marks',marks)+arr('bg_colors',bgcol,'uint16_t')
-open('data.c','w').write(src)
-open('data.h','w').write(defs+f'''#define TABLES {len(tables)}
+open('data.c','w').write(TOP+src)
+open('data.h','w').write(TOP+defs+f'''#define TABLES {len(tables)}
 extern const uint8_t z_tiles0[], z_tiles1[], z_map[], z_att[], z_sprites[], z_tables[], bg_marks[];
 extern const uint16_t bg_colors[];
 ''')

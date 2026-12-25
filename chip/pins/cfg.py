@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (C) 2026 locke-explorations
 # dual-purpose pin settings, global reset and everything else in the tiles that carry them: vendor against ours
 import sys; sys.path.insert(0,'.'); sys.path.insert(0,'APYCULA')
 from io_ import *

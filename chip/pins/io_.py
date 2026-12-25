@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (C) 2026 locke-explorations
 import sys; sys.path.insert(0,'APYCULA')
 from apycula import chipdb, attrids, gowin_unpack as U
 from apycula.bslib import read_bitstream

@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (C) 2026 locke-explorations
 # every memory block: start values asked for in the layout against the ones read back from the file. bramcheck.py file.fs layout.json
 import sys,json,re; sys.path.insert(0,'.')
 from bram import *

@@ -48,4 +48,4 @@ int main(int c,char**v){ Verilated::commandArgs(c,v); FILE*f=fopen(v[1],"rb"); f
       n=0; g=0; writes.clear(); fr++; }
     if(!t->px_v&&n==0) cur_rg=rg; // table as it stands when the picture starts
   }
-  printf("TOTAL frames checked %ld, frames with any wrong pixel %ld, wrong channels %ld, slowest light picture %.2f ms\n",good,badf,bad,worst); return badf||!good; }
+  printf("TOTAL frames checked %ld, frames with any wrong pixel %ld, wrong channels %ld, slowest light picture %.2f ms\n",good,badf,bad,worst); t->final(); return badf||!good; }

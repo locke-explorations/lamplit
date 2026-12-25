@@ -8,7 +8,7 @@
 #include <cstdlib>
 #include <vector>
 #include <deque>
-static uint8_t mem[1<<23]; static Vchromatic_light*t; static uint64_t cyc=0,used=0,stock=0; static int RDL=16,WRL=9,GAP=3;
+static uint8_t mem[1<<23]; static Vchromatic_light*t; static uint64_t cyc=0,used=0,stock=0; static int RDL=16,WRL=9,GAP=3,REWRITE=32;
 struct Job{ bool light; bool rd; uint32_t a; int len; }; static std::deque<Job> q; static Job cur; static bool act=false; static int ph=0; static uint64_t nreq=0;
 static uint32_t line_next=0;
 static void step(){ // memory: one 16-bit word a clock after a start-up delay; ModRetro's own traffic shares it
@@ -20,7 +20,10 @@ static void step(){ // memory: one 16-bit word a clock after a start-up delay; M
   if(act){ (cur.light?used:stock)++; if(ph>=0&&ph<cur.len/2){ if(cur.light){ if(cur.rd){ dv=true; dout=mem[cur.a+2*ph]|mem[cur.a+2*ph+1]<<8; } else { wn=true; mem[cur.a+2*ph]=t->m_din; mem[cur.a+2*ph+1]=t->m_din>>8; } if(ph==cur.len/2-1) dn=true; } }
     ph++; if(ph==cur.len/2+GAP) act=false; }
   t->m_wnext=wn; t->m_done=dn; t->m_dvalid=dv; t->m_dout=dout; t->eval(); t->clk=1; t->eval(); cyc++; t->fstart=0; t->px_valid=0; t->reg_we=0; }
-int main(int c,char**v){ Verilated::commandArgs(c,v); FILE*f=fopen(v[1],"rb"); int skip=c>2?atoi(v[2]):0,nf=c>3?atoi(v[3]):6; t=new Vchromatic_light;
+// SLOW=n makes the memory answer n clocks later. REWRITE=n writes a mark again, with the value it has, every n clocks while the picture is
+// drawn (32 when left out, twice as often as the fastest program can, 0 for never). Both are there so that light_checks.sv can be seen to say no.
+static int knob(const char*n,int d){ const char*e=getenv(n); return e?atoi(e):d; }
+int main(int c,char**v){ Verilated::commandArgs(c,v); RDL+=knob("SLOW",0); WRL+=knob("SLOW",0); REWRITE=knob("REWRITE",REWRITE); FILE*f=fopen(v[1],"rb"); int skip=c>2?atoi(v[2]):0,nf=c>3?atoi(v[3]):6; t=new Vchromatic_light;
   static uint16_t px[23040]; static uint8_t tag[23040]; uint8_t rg[132]; static uc::Mem M; static uint32_t Fd[72][80],Fn[72][80]; static uint8_t ref[69120]; bool nr=false; uc::init();
   FILE*og=c>4?fopen(v[4],"wb"):0; t->rst=1; for(int i=0;i<8;i++) step(); t->rst=0; int rot=0; uint64_t badpx=0,badF=0,badraw=0,checked=0,t0=0; bool run=false; srand(5);
   for(int k=0;k<skip;k++){ fseek(f,23040*3+132,SEEK_CUR); }
@@ -30,7 +33,7 @@ int main(int c,char**v){ Verilated::commandArgs(c,v); FILE*f=fopen(v[1],"rb"); i
     if(k==0) for(int i=0;i<2000;i++) step();
     // the picture: 144 lines, 456 dots each, 16 clocks a dot, with little hiccups like sprites cause
     uc::compose(px,tag,u,Fd,ref); int o=0,x=0; bool cmp=nr||rot; static uint8_t got[69120];
-    auto tick=[&](){ bool w=run; step(); if(t->out_valid){ got[3*o]=t->out_rgb>>12; got[3*o+1]=(t->out_rgb>>6)&63; got[3*o+2]=t->out_rgb&63; o++; }
+    auto tick=[&](){ if(REWRITE&&cyc%REWRITE==0){ int i=rand()%128; t->reg_a=0x40+i; t->reg_d=rg[i]; t->reg_we=1; } step(); if(t->out_valid){ got[3*o]=t->out_rgb>>12; got[3*o+1]=(t->out_rgb>>6)&63; got[3*o+2]=t->out_rgb&63; o++; }
       if(run&&!t->busy){ run=false; double all=cyc-t0; int pg=0; long b=0,nz=0; for(int y=0;y<72;y++)for(int xx=0;xx<80;xx++){ if(Fn[y][xx]>>12) nz++; uint32_t w2; memcpy(&w2,&mem[0x400000+((8+2+(rot&1?0:1))<<17)+(y<<9)+xx*4],4); if(w2!=Fn[y][xx]) b++; checked++; } badF+=b; printf("  light picture done after %.2f ms, %llu requests, memory busy: light %.0f%%, screen %.0f%%; %ld of 5760 cells lit\n",all/67108.864,(unsigned long long)nreq,100*used/all,100*stock/all,nz); if(b) printf("  light words wrong: %ld\n",b); } };
     for(int y=0;y<144;y++){ int d=0; for(int i=0;i<80*16;i++) tick(); int n=80; for(x=0;x<160;x++){ if(rand()%40==0){ int s=1+rand()%9; for(int i=0;i<s*4;i++) tick(); } int i=y*160+x; t->px_c=px[i]; t->px_tag=tag[i]; t->px_valid=1; tick(); for(int j=0;j<15;j++) tick(); } for(int i=0;i<200*16;i++) tick(); }
     // vertical blank
@@ -39,4 +42,4 @@ int main(int c,char**v){ Verilated::commandArgs(c,v); FILE*f=fopen(v[1],"rb"); i
     if(og) fwrite(got,1,69120,og);
     bool idle=!t->busy; t->fstart=1; if(idle){ if(nr){ memcpy(Fd,Fn,sizeof Fd); rot++; } uc::light(M); memcpy(Fn,M.F,sizeof Fn); nr=true; run=true; t0=cyc; nreq=0; used=stock=0; }
     step(); run=t->busy; for(int i=0;i<10*7296;i++) tick(); }
-  printf("TOTAL wrong: cells %llu, light words %llu of %llu, picture channels %llu\n",(unsigned long long)badraw,(unsigned long long)badF,(unsigned long long)checked,(unsigned long long)badpx); return badraw||badF||badpx||!checked; }
+  printf("TOTAL wrong: cells %llu, light words %llu of %llu, picture channels %llu\n",(unsigned long long)badraw,(unsigned long long)badF,(unsigned long long)checked,(unsigned long long)badpx); t->final(); return badraw||badF||badpx||!checked; }

@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (C) 2026 locke-explorations
 # Same layout, new settings: transplant.py old-netlist.json new-netlist.json layout.json out.json
 # Stops unless the two netlists are the same but for cell parameters, then writes those parameters into the finished layout.
 import sys,json

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Copyright (C) 2026 locke-explorations
 // Behaviour of the chip's own blocks, for simulating the finished netlist and the source the same way.
 module PLLA(input CLKIN,CLKFB,RESET,PLLPWD,RESET_I,RESET_O,input [2:0] PSSEL,input PSDIR,PSPULSE,SSCPOL,SSCON,input [6:0] SSCMDSEL,input [2:0] SSCMDSEL_FRAC,input MDCLK,input [1:0] MDOPC,input MDAINC,input [7:0] MDWDI,output [7:0] MDRDO,output LOCK,CLKOUT0,CLKOUT1,CLKOUT2,CLKOUT3,CLKOUT4,CLKOUT5,CLKOUT6,CLKFBOUT);
 parameter FCLKIN="100.0",IDIV_SEL=1,FBDIV_SEL=1,ODIV0_SEL=8,ODIV1_SEL=8,ODIV2_SEL=8,ODIV3_SEL=8,ODIV4_SEL=8,ODIV5_SEL=8,ODIV6_SEL=8,MDIV_SEL=8,MDIV_FRAC_SEL=0,ODIV0_FRAC_SEL=0;

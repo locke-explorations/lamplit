@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Copyright (C) 2026 locke-explorations
 // written by pack.py
 #define LOOKS_BANK 29
 #define LOOKS_BANKS 84

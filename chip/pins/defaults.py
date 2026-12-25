@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (C) 2026 locke-explorations
 # settings a block leaves out: Gowin's own default against the one the packer falls back to. defaults.py layout.json
 import sys,json,re
 S='YOSYS_SHARE/yosys/gowin/cells_xtra_gw5a.v'

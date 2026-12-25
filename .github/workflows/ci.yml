@@ -1,0 +1,75 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (C) 2026 locke-explorations
+# Runs with every push to main and every pull request. All of it is simulation: nothing here touches a console.
+# Each step is one command that you can also run at home, from the top folder of the repository.
+name: Checks
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  repository:
+    name: Files, links, licenses and pages
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Checksums, links, copies, license lines, scripts
+        run: python3 tools/check_repo.py
+      - name: Every file has a license
+        run: pipx run reuse==6.3.0 lint
+      - name: The words in the Chromatic script and its guide agree
+        run: python3 chromatic/test/wording.py
+      - name: The scene maker and the light editor match their source
+        run: |
+          node baked/page/build.js
+          python3 kit/editor/build.py emulator/core/lightcore.js
+          git diff --exit-code --stat -- maker.html kit/editor.html
+
+  light:
+    name: The light, in an emulator
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: A baked scene, every picture as the maker promised
+        run: node baked/check.js
+      - name: The light in C against the chip's exact model, with memory checks
+        run: |
+          mkdir -p /tmp/light
+          gcc -O2 -std=c99 -Wall -Wextra -Werror -fsanitize=address,undefined -fno-sanitize-recover=all -c emulator/core/light.c -o /tmp/light/light.o
+          for t in test_light test_chip; do
+            g++ -O2 -Wall -Wextra -Werror -fsanitize=address,undefined -fno-sanitize-recover=all -Iemulator/core -Ichip/engine emulator/tests/$t.cpp /tmp/light/light.o -lm -o /tmp/light/$t
+          done
+          /tmp/light/test_light
+
+  chip:
+    name: The chip part, simulated
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Get Verilator
+        run: sudo apt-get update -q && sudo apt-get install -yq --no-install-recommends verilator python3-numpy
+      - name: No warnings, every made-up picture right, and planted faults are caught
+        run: chip/engine/test.sh
+
+  loader:
+    name: The Chromatic script (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Trials with a stand-in for the loader, no console
+        run: sh chromatic/test/trials.sh

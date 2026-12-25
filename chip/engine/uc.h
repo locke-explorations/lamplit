@@ -45,7 +45,8 @@ static void blur(Mem&M,uint32_t(*in)[80],int isR,uint32_t(*out)[80]){ uint32_t V
     for(int x=0;x<CW;x++) V[s&1][x]=op(unpack(prev[x],isR),unpack(cur[x],isR),w,w,1,isR);
     if(s){ for(int x=0;x<CW;x++) a[x]=op(unpack(V[s&1][x],isR),unpack(V[~s&1][x],isR),w,w,1,isR);
       for(int x=0;x<CW;x++) b[x]=op(unpack(a[x],isR),unpack(a[std::min(x+1,CW-1)],isR),64,64,1,isR);
-      for(int x=0;x<CW;x++) out[s-1][x]=op(unpack(b[x],isR),unpack(b[std::max(x-1,0)],isR),64,64,1,isR); M.st.wrv++; M.st.words+=CW; }
+      for(int x=0;x<CW;x++) out[s-1][x]=op(unpack(b[x],isR),unpack(b[std::max(x-1,0)],isR),64,64,1,isR);
+      M.st.wrv++; M.st.words+=CW; }
     M.st.passes+=4; M.st.elems+=4*CW; } }
 static void quarter(Mem&M,int q){ int P=(q&1)?CH:CW,R=(q&1)?CW:CH; auto cols=[&](int n){ return (P+(1<<n)-1)>>n; };
   auto Tv=[&](int n,int x,int k)->uint32_t*{ if(x>=cols(n)) return 0; if(n==0) return M.T0[q&1][(q&2)?P-1-x:x]; return M.T[n][x<<(n+1)|k]; };
@@ -65,16 +66,19 @@ static void quarter(Mem&M,int q){ int P=(q&1)?CH:CW,R=(q&1)?CW:CH; auto cols=[&]
           for(int y=0;y<R;y++) Fo[j][y]=op(y_(B,y,0),y_(RF,y+v,1),wa,-1,0,1); }
         uint32_t*oe=M.RS[loc(n,x,i)],*oo=two?M.RS[loc(n,x+1,i)]:0;
         for(int y=0;y<R;y++) oe[y]=RSM&op(unpack(Fe[0][y],1),unpack(Fe[1][y],1),w,128-w,0,1);
-        if(two) for(int y=0;y<R;y++) oo[y]=RSM&op(unpack(Fo[0][y],1),unpack(Fo[1][y],1),w,128-w,0,1); ps(10); } } }
+        if(two) for(int y=0;y<R;y++) oo[y]=RSM&op(unpack(Fo[0][y],1),unpack(Fo[1][y],1),w,128-w,0,1);
+        ps(10); } } }
   // add this quarter to the sum, row by row
   for(int y=0;y<CH;y++){ if(q) {rd(1);} for(int x=0;x<CW;x++){ int px=(q&1)?y:x,py=(q&1)?x:y; if(q&2) px=P-1-px; M.S[y][x]=op(q?unpack(M.S[y][x],1):BLANK,unpack(M.RS[loc(0,px,0)][py],1),128,128,0,1); } wr(1); ps(1); } }
-static void light(Mem&M){ init(); memset(&M.st,0,sizeof M.st); blur(M,M.raw,0,M.T0[1]); for(int x=0;x<CW;x++){ for(int y=0;y<CH;y++) M.T0[0][x][y]=op(BLANK,unpack(M.T0[1][y][x]&~(1u<<25|1u<<18|1u<<4),0),128,-1,0,0); M.st.passes++; M.st.elems+=CH; M.st.wrv++; M.st.words+=CH; }
-  for(int q=0;q<4;q++) quarter(M,q); blur(M,M.S,1,M.F); }
+static void light(Mem&M){ init(); M.st={}; blur(M,M.raw,0,M.T0[1]); for(int x=0;x<CW;x++){ for(int y=0;y<CH;y++) M.T0[0][x][y]=op(BLANK,unpack(M.T0[1][y][x]&~(1u<<25|1u<<18|1u<<4),0),128,-1,0,0); M.st.passes++; M.st.elems+=CH; M.st.wrv++; M.st.words+=CH; }
+  for(int q=0;q<4;q++) quarter(M,q);
+  blur(M,M.S,1,M.F); }
 // ---- picture -> cells
 static void capture(const uint16_t*px,const uint8_t*tag,const Regs&rg,uint32_t raw[72][80]){ init();
   for(int y=0;y<CH;y++)for(int x=0;x<CW;x++){ uint32_t a[3]={0,0,0},t=0; for(int k=0;k<4;k++){ int i=(2*y+(k>>1))*W+2*x+(k&1); uint8_t m=mark(rg,tag[i]); int g=m>>4; t+=m==PLAIN?128:TCELL[m&15];
       if(g) for(int q=0;q<3;q++) a[q]+=(LIN[(px[i]>>(5*q))&31]*(((g&1)?181u:128u)<<(g>>1))+128)>>8; }
-    for(int q=0;q<3;q++) a[q]=std::min(a[q],65535u); raw[y][x]=packw(a,(t+2)>>2,0); } }
+    for(int q=0;q<3;q++) a[q]=std::min(a[q],65535u);
+    raw[y][x]=packw(a,(t+2)>>2,0); } }
 // ---- light on the picture, 6 bits a channel
 static void compose(const uint16_t*px,const uint8_t*tag,const Regs&rg,const uint32_t F[72][80],uint8_t*out){ init(); static const uint8_t DI[4]={0,2,3,1};
   for(int y=0;y<H;y++)for(int x=0;x<W;x++){ int cx=x>>1,cy=y>>1,ox=std::min(std::max(cx+((x&1)?1:-1),0),CW-1),oy=std::min(std::max(cy+((y&1)?1:-1),0),CH-1);

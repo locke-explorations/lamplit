@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (C) 2026 locke-explorations
 # yosys turns falling-edge flip-flops with enable into rising-edge ones behind an inverter in the logic.
 # The chip has real falling-edge flip-flops, so put them back and drop the inverter from the clock.
 import json,sys
