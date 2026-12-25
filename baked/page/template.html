@@ -193,9 +193,10 @@ addEventListener('beforeunload', e => { if (changes !== saved) e.preventDefault(
 /* ---- lamps */
 function lamps() {
   document.querySelectorAll('.spot').forEach(e => e.remove())
-  $('lamps').innerHTML = S.lamps.map((l, i) => `<li class="${i === chosen ? 'chosen' : ''}"><div class="top"><input type="color" value="${l.color}" aria-label="Color of lamp ${i + 1}" data-i="${i}" data-w="color"><b>Lamp ${i + 1}</b><button data-i="${i}" data-w="on" aria-pressed="${l.on}">${l.on ? 'Lit' : 'Out'}</button><button data-i="${i}" data-w="drop" aria-label="Take lamp ${i + 1} away">Remove</button></div>
-    <div class="more"><label class="line">Strength <input type="range" min="5" max="120" value="${l.power}" data-i="${i}" data-w="power"></label><label class="line">Size <input type="range" min="1" max="12" value="${l.spots[0].r}" data-i="${i}" data-w="size"></label></div></li>`).join('')
+  $('lamps').innerHTML = S.lamps.map((l, i) => `<li class="${i === chosen ? 'chosen' : ''}"><div class="top"><input type="color" aria-label="Color of lamp ${i + 1}" data-i="${i}" data-w="color"><b>Lamp ${i + 1}</b><button data-i="${i}" data-w="on" aria-pressed="${l.on}">${l.on ? 'Lit' : 'Out'}</button><button data-i="${i}" data-w="drop" aria-label="Take lamp ${i + 1} away">Remove</button></div>
+    <div class="more"><label class="line">Strength <input type="range" min="5" max="120" data-i="${i}" data-w="power"></label><label class="line">Size <input type="range" min="1" max="12" data-i="${i}" data-w="size"></label></div></li>`).join('')
   S.lamps.forEach((l, i) => {
+    const li = $('lamps').children[i], set = (w, v) => { li.querySelector(`[data-w=${w}]`).value = v }; set('color', l.color); set('power', l.power); set('size', l.spots[0].r) // never as text above: a scene can come from anyone
     const b = document.createElement('button'); b.className = 'spot' + (i === chosen ? ' chosen' : ''); b.setAttribute('aria-label', `Lamp ${i + 1}, move with the arrow keys`); stage.append(b); l.ring = b; put(l)
     b.onpointerdown = e => { e.stopPropagation(); if (tool) return; b.setPointerCapture(e.pointerId); if (chosen !== i) { chosen = i; mark() } }
     b.onpointermove = e => { if (b.hasPointerCapture(e.pointerId)) { const [x, y] = at(e); move(l, x, y) } }
@@ -263,19 +264,36 @@ async function example(e = EXAMPLES[0]) {
     lamps: e.scene.lamps.map((l, i) => ({name: l.name, color: l.color, power: Math.round(l.power * 50), on: e.scene.on ? e.scene.on[i] : i === 0, spots: l.spots.map(s => ({...s}))}))})
 }
 $('example').onclick = () => example(); $('example2').onclick = () => example(EXAMPLES[1])
+// A scene file can come from anyone. This takes out only what a scene is made of, every value checked, and throws if one is of the wrong kind.
+function tidy(j) {
+  const no = () => { throw new Error('not a scene') }, list = (v, most) => Array.isArray(v) && v.length && v.length <= most ? v : no()
+  const num = (v, from, to) => typeof v === 'number' ? clamp(v, from, to) : no(), color = v => typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v) ? v : no()
+  const spot = s => ({x: num(s.x, -W, 2 * W), y: num(s.y, -H, 2 * H), r: num(s.r, 1, 40), ...(s.power !== undefined && {power: num(s.power, 0, 10)}), ...(s.bulb === false && {bulb: false}), ...(s.through === true && {through: true})})
+  const lake = j.lake ? {from: num(j.lake.from, 48, 120), lines: num(j.lake.lines, 16, 32), own: num(j.lake.own ?? 0, 0, 1)} : null; if (lake) LakeRom.check(lake, 0, 2)
+  return {dark: num(j.maker.dark, 0, 100), haze: Math.round(num(j.haze, 0, 0.2) * 500), ground: Math.round(num(j.ground, 0, H)), lake: lake?.from, deep: lake?.lines, own: (lake?.own ?? 0) * 100,
+    sky: list(j.maker.sky, H).map(s => ({y: num(s.y, 0, H), color: color(s.color)})),
+    lamps: list(j.lamps, 4).map((l, i) => ({name: String(l.name).replace(/[^\p{L}\p{N} _-]/gu, '').slice(0, 24) || NAMES[i], color: color(l.color), power: Math.round(num(l.power, 0, 10) * 50), on: j.on[i] === true, spots: list(l.spots, 16).map(spot)}))}
+}
+const MOST = 16 << 20 // bytes. A scene is far below 1 MB, also unpacked
+async function inflate(data) {
+  const from = new Blob([data]).stream().pipeThrough(new DecompressionStream('deflate-raw')).getReader(), parts = []; let size = 0
+  for (let r; !(r = await from.read()).done; parts.push(r.value)) if ((size += r.value.length) > MOST) { from.cancel(); throw new Error('too big') }
+  return new Uint8Array(await new Blob(parts).arrayBuffer())
+}
 async function reopen(f) { // the .zip from the button below, also after it was unpacked and packed again
+  if (f.size > MOST) throw new Error('too big')
   const d = new Uint8Array(await f.arrayBuffer()), v = new DataView(d.buffer), had = {}; let end = d.length - 22
   while (v.getUint32(end, true) !== 0x06054B50) end-- // the list of files is at the end
   for (let at = v.getUint32(end + 16, true), left = v.getUint16(end + 10, true); left--;) {
     const packed = v.getUint16(at + 10, true), size = v.getUint32(at + 20, true), n = v.getUint16(at + 28, true), head = v.getUint32(at + 42, true), name = new TextDecoder().decode(d.subarray(at + 46, at + 46 + n)), file = name.split('/').pop()
     if (['scene.json', 'art.png', 'walls.png', 'front.png'].includes(file) && !name.startsWith('__MACOSX')) {
       const from = head + 30 + v.getUint16(head + 26, true) + v.getUint16(head + 28, true), data = d.subarray(from, from + size)
-      had[file] ??= packed ? new Uint8Array(await new Response(new Blob([data]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer()) : data
+      had[file] ??= packed ? await inflate(data) : data
     }
     at += 46 + n + v.getUint16(at + 30, true) + v.getUint16(at + 32, true)
   }
-  const j = JSON.parse(new TextDecoder().decode(had['scene.json'])), w = rgb(await load(had['walls.png']))
-  start({art: rgb(await load(had['art.png'])), drawn: Int16Array.from({length: N}, (_, i) => w[i * 3]), edge: 0, dark: j.maker.dark, haze: Math.round(j.haze * 500), ground: j.ground, lake: j.lake?.from, deep: j.lake?.lines, own: (j.lake?.own ?? 0) * 100, dry: had['front.png'] && await first(had['front.png']), sky: j.maker.sky, lamps: j.lamps.map((l, i) => ({...l, power: Math.round(l.power * 50), on: j.on[i]}))})
+  const known = tidy(JSON.parse(new TextDecoder().decode(had['scene.json']))), w = rgb(await load(had['walls.png']))
+  start({...known, art: rgb(await load(had['art.png'])), drawn: Int16Array.from({length: N}, (_, i) => w[i * 3]), edge: 0, dry: had['front.png'] && await first(had['front.png'])})
 }
 async function open(f) {
   if (/\.zip$/i.test(f.name)) try { return await reopen(f) } catch { return say("That .zip isn't a scene saved from this page.") }
