@@ -46,12 +46,12 @@ def write(name, f, ms, quality):
         for i, x in enumerate(f): Image.fromarray(x).save(f'{t}/{i:04}.png', compress_level=1)
         subprocess.run(['img2webp', '-loop', '0', '-sharp_yuv', '-lossy', '-q', str(quality), '-m', '4', '-d', str(ms), *sorted(map(str, pathlib.Path(t).glob('*.png'))), '-o', str(here / f'{name}.webp')], check=True, capture_output=True)
     Image.fromarray(f[len(f) // 2]).save(here / f'{name}-still.webp', quality=80, method=6); print(f'{name}.webp: {len(f)} pictures, {(here / f"{name}.webp").stat().st_size // 1024} KB', flush=True)
-def hero(start=5, seconds=9, fps=12, late=30.05):
+def hero(start=5, seconds=9, fps=8, late=30.05): # 8 pictures a second are enough for a sunrise, and this one loads first of all
     n = seconds * fps; raw = subprocess.run(['ffmpeg', '-v', 'error', '-ss', str(start), '-i', str(here / f'{HERO}.mp4'), '-frames:v', str(n), '-vf', f'fps={fps},crop=720:855:0:165,scale=512:608:flags=lanczos,hqdn3d=4:4:10:10', '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-'], capture_output=True, check=True).stdout
     phone = np.frombuffer(raw, np.uint8).reshape(n, 608, 512, 3); first = round((start + late) * 59.7275) + 306
-    game = play('scenes/lakeside-night/lakeside.gbc', first, first + n * 60 / fps, 5, '571:575:RIGHT', 'plain,lit').repeat(2, 2).repeat(2, 3)
+    game = play('scenes/lakeside-night/lakeside.gbc', first, first + n * 60 / fps, 60 / fps, '571:575:RIGHT', 'plain,lit').repeat(2, 2).repeat(2, 3)
     page = Image.new('RGB', (840, 640), (13, 13, 13)); d = ImageDraw.Draw(page); font = ImageFont.truetype('DejaVuSans-Bold.ttf', 16)
     for label, x, y in (('The same game on a real ModRetro Chromatic', 256, 16), ('Without the light (emulator)', 680, 16), ('With the light (emulator)', 680, 336)): d.text((x, y), label, (244, 236, 220), font=font, anchor='mm')
-    f = np.repeat(np.array(page)[None], n, 0); f[:, 32:, :512] = phone; f[:, 32:320, 520:] = game[:, 0]; f[:, 352:, 520:] = game[:, 1]; write(HERO, f, round(1000 / fps), 32)
+    f = np.repeat(np.array(page)[None], n, 0); f[:, 32:, :512] = phone; f[:, 32:320, 520:] = game[:, 0]; f[:, 352:, 520:] = game[:, 1]; write(HERO, f, round(1000 / fps), 24)
 if __name__ == '__main__':
     for name in sys.argv[1:] or [HERO, *CLIPS]: hero() if name == HERO else make(name)

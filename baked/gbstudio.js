@@ -1,6 +1,6 @@
 // gbstudio.js: a baked scene as a plugin for GB Studio 4.3: its data, a block for scripts, and a picture for the editor.
 // SPDX-License-Identifier: MIT
-(function (root, make) { if (typeof module === 'object') module.exports = make(require('./glow.js')); else root.GbStudio = make(root.Glow); })(this, function (Glow) {
+(function (root, make) { if (typeof module === 'object') module.exports = make(require('./glow.js'), require('./licenses.js')); else root.GbStudio = make(root.Glow, root.Licenses); })(this, function (Glow, Licenses) {
 'use strict';
 const VERSION = '4.3.0-e1', SHADES = [[7, 24, 33], [48, 104, 80], [134, 192, 108], [224, 248, 207]], BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
 const bytes = d => { let t = ''; for (let i = 0; i < d.length; i += 16) t += '\t.db ' + Array.from(d.subarray(i, i + 16)).join(',') + '\n'; return t; };
@@ -74,7 +74,8 @@ function files(id, baked, pictures, scene, png) {
   const low = id.toLowerCase(), n = baked.colors.length, size = Glow.steps(4) * 32, per = Math.floor(0x4000 / size), parts = Math.ceil(n / per), dir = `lamplit_${low}/`, title = scene && scene.name ? scene.name[0].toUpperCase() + scene.name.slice(1).toLowerCase() : id, out = {};
   const tiles = Uint8Array.from(Glow.tiles(baked)); for (let c = 192; c < 360; c++) tiles[5760 + c] |= 8; // the last 168 tiles live in the other half of video memory
   const looks = i => `lamplit_${low}_looks${i}`, bank = (label, asm) => `___bank_${label} == 255\n\t.area _CODE_255\n_${label}::\n${asm}`;
-  out[dir + 'plugin.json'] = JSON.stringify({ id: `lamplit_${low}`, type: 'enginePlugin', name: `Lamplit: ${title}`, author: '', description: `The glowing scene "${title}". It needs the plugin "lamplit" beside it.`, version: '1.0.0', gbsVersion: '>=4.3.0' }, null, 2) + '\n';
+  out[dir + 'plugin.json'] = JSON.stringify({ id: `lamplit_${low}`, type: 'enginePlugin', name: `Lamplit: ${title}`, author: '', description: `The glowing scene "${title}". It needs the plugin "lamplit" beside it.`, version: '1.0.0', gbsVersion: '>=4.3.0', license: 'MIT', url: Licenses.HOME }, null, 2) + '\n';
+  out[dir + 'LICENSE'] = Licenses.scene;
   out[dir + 'engine/engine.json'] = JSON.stringify({ version: VERSION }) + '\n';
   let t = head(`lamplit_${low}`, [`_lamplit_${low}`, `___bank_lamplit_${low}`].concat(Array.from({ length: parts }, (_, i) => `_${looks(i)}, ___bank_${looks(i)}`))) + bank(`lamplit_${low}`, `\t.db ___bank_lamplit_${low}\n\t.dw 1$\n\t.dw ${n}\n`);
   for (let i = 0; i < n; i++) t += `\t.db ___bank_${looks(Math.floor(i / per))}\n\t.dw _${looks(Math.floor(i / per))}+${i % per * size}\n`;

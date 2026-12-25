@@ -32,6 +32,25 @@ jobs:
           node baked/page/build.js
           python3 kit/editor/build.py emulator/core/lightcore.js
           git diff --exit-code --stat -- maker.html kit/editor.html
+      - name: The GB Studio starter kit is up to date
+        run: python3 baked/player/gbstudio/pack.py check
+
+  pages:
+    name: The scene maker and the player, in a browser
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      PLAYWRIGHT: /tmp/browser/node_modules/playwright
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Get a browser
+        run: |
+          npm install --silent --no-audit --no-fund --prefix /tmp/browser playwright@1.63.0
+          node /tmp/browser/node_modules/playwright/cli.js install --with-deps chromium
+      - name: Every button of the scene maker, and scene files from strangers
+        run: node baked/page/test.js
+      - name: Fingers on the player's buttons
+        run: node emulator/web/test.js
 
   light:
     name: The light, in an emulator

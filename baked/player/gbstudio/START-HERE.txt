@@ -1,0 +1,59 @@
+Lamplit starter for GB Studio 4.3.3
+===================================
+
+A small game with lamps that light up the room, for any Game Boy Color. Take it apart and make it yours.
+You need GB Studio 4.3.3, free from https://www.gbstudio.dev/ and nothing else. No code.
+
+
+FIVE MINUTES
+
+1. Open game/project.gbsproj in GB Studio and press Play. (play-me-first.gbc is the same game, finished.)
+2. Walk under a lamp: it lights up or goes out. On the right a door leads to an ordinary scene and back.
+3. Click the scene "Lanterns" and look at "On Init". The block "Lamplit: Lanterns" sets every lamp, from 0 (out) to 3 (full).
+   Change a number, press Play.
+4. Click one of the triggers under the lamps. The same block sits in there with variables. That is all it takes to switch a lamp.
+
+
+YOUR OWN PICTURE
+
+1. Draw a picture of 160 x 144 dots, in any colors. Draw it evenly lit, as on a cloudy day: the dark and the light come later.
+   Leave a line for the ground where people can walk. (picture-to-try.png is the drawing of this game.)
+2. Open https://locke-explorations.github.io/lamplit/maker.html and load it. Hang up to four lamps, and set the night.
+   Trunks, walls and posts stop the light if you mark them as walls.
+3. Press "Make the cartridge", type a name, for example Cave, and press "Plugin for GB Studio (.zip)".
+4. Close GB Studio. Unpack the .zip and copy the folder plugins/lamplit_cave into the folder game/plugins here.
+   The folder "lamplit" is here already.
+5. Open the project again. Give the scene "Lanterns" your picture as its Background, "cave".
+6. In On Init and in the three triggers, replace the block "Lamplit: Lanterns" by "Lamplit: Cave", with the same variables.
+   Move the triggers under your own lamps. Press Play.
+7. Keep the .zip. The maker opens it again when you want to change the scene.
+
+
+WHAT IT CAN'T DO
+
+- It is one screen, 160 x 144. It doesn't scroll.
+- At most two characters side by side on the same lines, and the player is one of them. With three, some dots next to them
+  go wrong. GB Studio's Play window doesn't show this fault, so also look at your game in SameBoy, https://sameboy.github.io/
+- The light needs all eight background palettes. Don't change palettes or background tiles while a glowing scene is shown.
+  Sprite palettes are yours.
+- A menu at the side of the screen leaves a few wrong squares next to it. Text boxes and menus at the bottom are fine.
+- Moving water from the maker doesn't work in GB Studio yet.
+- It was made for GB Studio 4.3.3 and changes its engine. Another version may need a new plugin.
+- Tested in emulators only. It hasn't run on a console yet.
+
+
+WHAT IT COSTS
+
+Cartridge space   6 KB for a scene and 1.2 KB for each state of its lamps: 80 KB for three lamps with four levels
+Fixed bank        532 bytes. About 300 bytes are left there for other plugins
+Another bank      1.9 KB
+Work memory       167 bytes, and 11 bytes of fast memory (HRAM)
+Interrupts        The line interrupt (STAT, LYC) belongs to the light while a glowing scene is shown: it changes colors on every
+                  fourth line. Other plugins that use it, for parallax or gradients, don't get along with it
+Processor         About a third while a glowing scene is shown. A step with seven moving characters and music still ran
+                  60 times a second
+
+
+Stuck, or made something? https://github.com/locke-explorations/lamplit/issues
+All of this is free to use, also in games you sell. LICENSE.txt has the words. Your pictures stay yours.
+Lamplit is made with AI, Anthropic's Claude. Game Boy is a trademark of Nintendo, which has nothing to do with this.
