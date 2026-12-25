@@ -20,6 +20,16 @@ Know chips? No engineer has looked at this one yet. Beginners are welcome too: t
 
 - **Tried something?** [Open an issue](https://github.com/locke-explorations/lamplit/issues/new/choose). Say which console, which file and what you saw. A photo helps a lot.
 - **Changed something?** Open a pull request. Small ones are easiest to take. Say how you checked it, or that you couldn't. If you made it with AI, that's fine, just say so.
+- **Want a small download?** A whole clone is about 165 MB, most of it films. `--depth 1` alone still gives 140. This one leaves the films out and is about 65:
+
+  ```sh
+  git clone --depth 1 --filter=blob:none --no-checkout https://github.com/locke-explorations/lamplit
+  cd lamplit
+  git sparse-checkout set --no-cone '/*' '!*.mp4'
+  git checkout
+  ```
+
+  `tools/check_repo.py` will then miss the films. `git sparse-checkout disable` fetches them.
 - **Want to check it first?** `python3 tools/check_repo.py` looks at links, checksums, copies and licenses in a second. The other checks are one line each in [`ci.yml`](.github/workflows/ci.yml).
 - **Not sure?** Ask in an issue. There are no silly questions here.
 
