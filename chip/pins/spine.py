@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (C) 2026 locke-explorations
 # which clock source every global clock line takes, read from the bits of one or more files
 import sys; sys.path.insert(0,'.'); sys.path.insert(0,'APYCULA')
 from io_ import *

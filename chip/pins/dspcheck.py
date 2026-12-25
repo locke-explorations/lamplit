@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (C) 2026 locke-explorations
 # every multiplier block: the settings its cells ask for (left-out ones at Gowin's own default) against the ones read
 # back from the file. dspcheck.py file.fs layout.json
 import sys,json,re; sys.path.insert(0,'.'); sys.path.insert(0,'APYCULA')

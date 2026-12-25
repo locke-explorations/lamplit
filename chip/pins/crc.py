@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (C) 2026 locke-explorations
 # every line's CRC and the frame of the file, checked with the same formula on the vendor file and on ours
 import sys; sys.path.insert(0,'APYCULA')
 from apycula import bslib

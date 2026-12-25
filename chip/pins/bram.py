@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (C) 2026 locke-explorations
 # read the memory contents back out of a file: bram.py file.fs -> {(column,row): 2304 bytes data, parity}
 import sys; sys.path.insert(0,'APYCULA')
 from apycula import chipdb

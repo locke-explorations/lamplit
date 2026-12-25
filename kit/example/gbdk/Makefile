@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: MIT
+# Copyright (C) 2026 locke-explorations
 # Needs GBDK-2020 4.2 or newer: https://github.com/gbdk-2020/gbdk-2020
 # Say where it is:  make GBDK_HOME=/path/to/gbdk
 GBDK_HOME ?= ../../../gbdk

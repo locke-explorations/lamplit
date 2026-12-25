@@ -1,4 +1,6 @@
 #!/bin/sh
+# SPDX-License-Identifier: MIT
+# Copyright (C) 2026 locke-explorations
 # builds demo2.bin, demo4.bin and demo-lake.bin, the programs that rom.js puts in front of every scene. Needs RGBDS 1.0.1
 set -e
 cd "$(dirname "$0")"

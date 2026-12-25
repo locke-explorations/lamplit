@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Copyright (C) 2026 locke-explorations
 // Clock only: pictures are written by the design's own capture modules.
 #include "Vsim.h"
 #include "verilated.h"

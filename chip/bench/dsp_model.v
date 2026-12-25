@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Copyright (C) 2026 locke-explorations
 // Simulation model of the two Gowin DSP blocks, only the modes used here (output register, no other registers).
 module MULTALU27X18(DOUT, CASO, SOA, A, SIA, B, C, D, CASI, ACCSEL, PSEL, ASEL, PADDSUB, CSEL, CASISEL, ADDSUB, CLK, CE, RESET);
 parameter P_SEL=1'b0; parameter P_ADDSUB=1'b0; parameter C_SEL=1'b1; parameter ACC_SEL=1'b0; parameter DYN_C_SEL="FALSE"; parameter DYN_ACC_SEL="FALSE";

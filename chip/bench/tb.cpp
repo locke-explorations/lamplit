@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Copyright (C) 2026 locke-explorations
 // Whole chip at its pins: cartridge, screen memory, screen. Same bench for the source (rtl) and the finished netlist (gate).
 #include "Vchromatic.h"
 #include "verilated.h"

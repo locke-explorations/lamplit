@@ -32,7 +32,9 @@ stars=best[1]
 # five notes an octave, from A2 on, and four bass notes: A, F, C, G
 pitch=lambda half,k:int(round(2048-k/(440*2**(half/12)))); scale=[pitch(o+k,131072) for o in range(-24,37,12) for k in (0,3,5,7,10)]; bass=[pitch(k,65536) for k in (-24,-28,-21,-26)]
 START=(24,120); dawn=NX*NY+56        # where the firefly is after the title. The light comes up there in seven steps, build.js makes them out of the finished colors
-open('program/places.h','w').write(f'''// written by pack.py
+open('program/places.h','w').write(f'''// SPDX-License-Identifier: GPL-3.0-only
+// Copyright (C) 2026 locke-explorations
+// written by pack.py
 #define LOOKS_BANK {1+len(GROUPS)}
 #define LOOKS_BANKS {(dawn+7+6)//7}
 #define TITLE_AT {1+len(GROUPS)+2*((dawn+7+6)//7)}

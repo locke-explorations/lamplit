@@ -1,4 +1,6 @@
 #!/bin/sh
+# SPDX-License-Identifier: MIT
+# Copyright (C) 2026 locke-explorations
 # builds game.gbc from the lanterns, and lake.gbc from the lake scene if node ../make.js ../lake/scene.json ../lake/out has run
 set -e
 cd "$(dirname "$0")"

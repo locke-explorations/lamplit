@@ -1,4 +1,6 @@
 #!/bin/sh
+# SPDX-License-Identifier: MIT
+# Copyright (C) 2026 locke-explorations
 # builds game.gbc from the lantern scene. Needs GBDK-2020 4.5.0 and Node.js. GBDK_HOME=/path/to/gbdk sh build.sh
 set -e
 : "${GBDK_HOME:=${GBDK:?set GBDK_HOME to your GBDK folder}}"

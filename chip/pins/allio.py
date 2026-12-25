@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (C) 2026 locke-explorations
 # every pad of the chip, also those neither design uses and those without a ball: our file against the
 # public Gowin-built one. allio.py ours.fs ours.cst
 import sys; sys.path.insert(0,'.')

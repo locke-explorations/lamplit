@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (C) 2026 locke-explorations
 # decode every multiplier block: vendor file and ours. dsp.py ours.fs [layout.json]
 import sys,json; sys.path.insert(0,'.'); sys.path.insert(0,'APYCULA')
 from io_ import *

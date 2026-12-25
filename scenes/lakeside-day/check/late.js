@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Copyright (C) 2026 locke-explorations
 // node late.js measure.gbc frames keys : a build with DEF=-DMEASURE writes the line where each refresh's work ended, and the hour. SEED as in run.js
 const fs = require('fs'), [rom, frames, keys] = process.argv.slice(2);
 require(process.env.LIGHTCORE || '../../../emulator/core/lightcore.js')().then(core => {

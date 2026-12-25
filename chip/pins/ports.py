@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (C) 2026 locke-explorations
 # ports.py netlist.json top.v : what drives each pin, and does every two-way pin really let go?
 # The direction comes from the source, because yosys silently turns a two-way port into an output when it loses the "let go".
 import json,sys,re

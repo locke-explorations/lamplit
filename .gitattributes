@@ -9,3 +9,6 @@ kit/editor.html linguist-generated
 chip/whole/gb_vhdl.v linguist-generated
 chip/whole/sim.v linguist-generated
 chip/layout/chromatic.v linguist-generated
+emulator/core/lightcore.js linguist-generated
+play/*.js linguist-generated
+baked/player/gbstudio/example/plugins/lamplit_lanterns/** linguist-generated

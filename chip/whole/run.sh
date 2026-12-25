@@ -1,4 +1,6 @@
 #!/bin/bash
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (C) 2026 locke-explorations
 # The whole design: Game Boy core, light, memory controller, screen pipeline. Usage: run.sh <patched ChromatiX folder> <cartridge.gbc> [pictures]
 # Writes frame_NNNN.ppm (what the core drew) and uvc_NNNN.ppm (what the panel is sent, 6 bits a color) into work/.
 set -e; H="$(cd "$(dirname "$0")" && pwd)"; C="$(cd "$1" && pwd)"; G="$(realpath "$2")"; N=${3:-70}; R=$C/chromatix/verilog

@@ -1,6 +1,7 @@
 # Credits and licenses
 
 This project is under the GNU General Public License, version 3 ([LICENSE](LICENSE)), except where this page says otherwise.
+Every file has a license line in its first lines or an entry in [REUSE.toml](REUSE.toml), in the [REUSE](https://reuse.software) form that tools can read. The license texts are in [`LICENSES/`](LICENSES).
 
 ## What it is built on
 
@@ -30,6 +31,7 @@ Parts of those projects are in this repository:
 - `chip/patch/` changes files of ChromatiX, ModRetro and MiSTer, so it quotes them. New files in it are ours, except `cartridge_interface.v`
   (above) and `audio_biquad_dsp.v` and `audio_iir1_dsp.v`, which are derived from ChromatiX's sound filter, and
   `psram_phy.py`, whose interface comes from LiteX (BSD-2-Clause).
+- `chip/whole/oddr_verilog.v` is a file of LiteX (BSD-2-Clause), not changed.
 - `chip/whole/gb_vhdl.v` is MiSTer's core with the T80, translated to Verilog. `chip/whole/sim.v` and `chip/layout/chromatic.v` are written by
   [LiteX](https://github.com/enjoy-digital/litex) (BSD-2-Clause) from ChromatiX with our patch. Notices: [`chip/NOTICES.md`](chip/NOTICES.md).
 - `chip/open-tools/` changes [nextpnr](https://github.com/YosysHQ/nextpnr) (ISC) and [Apicula](https://github.com/YosysHQ/apicula) (MIT). Those patches

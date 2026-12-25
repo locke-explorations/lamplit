@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (C) 2026 locke-explorations
 # bit by bit: every routing bit in the file must come from a wire in the netlist, and every wire must have its bits
 import sys; sys.path.insert(0,'.'); sys.path.insert(0,'APYCULA')
 from io_ import *
