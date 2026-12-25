@@ -96,7 +96,7 @@ SPDX-License-Identifier = "CC-BY-SA-4.0"
 
 # GB Studio's engine, fonts, frame and settings are in the example game, and the patch quotes its engine
 [[annotations]]
-path = ["baked/player/gbstudio/example.gbc", "baked/player/gbstudio/example/**", "baked/player/gbstudio/**/fade_manager.c.patch"]
+path = ["baked/player/gbstudio/lamplit-gb-studio-starter-*.zip", "baked/player/gbstudio/example.gbc", "baked/player/gbstudio/example/**", "baked/player/gbstudio/**/fade_manager.c.patch"]
 precedence = "closest"
 SPDX-FileCopyrightText = ["2026 locke-explorations", "Chris Maltby, Toxa and GB Studio contributors"]
 SPDX-License-Identifier = "MIT"

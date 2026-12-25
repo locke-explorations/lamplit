@@ -5,6 +5,8 @@ lamps in the maker, and a block in a script sets them while the game runs.
 
 ![The example: walk under a lamp and it lights up](example.png)
 
+**In a hurry? [Get the starter kit](https://github.com/locke-explorations/lamplit/raw/main/baked/player/gbstudio/lamplit-gb-studio-starter-1.1.0.zip)** (0.2 MB): the example below as a finished project, how to put your own picture in, and every limit on one page. Five minutes, no code.
+
 Made for and tried with **GB Studio 4.3.3**. It changes GB Studio's engine, so another version may need a new plugin. **Emulators only so far, no console.**
 
 ## The clicks
@@ -65,9 +67,12 @@ GB Studio 4.3.3 built every game below, most with its command line. Each picture
 | The clicks above, done one by one in the GB Studio app for Linux, starting with a blank project | It glows in the Play window. 1,500 refreshes in SameBoy, Gambatte and binjgb: every picture is right |
 | The same by another Claude, which hadn't worked on the plugin and followed only this page, with a drawing of its own, two characters who switch the lamps and talk, and a door to a second glowing scene and back | Every click worked at the first try, and it looks right in SameBoy. The example, built in the app, was `example.gbc` byte for byte |
 | All six scene types, Color Only, and fades to black, 3,000 refreshes each, SameBoy and binjgb | The same |
+| The plugin as one folder, the way GB Studio's plugin registry wants it (`python3 pack.py registry FOLDER`), put where the Plugin Manager would put it | Built with GB Studio's command line. 1,400 refreshes with the same buttons, SameBoy: every picture is the same as in `example.gbc`. A second scene from the maker glows beside it |
 | Monochrome, and the game on a Game Boy without color | The four-shade picture, nothing glows |
 
-The comparison covers lines 0 to 87, above the text box and most of the characters. The lower part was checked by eye.
+GB Studio doesn't always write the same file: the same project, built five times with its command line, came out up to 6 bytes different each time.
+
+The comparison with the plugin covers lines 0 to 87, above the text box and most of the characters. The lower part was checked by eye.
 
 ## From the command line
 
@@ -86,5 +91,5 @@ a patch of two lines keeps GB Studio's fade away from the background colors whil
 
 ## License
 
-The plugin and what the maker writes are MIT, so you can use them in games you sell. The example's fonts, frame and settings come from GB Studio, see
+The plugin and what the maker writes are MIT, so you can use them in games you sell. Each folder has the whole license in it. Your picture stays yours. The example's fonts, frame and settings come from GB Studio, see
 [LICENSE-GB-Studio.txt](LICENSE-GB-Studio.txt).
