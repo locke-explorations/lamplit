@@ -13,7 +13,9 @@ export CALLS TROUBLE SYSTEM; good=0; bad=0; n=0
 
 trial() { # name, answer, what the end has to be (done, fail or stop), how many loads, [shell]
   n=$((n + 1)); D="$T/a folder with spaces $n"; mkdir "$D"; CALLS="$T/calls $n"; : > "$CALLS"
-  case $1 in *stuck*) sed 's/^ask 20 /ask 2 /; s/^ask 120 /ask 2 /' "$script" > "$D/try-the-light.sh" ;; *) cp "$script" "$D/" ;; esac
+  case $1 in *stuck*) sed 's/^ask 20 /ask 2 /; s/^ask 120 /ask 2 /' "$script" > "$D/try-the-light.sh" ;;
+    "no checksum tool") sed '/^PATH=/d' "$script" > "$D/try-the-light.sh" ;;   # that line looks in Homebrew's folders too, and a Mac can have sha256sum there
+    *) cp "$script" "$D/" ;; esac
   case $1 in "missing file") ;; "damaged file") (cat "$here/../$FILE"; printf x) > "$D/$FILE" ;; *) ln -s "$here/../$FILE" "$D/$FILE" ;; esac
   safe; out=$(printf "$2" | (cd /; PATH="$T/bin:$tools" ${5:-sh} "$D/try-the-light.sh" 2>&1)); end=$?
   loads=$(grep -c '^loaded' "$CALLS"); right=$(grep -c "^loaded $SUM" "$CALLS"); never=$(grep -c 'never happen\|flash' "$CALLS"); left=$(printf '%s\n' "$out" | grep -c 'BACK TO NORMAL')
