@@ -5,5 +5,7 @@
   "author": "",
   "description": "The glowing scene \"Lanterns\". It needs the plugin \"lamplit\" beside it.",
   "version": "1.0.0",
-  "gbsVersion": ">=4.3.0"
+  "gbsVersion": ">=4.3.0",
+  "license": "MIT",
+  "url": "https://github.com/locke-explorations/lamplit"
 }
