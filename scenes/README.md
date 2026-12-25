@@ -1,6 +1,6 @@
 # Scenes
 
-Every scene is a finished cartridge file with its source beside it. Play most of them in [`play.html`](../play.html), where each has its own address to share, such as `play.html#turning-island`. The last column says whether a real console has run it.
+Every scene is a finished cartridge file with its source beside it. Play most of them [in your browser](https://locke-explorations.github.io/lamplit/play.html), where each has its own address to share, such as [`play.html#turning-island`](https://locke-explorations.github.io/lamplit/play.html#turning-island). The last column says whether a real console has run it.
 
 Writing a file to a rewritable cartridge replaces the game on it and may erase its save.
 
