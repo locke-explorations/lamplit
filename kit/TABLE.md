@@ -1,6 +1,7 @@
 # The light table
 
 What the [kit](README.md) does underneath. You only need this if you want to hand over the table yourself.
+[SPEC.md](../SPEC.md) has every detail, for people who write emulators or chip designs.
 
 Two registers, both unused on an ordinary Game Boy Color, where they read `$FF`:
 
@@ -15,7 +16,7 @@ Two registers, both unused on an ordinary Game Boy Color, where they read `$FF`:
 | `$A0` to `$BF` | One mark for each sprite color |
 | `$C0`, `$C1`, `$C2` | Red, green and blue of the light that is everywhere, such as moonlight. 255 is full daylight |
 | `$C3` | Bit 0: light on. Bit 1: use the second set of marks |
-| `$40` to `$7F` | The second set of marks, in the same order. For tiles and sprites with attribute bit 4 set, which a Game Boy Color ignores |
+| `$40` to `$7F` | The second set of marks, in the same order. For tiles and sprites with attribute bit 4 set |
 
 **A mark** is one byte. The high 4 bits say how much the color glows, the low 4 bits how much it blocks light. `$0F` means *plain*:
 the color shows as it is, and neither gives, blocks nor receives light. Use it for menus and text.
@@ -37,6 +38,14 @@ A game that needs one set of marks writes 68 bytes from `$80`:
     jr nz, .next
 .ordinary
 ```
+
+**Three rules**
+
+- **Write everything before you switch the light on:** all 64 marks from `$80` to `$BF`, the three ambient values, and `$C3` last. The console doesn't clear the marks and ambient values at a reset,
+  so whatever you leave out may still hold what the last game wrote. The loop above has the right order. If you use the second set, write `$40` to `$7F` before that too.
+- **No waiting between two writes,** in double speed either. The chip needs at most 5 of its clocks for a mark, and two writes are at least 32 apart.
+- **Attribute bit 4 is free only in a Game Boy Color game.** There the console ignores it, for tiles and sprites. An original Game Boy, and a Game Boy Color that runs an original Game Boy game,
+  use it to choose between a sprite's two palettes (OBP0 and OBP1). So take care with it in a cartridge that runs on both.
 
 With the light on, load your **daytime** colors: the light does the darkening. [`scenes/test-garden/glow.asm`](../scenes/test-garden/glow.asm) is a full
 example in assembly, [`scenes/lakeside/`](../scenes/lakeside/README.md) one in C.

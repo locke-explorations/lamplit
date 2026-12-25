@@ -49,15 +49,15 @@ Emulators that don't change colors in the middle of a picture, Goomba Color amon
 
 **Yes, on one console so far, with games built into the chip.** On 24 December 2026, [`light-demo-4.fs`](chip/README.md#how-the-file-was-built) was loaded into a
 ModRetro Chromatic's temporary memory with no cartridge in. The game, the screen and the buttons worked, and the light glowed: moonlight across the
-sky, a tree trunk blocking it, fireflies lighting the path. That comes from the owner and from stills of a video they took, which isn't here yet.
+sky, a tree trunk blocking it, fireflies lighting the path. That comes from the owner and from stills of a video they took.
 
 - **The colors matched by eye, not by measurement.** The owner saw a purple dusk sky on the console, as in the emulator. Phone videos of it look bluer.
 - **Not known yet:** how it runs for hours, whether it flickers, and whether every console takes it.
 - `light-demo-11.fs` was loaded the same day with [the script](chromatic/try-the-light.sh). It had a 90-second night by the lake inside and nothing else changed. Its owner watched the night on the console, with the sun, the moon and the meteor. Nobody looked for flicker, compared the sound or measured anything.
-- [`light-demo-12.fs`](chromatic/README.md), the file in the download, was loaded later that day, with openFPGALoader directly and not with the script. It differs from the other two only in the game inside, a night of 30 seconds. Its owner watched it on the console. Nobody measured anything.
+- [`light-demo-12.fs`](chromatic/README.md), the file in the download, was loaded later that day, with openFPGALoader directly and not with the script. It differs from the other two only in the game inside, a night of 30 seconds. Its owner watched it on the console and [filmed it](media/on-a-real-chromatic.mp4). Nobody measured anything.
 - `light-demo-4.fs` was the third file tried. The first two ran the game but nothing glowed. [What was wrong](chip/README.md#two-faults-only-the-console-could-show).
 
-Every picture and film of it here comes from an emulator or a simulation.
+[One film](media/on-a-real-chromatic.mp4) shows the light on the real console. Every other picture and film of it here comes from an emulator or a simulation.
 
 | What we say | How it was checked | On a real Chromatic |
 |---|---|---|
@@ -68,5 +68,5 @@ Every picture and film of it here comes from an emulator or a simulation.
 | The whole console design fits with the light added | **Laid out with free tools, without USB.** 76% of the lookup tables and all 56 memory blocks | **Yes,** this is the file that ran |
 | It runs fast enough in the chip | **Calculated by the layout tool.** Every timing limit met. The tightest is the Game Boy's own clock, 17.7 MHz where 16.8 is needed | It ran. Not tested for long |
 | A cartridge game can use it | **Simulated and in an emulator** | **Not tested.** Needs another build |
-| [The script for Macs](chromatic/README.md) loads only the file that was checked, and never into permanent memory | A stand-in for the loader in [28 trials](chromatic/test/trials.sh). The version of 24 December also ran, on Linux, with the real loader (six versions) against a make-believe console, 248 broken loads. It sent only commands for the memory that forgets, and never said DONE by mistake | **Yes, on one console,** from a Mac, with the file before this one, and the demo ran. Since then the file's name, its checksum, a few printed words and the handling of a stuck loader changed. That version hasn't met a console yet |
+| [The script for Macs](chromatic/README.md) loads only the file that was checked, and never into permanent memory | A stand-in for the loader in [28 trials](chromatic/test/trials.sh). The version of 24 December also ran, on Linux, with the real loader (six versions) against a make-believe console, 248 broken loads. It sent only commands for the memory that forgets, and never said DONE by mistake. The version of 25 December did the same with one version of the loader | **Yes, on one console,** from a Mac, with the file before this one, and the demo ran. Since then the file's name, its checksum, a few printed words and the handling of a stuck loader changed. That version hasn't met a console yet |
 | An unchanged game can get a night | **Emulator.** [uCity](https://codeberg.org/SkyLyrac/ucity), not altered, with a table given from outside | Not tested |

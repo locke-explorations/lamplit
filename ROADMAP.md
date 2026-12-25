@@ -1,0 +1,73 @@
+# What may come next
+
+Plans, not promises. Nothing on this page is built, and nothing here has a date. Each plan names its first small test and what would end it.
+Want to take one on, or tell us why it can't work? The issues are linked.
+
+## 1. Your own games with live light, over the USB cable
+
+**Today** the Chromatic file runs one game that is built in.
+**The goal:** pick any `.gbc` file, such as one you lit with [the editor](kit/README.md), and play it on the console with nothing in the slot.
+
+Most of this exists. [ChromatiX](https://github.com/enjoy-digital/chromatix), which our chip design is built on, has a *virtual cartridge*: the computer puts a game of up to 3.5 MB into the console's
+memory chip, and the Game Boy reads it from there. We read its source next to ours. Four things are in the way:
+
+| In the way | What we found | Way around |
+|---|---|---|
+| **Its USB needs a permanent install** | ChromatiX says its USB only starts when the design is in the console's permanent memory. We promise never to write there | Send the game through the cable's other half, the programming port that already loads the chip file. The chip has a block for that (`GW_JTAG`), and LiteX can use it |
+| **The free tools don't know that block here** | Apicula knows where `GW_JTAG` sits in three other Gowin chips, not in this one | Find it, as was done for the others |
+| **Block memory is full** | All 56 blocks are in use. The virtual cartridge's cache needs about three | A smaller cache in lookup tables, of which a quarter is free, or three blocks saved elsewhere |
+| **Both want the same place** | The light and the virtual cartridge both start at `$400000` in the memory chip | Move the light down to `$200000`. It's one number, and nothing else in the source uses that range |
+
+**Steps**
+
+1. In simulation: both parts together, with a game that jumps around in its ROM a lot. The virtual cartridge goes first at the memory chip, so the light has to wait more.
+   **This ends the plan** if a light picture then takes longer than the 33.5 ms it has. Today it takes 29.8, so there are 3.7 ms to spare.
+2. Find `GW_JTAG` in this chip and send one byte through it, in the simulated chip file first.
+3. A loader that sends the game, with the same safeguards as [the script](chromatic/README.md#what-the-script-does).
+4. The full safety check that every chip file here gets, then one console, with nothing in the slot.
+
+## 2. A loader without Terminal, for Mac, Windows and Linux
+
+Issues [#4](https://github.com/locke-explorations/lamplit/issues/4) and [#3](https://github.com/locke-explorations/lamplit/issues/3).
+
+**Our pick: a web page.** Chrome and Edge can talk to a USB device once you allow it (WebUSB). The loader we use, openFPGALoader, already exists as a build for web pages,
+[`@yowasp/openfpgaloader`](https://www.npmjs.com/package/@yowasp/openfpgaloader), and the Chromatic's cable type `gwu2x` is in it. We looked inside version 1.2.0-101. We haven't run it with a console.
+
+| | Web page | One program per system |
+|---|---|---|
+| **To install** | Nothing | A download, and a warning about an unknown developer unless it is signed |
+| **Works on** | Chrome and Edge on a computer. Not Safari, Firefox or an iPhone | Any computer |
+| **Windows** | Needs a driver that lets a program talk to the device (WinUSB). Not known whether the Chromatic asks for it by itself | The same question |
+| **To keep up** | One page | Three builds, two of them signed |
+
+**Steps**
+
+1. A page that only connects and reads the chip's name. It has no code that loads anything. Try it on a Mac, on Windows and on Linux.
+   **This ends the plan** if Windows needs a driver by hand and a Mac doesn't work either.
+2. The temporary load, with everything the script does: check the file's SHA-256, ask about the slot first, stop at the first surprise, show the way back.
+   The page must not contain a way to write permanent memory, not even a hidden one.
+3. The script's trials with broken loads, repeated for the page.
+
+The script for Macs stays, for people who want to read what they run.
+
+## 3. The next chip file
+
+Collected for the next time a chip file is built. The file in the download stays as it is: it is the one that was checked, and it is known to run.
+
+- The three ambient values start at 0 after a reset, like the light's switch. Today they keep what they had. No game here notices, because all of them write the values first.
+- The link to the Game Boy core takes over a pixel only when it is new, instead of all the time. Both are right with the console's clocks. The new form is easier to check.
+- A memory test that fails stops, instead of starting again and again.
+- Every new file gets the full safety check before it goes near a console, and its own checksum.
+
+## 4. The light in more emulators and other consoles
+
+[SPEC.md](SPEC.md) describes the light for people who work on SameBoy, Mesen, BGB, MiSTer, the Analogue Pocket or anything else, and [`light.c`](emulator/core/light.c) is ready to use under the MIT license.
+None of these projects has agreed to anything. [Tell us](https://github.com/locke-explorations/lamplit/issues) if you work on one.
+
+- **Emulators:** about 500 lines of C and five calls. Our patch for SameBoy shows where they go.
+- **Other FPGA consoles:** the light fits a Gowin GW5A-25 next to a whole Game Boy. On another chip the multipliers and the memory link need work.
+
+## Not planned
+
+- **Light for games that don't say where their lamps are.** The chip can't guess it. [The editor](kit/README.md) makes a table for a game you own, and that is as close as it gets.
+- **A permanent install.** A mistake there could keep a console from starting.

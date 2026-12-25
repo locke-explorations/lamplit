@@ -2,110 +2,162 @@
 
 **Glowing light for the Game Boy Color.** Sunsets, lanterns and fireflies that light up the scene around them.
 
-**[Play now, also on a phone](https://locke-explorations.github.io/lamplit/play.html)** · [Make your own scene](https://locke-explorations.github.io/lamplit/maker.html)
+[![Checks](https://github.com/locke-explorations/lamplit/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/locke-explorations/lamplit/actions/workflows/ci.yml)
+[![License for your game: MIT](https://img.shields.io/badge/for_your_game-MIT-e0a040)](#license)
+[![License for the chip and the scenes: GPL-3.0](https://img.shields.io/badge/chip_and_scenes-GPL--3.0-6a5acd)](#license)
 
-**Making a game?** The scene maker, the light kit, the code they put in your game and the music are under the [MIT license](#credits-and-license), also for games you sell. The finished scenes and the chip side are under the GPL-3.0.
-
-<p align="center">
-<img src="media/lakeside-first.gif" width="98%" alt="A walk along a lake from sunset into the night, twice. On the left the plain game. On the right the sun glows through the trees, a trunk throws a shadow, and fireflies light the path">
-</p>
-
-**The live light.** Left: the game as it is. Right: the same game with **a light part we added to a ModRetro Chromatic's chip**. Filmed in an emulator, and this scene has also glowed on
-a real one. [What that is](#the-live-light)
+### [▶ Play it in your browser](https://locke-explorations.github.io/lamplit/play.html) · [Light your own picture](https://locke-explorations.github.io/lamplit/maker.html) · [See it on a Chromatic](chromatic/README.md)
 
 <p align="center">
-<img src="media/lakeside-walk.gif" width="98%" alt="The same walk along a lake, twice, through sunset, a pink sky and a moonlit night with fireflies. On the right the light is smooth. On the left it is almost the same, with small dots and squares in the sky">
+<picture>
+<source media="(prefers-reduced-motion: reduce)" srcset="media/on-a-real-chromatic-still.webp">
+<img src="media/on-a-real-chromatic.webp" width="840" alt="The same moment of the same game, three times. Large, on a see-through ModRetro Chromatic with purple buttons: moonlight, then a pink sun rises behind the trees by a lake. Beside it the plain game without the light, in flat colors, and the lit game in an emulator">
+</picture>
 </p>
 
-**The baked light, for everyone.** Left: [an ordinary cartridge](scenes/lakeside-walk/README.md) made for any Game Boy Color, with nothing added. Right: the live light again, to compare. You
-can walk through both, from sunset into the night and back. The light on the left was worked out beforehand, so it's a little coarser. Filmed in an emulator, at twice the speed, and not on a
-real console yet.
+One game, one moment, three times: on a real ModRetro Chromatic with our light in its chip, and in an emulator without and with it. Nobody drew that glow. The chip works it out while you play.
+A phone filmed the console, and phones make its colors bluer than they are. [The whole film, with sound](media/on-a-real-chromatic.mp4) (30 seconds)
 
-<p align="center">
-<img src="media/turning-island.gif" width="49%" alt="A small island turns on the water while a year passes: autumn trees at sunset, snow and lit windows at night, blossom at sunrise">
-<img src="media/sunset-wind.gif" width="49%" alt="The sun sets behind trees by a lake. The leaves sway in the wind and the sky turns pink">
-<img src="media/pond.gif" width="49%" alt="Three lanterns, amber, blue and rose, hang around a round pond in autumn. Their light shimmers in the water, a stone skips across it, and a small walker switches them off and on">
-<img src="media/light-creature.gif" width="49%" alt="A round creature of light swims over a lake at dusk. The trees glow as it passes">
-</p>
+## Pick your light
 
-**More baked light.** Four more ordinary cartridges, filmed in an emulator too. The island turns about three times as fast here, the others at about their real speed. The sunset has also run on a real, unmodified Chromatic, in an earlier build without waves or wind.
-The pond is made with [the scene maker](https://locke-explorations.github.io/lamplit/maker.html), from one drawing and three lanterns. The creature isn't an animation: the Game Boy works it out live, and it heals when you bite it.
+| Any Game Boy Color, and GB Studio | ModRetro Chromatic, and emulators |
+|---|---|
+| **Baked light** | **Live light** |
+| An ordinary cartridge. Nothing is added to the console | A light engine in the console's FPGA. In simulation it finishes a new light picture 30 times a second |
+| Hang lamps in a picture, in your browser, and get a cartridge file. No code | Say which colors glow and which block light. Everything else happens by itself |
+| Lamps switch, dim and flicker, water moves. The lamps stay where they are | Everything moves: lamps, walls, shadows, the view |
+| A plugin for **GB Studio**, and code for C and assembly | About 300 bytes in your game, and almost no processor time |
+| MIT license, including commercial games | MIT license for the code in your game, GPL-3.0 for the chip |
+| **[Open the scene maker](https://locke-explorations.github.io/lamplit/maker.html)** · [Guide](baked/README.md) · [GB Studio](baked/player/gbstudio/README.md) | **[Open the light editor](https://locke-explorations.github.io/lamplit/kit/editor.html)** · [Guide](kit/README.md) · [On a Chromatic](chromatic/README.md) |
 
 ## Start here
 
-Playing, making a scene and lighting a game all work in your browser. There is nothing to download or install.
+Playing, making a scene and lighting a game all work in your browser, with nothing to install.
 
-1. **Play.** [Open the player](https://locke-explorations.github.io/lamplit/play.html) and pick one of twelve scenes. On a phone it shows buttons.
-2. **Play it on a cartridge or in your emulator.** These are made for any Game Boy Color: [the lakeside walk](scenes/lakeside-walk/lakeside-walk.gbc),
-   [be the firefly](scenes/firefly/firefly.gbc) and [the turning island](scenes/turning-island/turning-island.gbc) (4 MB each), [sunset by the lake](baked/sunset-water/sunset.gbc) (1 MB) and [lanterns by a pond](baked/pond/pond.gbc) (256 KB). Writing one to a rewritable cartridge replaces the game on it
-   and may erase its save. [All scenes](scenes/README.md), or [all the cartridges in one small zip](scenes/lamplit-cartridges.zip) (8 MB)
-3. **Make your own.** [Open the scene maker](https://locke-explorations.github.io/lamplit/maker.html), load a picture, tap it to hang lamps, tap the water in it to give it waves, and press **Make the cartridge**. You get a cartridge file for any Game Boy Color, and the
-   parts to put the scene in a game you're writing, in C or assembly. [The guide](baked/README.md)
-   Making your game in **GB Studio**? The maker also gives you a plugin, no code needed. [The clicks](baked/player/gbstudio/README.md)
-4. **Light a game you're writing.** Open your game in [the light editor](https://locke-explorations.github.io/lamplit/kit/editor.html), click a lamp, click a wall, and add the few lines it gives you. The light moves with the
-   game, on a console or an emulator with the light part. [The guide](kit/README.md)
-5. **For the brave: see the live light on your own ModRetro Chromatic.** [Five steps with pictures](chromatic/README.md), a small download and a Mac. Nothing is installed on the console, and it's gone again when you switch off and unplug. [What that is](#the-live-light)
+1. **Play.** [Open the player](https://locke-explorations.github.io/lamplit/play.html) and pick one of twelve scenes. It works on mobile.
+2. **Put one on a cartridge, or in your emulator.** These are made for any Game Boy Color: [the lakeside walk](scenes/lakeside-walk/lakeside-walk.gbc),
+   [be the firefly](scenes/firefly/firefly.gbc) and [the turning island](scenes/turning-island/turning-island.gbc) (4 MB each), [sunset by the lake](baked/sunset-water/sunset.gbc) (1 MB) and [lanterns by a pond](baked/pond/pond.gbc) (256 KB).
+   Writing one to a rewritable cartridge replaces the game on it and may erase its save. [See all scenes](scenes/README.md), or [get all the cartridges in one zip](scenes/lamplit-cartridges.zip) (8 MB).
+3. **Make your own.** Open [the scene maker](https://locke-explorations.github.io/lamplit/maker.html), load a picture, tap it to hang lamps, tap the water to give it waves, and press **Make the cartridge**. You also get the parts to use the scene in your own game:
+   as a [GB Studio plugin](baked/player/gbstudio/README.md), or [in C or assembly](baked/README.md).
+4. **Light a game you're writing.** Open it in [the light editor](https://locke-explorations.github.io/lamplit/kit/editor.html), click a lamp, click a wall, and add the few lines it gives you. [The guide has your first lamp in nine steps](kit/README.md#your-first-lamp).
+5. **See the live light on your own Chromatic.** [Five steps with pictures](chromatic/README.md), a small download and a Mac. It runs its own small demo, not your cartridges. Nothing is installed on the console, and it's gone when you switch off and unplug.
 
-**Want all of it on your computer?** Press **Code**, then **Download ZIP** (about 150 MB, most of it films), and unpack it. `play.html`, `maker.html` and `kit/editor.html` open from there in a browser on a computer, also offline.
-Keep the folder `play/` beside `play.html`, the larger scenes are in it.
+> [!WARNING]
+> **Before step 5: switch the console off, then remove the cartridge.** With one in, its game and its save may be lost.
+> To undo the demo, switch off, unplug the USB cable, wait a few seconds, switch on.
 
-## Two kinds of light
+## Baked light, for any Game Boy Color
 
-| | Baked light | Live light |
-|---|---|---|
-| **Made for** | Any Game Boy Color | A ModRetro Chromatic with **a part added to its chip**, or an emulator with that part |
-| **How it looks** | Rich colors, with small dots and squares where the light fades | Better: much smoother |
-| **How** | A computer works the light out ahead of time. The cartridge shows it with ordinary tiles and colors | The added part works the light out while you play. In simulation it finishes 30 times a second |
-| **What can change** | In a scene from the maker, up to 4 lamps switch, dim and flicker, and water moves in real waves. The view doesn't scroll, and the lamps stay where they are. The lakeside walk scrolls, but it was built by hand for that one place and fills 4 MB | Everything, also what nobody planned. Lamps move, the view scrolls, and shadows follow |
-| **What it costs a game** | For a scene from the maker 6 KB, and 2.3 KB for each state of the light. While it's on the screen, a third of the processor is left, or two thirds in a lighter version. At most 4 sprites side by side on a line, or 6 with a switch in assembly | About 300 bytes, and almost no processor time |
-| **On a real console** | One scene, an earlier build of the plain sunset, on one unmodified Chromatic. Not yet on a Game Boy Color made by Nintendo | One Chromatic so far, with a small game built into the chip. Not with a cartridge yet |
-| **Start here** | [The scene maker](https://locke-explorations.github.io/lamplit/maker.html) and [its guide](baked/README.md) | [The light editor](https://locke-explorations.github.io/lamplit/kit/editor.html) and [its guide](kit/README.md) |
-
-The baked light builds on **hi-color**, a trick Game Boy developers have used since about 1999, by Icarus Productions, Jeff Frohwein and Glen Cook, kept alive by bbbbbr's
-[png2hicolorgb](https://github.com/bbbbbr/png2hicolorgb). What we added: you hang lamps in a drawing, and the player can switch and mix them. The tiles never say how bright a dot is, only which of four colors it takes. So when the light changes, only colors change, about 70,000 of them a second. [Who did what before us](EARLIER-WORK.md)
-
-## The live light
-
-This is the look the baked light reaches for. The sun shines through the leaves, a trunk throws a shadow that slides over the lake as you walk past, and every firefly lights the grass
-around it. Below, the sun breaks through pink clouds, and at the end a burning meteor breaks apart over the lake. The game only says what glows. Nobody drew that light.
+These are four ordinary cartridges, filmed in an emulator.
 
 <p align="center">
-<img src="media/lakeside-night.gif" width="98%" alt="The same scene twice. On the left flat colors. On the right the moon shines on dark trees, the sun rises in a pink sky, then a burning meteor falls, lights up trees and water, and its pieces drop into the lake">
+<picture><source media="(prefers-reduced-motion: reduce)" srcset="media/turning-island-still.webp"><img src="media/turning-island.webp" width="49%" alt="A small island turns on the water while a year passes: autumn trees at sunset, snow and lit windows at night, blossom at sunrise, green summer"></picture>
+<picture><source media="(prefers-reduced-motion: reduce)" srcset="media/sunset-wind-still.webp"><img src="media/sunset-wind.webp" width="49%" alt="The sun sets behind trees by a lake. The leaves sway in the wind, a stone skips across the water, and the sky turns pink"></picture>
+<picture><source media="(prefers-reduced-motion: reduce)" srcset="media/pond-still.webp"><img src="media/pond.webp" width="49%" alt="Three lanterns, amber, blue and rose, hang around a round pond in autumn. Their light shimmers in the water, and a small walker switches them on and off"></picture>
+<picture><source media="(prefers-reduced-motion: reduce)" srcset="media/light-creature-still.webp"><img src="media/light-creature.webp" width="49%" alt="A round creature of light swims over a lake at dusk. The trees glow as it passes"></picture>
 </p>
 
-*Filmed in an emulator. [The whole night with music](media/lakeside-night.mp4), 30 seconds. This scene has also run on a real Chromatic.* [Play it in your browser](https://locke-explorations.github.io/lamplit/play.html#lakeside-night).
+- **[The turning island](scenes/turning-island/README.md):** one year in one day. You turn it with the arrows. Three times as fast here.
+- **[Sunset in the wind](scenes/sunset-wind/README.md):** the leaves move like a real apple branch, measured in a film. A skips a stone. A little faster here.
+- **[Lanterns by a pond](baked/README.md):** made with the scene maker, from one drawing and three lanterns. A and B switch them.
+- **[The creature of light](scenes/light-creature/README.md):** not an animation. The Game Boy works it out live. Press A to bite a piece out of it, and it grows back.
 
-A game says which of its colors glow and which block light. The part does the rest. A console without it ignores the few extra bytes, so the same cartridge plays on every Game Boy Color, just without the light.
+A computer works the light out beforehand, for every state of the lamps. The cartridge then shows it with **hi-color**, a trick that Game Boy developers have used since about 1999, by Icarus Productions, Jeff Frohwein and Glen Cook, kept alive by bbbbbr's
+[png2hicolorgb](https://github.com/bbbbbr/png2hicolorgb). What we added: all states share one set of tiles, so changing the light means only reading other colors, about 70,000 palette entries a second, written between the lines of the picture.
 
-**Put it in your game:** open the game in [the light editor](https://locke-explorations.github.io/lamplit/kit/editor.html), click what should glow and what should block light, and copy the lines it gives you, for C with GBDK or
-assembly with RGBDS.
+**What it costs a game:** for a scene from the maker 6 KB, and 2.3 KB for each state of the light. While it's on the screen, a third of the processor is left, or two thirds in a lighter version. The view doesn't scroll, and at most 4 sprites fit side by side on a line, or 6 with a switch in assembly.
 
-**See it on a ModRetro Chromatic.** [Five steps with pictures](chromatic/README.md): a small download, a Mac, about five minutes. It's an experiment, and nothing is installed on the console. It runs its own small demo, not your cartridges.
+### How close does it get to the live light?
 
-- **To undo it:** switch the console off, unplug the USB cable, wait a few seconds, switch it on. The file is loaded for the moment only and forgets itself without power.
-- **Switch off, then remove the cartridge.** With one in, its game and its save may be lost.
-- The download holds one small game, the night by the lake with its sunrise and meteor. It doesn't play cartridges. It is exactly the file that ran on a real console.
+<p align="center">
+<picture><source media="(prefers-reduced-motion: reduce)" srcset="media/lakeside-walk-still.webp"><img src="media/lakeside-walk.webp" width="98%" alt="The same walk along a lake, twice, through sunset and a pink sky. On the right the light is smooth. On the left it is almost the same, with small dots and squares in the sky"></picture>
+</p>
+
+[The lakeside walk](scenes/lakeside-walk/README.md) scrolls through a day and a night on an ordinary cartridge. It was built by hand for this one place and fills 4 MB. Both sides are filmed in an emulator, at twice the speed.
+
+## Live light, in the chip
+
+The sun shines through the leaves, a trunk throws a shadow that slides over the lake as you walk past, and every firefly lights the grass around it. A game only says which of its colors glow and which block light.
+A console without the light part ignores those few extra bytes, so the same cartridge plays on every Game Boy Color.
+
+[Play the scene from the top of this page](https://locke-explorations.github.io/lamplit/play.html#lakeside-night) and press Select to switch the light off and on.
+
+```mermaid
+flowchart LR
+  subgraph live["LIVE: in the FPGA, while you play"]
+    direction LR
+    A["Picture unit (PPU):<br/>15-bit color and palette<br/>index of every pixel"] --> B["Light table:<br/>how much it glows,<br/>how much it blocks"] --> C["Holographic Radiance<br/>Cascades on an<br/>80×72 grid"] --> D["Every pixel times its light,<br/>18-bit color to the screen"]
+  end
+  subgraph baked["BAKED: on a computer beforehand, then on any Game Boy Color"]
+    direction LR
+    E["Your picture<br/>and its lamps"] --> F["Light for every<br/>state of the lamps"] --> G["Halftoning by<br/>direct binary search"] --> H["One set of tiles,<br/>one set of colors<br/>for each state"] --> I["New palettes between<br/>the lines (hi-color)"]
+  end
+```
+
+<details>
+<summary><b>The whole hardware interface: two registers</b></summary>
+
+`$FF78` picks an address in the light table, `$FF79` writes a byte there and moves on. Both are unused on an ordinary Game Boy Color and read `$FF` there. That is also how a game finds out whether the light part is there.
+
+```asm
+    ldh a, [$FF78]
+    cp $4C              ; is the light part there?
+    jr nz, .ordinary    ; no: keep your normal night colors
+    ld a, $80           ; one mark for each of the 64 colors, then ambient light, then the switch
+    ldh [$FF78], a
+    ld hl, LightTable
+    ld b, 68
+.next
+    ld a, [hl+]
+    ldh [$FF79], a
+    dec b
+    jr nz, .next
+.ordinary
+```
+
+In C with GBDK it's one call from the kit, `light_set(&my_light);`. The light editor writes the table.
+[SPEC.md](SPEC.md) has every detail, for emulator and FPGA authors.
+
+</details>
+
+### FPGA build and verification
+
+| | Result | How we know |
+|---|---|---|
+| **Chip** | Gowin GW5A-25, in a ModRetro Chromatic | [Ran on one console](TESTED.md#has-it-run-on-a-real-chromatic) |
+| **Lookup tables** | 76% | Finished layout, without USB |
+| **Block memory** | 56 of 56 blocks | Finished layout |
+| **Game Boy clock** | 17.75 MHz, needs 16.84 | Layout tool's estimate |
+| **Light and memory clock** | 77.3 MHz, needs 67.3 | Layout tool's estimate |
+| **Time for one light picture** | 29.8 ms at most, has 33.5 (two frames) | Simulated |
+| **Pictures with a wrong pixel** | 0 of 8,475 | RTL simulation against [a bit-exact model](chip/engine/uc.h) |
+
+It's an RTL core between the Game Boy's picture unit and the LCD, built with free tools only: yosys, nextpnr and Apicula. [The source and how to build it](chip/README.md), and [two faults that only the real console could show](chip/README.md#two-faults-only-the-console-could-show).
+Its limits: the light has an 80×72 grid for the 160×144 screen, it doesn't bounce off things, and it's 50 to 67 ms behind the game.
 
 ## What was tested, and what wasn't
 
-- **Seen on a real Chromatic:** the first Lakeside with the live light. It glows, trees block the light, the game and the buttons work. The night with the sunrise and the meteor, the one in the download, has run there too.
-- **Seen on a real, unmodified Chromatic:** [the plain sunset](baked/sunset/README.md), from a rewritable cartridge. That was an earlier build.
-- **Only in emulators or simulated:** everything else here, also every film and picture.
-- **Not tested:** a second console of either kind, the other baked scenes on a console, a Game Boy Color made by Nintendo, cartridge games with the live light on a console, hours of play.
+| | On a real console | In emulators or simulation |
+|---|---|---|
+| **Live light** | One Chromatic, with a small game built into the chip. The glow, the shadows, the game and its buttons work | Everything here, picture by picture |
+| **Baked light** | One unmodified Chromatic, with an earlier build of [the plain sunset](baked/sunset/README.md) on a rewritable cartridge | Everything here, in several emulators |
+| **Not tested** | A Game Boy Color made by Nintendo, a second Chromatic, cartridge games with the live light, hours of play | |
 
 [TESTED.md](TESTED.md) has every claim with how it was checked.
 
 ## Help wanted
 
-The light works. It glows on a real console, and we'd love your help to make it something everyone can use. Know chips? No engineer has looked at this one yet, so you'd be the first.
+The light works and glows on a real console. We'd love your help to make it something everyone can use. Beginners are welcome.
 
-- **An easy installer for the Chromatic demo:** an app to double-click, or a web page, instead of a line in Terminal.
-- **Windows and Linux:** nobody has tried the demo from there.
-- **More consoles:** try [a cartridge](scenes/README.md) or [the demo](chromatic/README.md) on yours, a Game Boy Color made by Nintendo most of all, and tell us what you see.
-- **Real games:** light one up, [with live light](kit/README.md) or [on an ordinary cartridge](baked/README.md).
-- **Corrections:** what's wrong, and who did it before us.
+- **[Try a cartridge on a Game Boy Color made by Nintendo](https://github.com/locke-explorations/lamplit/issues/2),** and tell us what you see.
+- **[Try the demo from Linux or Windows](https://github.com/locke-explorations/lamplit/issues/3).** So far it's only been loaded from a Mac.
+- **[Make an easy installer](https://github.com/locke-explorations/lamplit/issues/4)** for the Chromatic demo: an app or a web page instead of a line in Terminal.
+- **[Light up a real game](https://github.com/locke-explorations/lamplit/issues/5),** with live light or on an ordinary cartridge.
+- **[Read the chip design with an expert's eye](https://github.com/locke-explorations/lamplit/issues/6).** No engineer has reviewed it yet.
+- **Correct us:** what's wrong, and [who did it before us](EARLIER-WORK.md).
 
-[Where to start with each of these](CONTRIBUTING.md). Beginners are welcome.
+[CONTRIBUTING.md](CONTRIBUTING.md) says where to start with each of these.
 
 ## Look inside
 
@@ -114,30 +166,34 @@ The light works. It glows on a real console, and we'd love your help to make it 
 | See every scene, with its source | [`scenes/`](scenes/README.md) |
 | Bake light with your own script, or into your game | [`baked/`](baked/README.md) |
 | Put a glowing scene in a GB Studio game | [`baked/player/gbstudio/`](baked/player/gbstudio/README.md) |
-| Use the music, or write some | [`music/`](music/README.md) |
 | Add the live light to a game | [`kit/`](kit/README.md) |
-| Add it to an emulator | [`emulator/`](emulator/README.md) |
+| Add it to an emulator or another FPGA | [`SPEC.md`](SPEC.md), then [`emulator/`](emulator/README.md) |
 | Read or build the chip part | [`chip/`](chip/README.md) |
+| Use the music, or write some | [`music/`](music/README.md) |
 | Watch films | [`media/`](media/README.md) |
-| See who did something like this before | [EARLIER-WORK.md](EARLIER-WORK.md) |
+| Know what may come next | [ROADMAP.md](ROADMAP.md) |
+
+**Want all of it on your computer?** Press **Code**, then **Download ZIP** (about 150 MB, most of it films), and unpack it. `play.html`, `maker.html` and `kit/editor.html` open from there and work offline. Keep the folder `play/` beside `play.html`.
+
+## Standing on
 
 The live light uses [Holographic Radiance Cascades](https://arxiv.org/abs/2505.02041) by Rouli Freeman, Alexander Sannikov and Adrian Margel (2025). It builds long rays of light out of
 short ones, so the cost depends on the size of the picture and not on how many lights are in it. The baked scenes place their dots with a method by
 [Mostafa Analoui and Jan P. Allebach](https://doi.org/10.1117/12.135959) (1992). The moon's path on the water has the shape Charles Cox and Walter Munk
 [measured on the sea](https://doi.org/10.1364/JOSA.44.000838) (1954).
 
-## Made with AI
+[CREDITS.md](CREDITS.md) names everyone else this is built on: ModRetro, the MiSTer Game Boy core's authors, ChromatiX, SameBoy, GBDK, and more.
 
-The design, the code, the art, the music and these pages were made with Anthropic's Claude Opus 5.6, directed by [@locke-explorations](https://github.com/locke-explorations).
-OpenAI's Astra 6.3 reviewed the code, the download and these pages, and its findings led to fixes. No engineer has reviewed the chip design. If you find something wrong, please open an issue.
+**Made with AI.** The design, the code, the art, the music and these pages were made with Anthropic's Claude Opus 5.6, directed by [@locke-explorations](https://github.com/locke-explorations).
+OpenAI's GPT-6.3 Astra reviewed the code, the download and these pages, and its findings led to fixes. If you find something wrong, please open an issue.
 
-## Credits and license
+## License
 
-[CREDITS.md](CREDITS.md) names everyone this stands on: ModRetro, the MiSTer Game Boy core's authors, ChromatiX, SameBoy, GBDK, and more.
+| | License | What it covers |
+|---|---|---|
+| **What goes into your game,** including games you sell | **MIT** | The scene maker and its player in [`baked/`](baked/LICENSE), the [light kit](kit/LICENSE), the [music](music/LICENSE), the light for emulators in [`emulator/`](emulator/LICENSE), and [the specification](SPEC.md) |
+| **Our finished scenes, and the chip** | **GPL-3.0** | [`scenes/`](scenes/README.md), [`chip/`](chip/README.md), and three things inside the MIT folders: `baked/sunset/`, `baked/sunset-water/` and `emulator/tests/` |
 
-- **What goes into your game** is under the MIT license, also for games you sell: the maker and its code in [`baked/`](baked/LICENSE), [`kit/`](kit/LICENSE), [`music/`](music/LICENSE), and the emulator's light in
-  [`emulator/`](emulator/LICENSE).
-- **Everything else** is under the [GPL-3.0](LICENSE): the finished scenes, so that changed copies stay open too, and the chip side, because it changes GPL code.
-- A few parts keep other licenses, uCity and its film among them. The credits list them.
+A few parts by others keep their own licenses, uCity and its film among them. [CREDITS.md](CREDITS.md) lists them, and [REUSE.toml](REUSE.toml) says it for every file in a form that tools can read.
 
 *Unofficial. Game Boy is a trademark of Nintendo. ModRetro and Chromatic are trademarks of ModRetro. This project isn't made, supported or endorsed by either.*

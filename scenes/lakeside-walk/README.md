@@ -4,7 +4,7 @@ The [lakeside with the live light](../lakeside-day/README.md), rebuilt so that i
 dusk, a moonlit night with fireflies, and sunrise. The sun shines past the trees, the big trunk throws its shadow, and leaves and grass light up as you pass. It runs at
 60 pictures a second from an ordinary 4 MB cartridge (MBC5).
 
-![The same walk with the live light on the right and as an ordinary cartridge on the left](../../media/lakeside-walk.gif)
+<picture><source media="(prefers-reduced-motion: reduce)" srcset="../../media/lakeside-walk-still.webp"><img src="../../media/lakeside-walk.webp" alt="The same walk with the live light on the right and as an ordinary cartridge on the left"></picture>
 
 *Filmed in the emulator, at twice the speed. Left: this cartridge. Right: the live light. [The whole day with music](../../media/lakeside-walk.mp4), 90 seconds.*
 

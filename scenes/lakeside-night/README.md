@@ -3,9 +3,9 @@
 The [lakeside walk that glowed on a real Chromatic](../lakeside/README.md), taken further, in half a minute. The moon comes up over the fireflies, the sun breaks out on the music's first drop, the walk goes on through pink and golden light, and
 on the second drop a burning meteor hits the lake. It breaks into pieces that fly over the water, splash down and burn on, and all of it shows in the lake. Then the moon rises again.
 
-![The moon, the sunrise and the meteor, twice, without the light and with it](../../media/lakeside-night.gif)
+<picture><source media="(prefers-reduced-motion: reduce)" srcset="../../media/lakeside-night-still.webp"><img src="../../media/lakeside-night.webp" alt="The moon, the sunrise and the meteor, twice, without the light and with it"></picture>
 
-*Filmed in the emulator, parts of it, a little faster than it plays. Left: any Game Boy Color. Right: with the light part. [The whole night with music](../../media/lakeside-night.mp4), 30 seconds.*
+*From the emulator, a part of it, at its real speed. Left: any Game Boy Color. Right: with the light part. [The whole night with music](../../media/lakeside-night.mp4), 30 seconds.*
 
 **[Play it now](https://locke-explorations.github.io/lamplit/play.html#lakeside-night)** in your browser.
 

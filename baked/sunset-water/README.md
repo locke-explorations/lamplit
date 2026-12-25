@@ -1,8 +1,8 @@
 # The sunset with living water
 
-<img src="../../media/sunset.gif" width="60%" alt="The sun sets behind trees by a lake, a stone skips over the water, then the moon rises and its light glitters on the waves">
+<picture><source media="(prefers-reduced-motion: reduce)" srcset="../../media/sunset-still.webp"><img src="../../media/sunset.webp" width="60%" alt="The sun sets behind trees by a lake, a stone skips over the water, then the moon rises and its light glitters on the waves"></picture>
 
-*Filmed in an emulator, two and a half times as fast. [Longer film with music](../../media/sunset.mp4)*
+*From an emulator, at its real speed. [Longer film with music](../../media/sunset.mp4)*
 
 `sunset.gbc` is one day and one night by a lake, for any Game Boy Color, in 1 MB. **Press A to skip a stone.** Real waves spread from every touch and bend the mirrored picture. Leaves that land on the water leave rings too. Up and down move the hour, B speeds up time while you hold it. Select switches the music off and on, Start is pause, and all four buttons together begin again. A [title](../../scenes/title/README.md) shows these buttons for four seconds, and any button skips it. Left alone, a day takes 90 seconds.
 

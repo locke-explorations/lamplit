@@ -3,9 +3,9 @@
 The [lakeside walk that glowed on a real Chromatic](../lakeside/README.md), taken further. This one hasn't been on a console yet. Same lake, trees and trunk. New: for a short moment around sunset and sunrise the clouds catch
 the light, the whole sky turns pink, peach and lavender, and sun rays come past the clouds. After that comes a clear blue dusk. The day runs by itself, and it has music.
 
-![The new lakeside twice, without the light and with it](../../media/lakeside-day.gif)
+<picture><source media="(prefers-reduced-motion: reduce)" srcset="../../media/lakeside-day-still.webp"><img src="../../media/lakeside-day.webp" alt="The new lakeside twice, without the light and with it"></picture>
 
-*Filmed in the emulator, at twice the speed. Left: any Game Boy Color. Right: with the light part. [The whole day with music](../../media/lakeside-day.mp4), 90 seconds.*
+*From the emulator, 14 times as fast. Left: any Game Boy Color. Right: with the light part. [The whole day with music](../../media/lakeside-day.mp4), 90 seconds.*
 
 **No light part?** [The lakeside walk](../lakeside-walk/README.md) is this place, rebuilt for any Game Boy Color.
 
