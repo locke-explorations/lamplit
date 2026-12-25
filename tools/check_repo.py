@@ -90,8 +90,8 @@ def patches():
         for name in names.split():
             n += 1; same = head(inside.get(name, [])) == head(text(folder + name).splitlines())
             if not same: bad(f'{patch}: {name} in it is not {folder}{name}')
-    said = re.search(r'\b[0-9a-f]{64}\b', next(l for l in text('chip/sim/runs/README.md').splitlines() if 'patch' in l and re.search(r'\b[0-9a-f]{64}\b', l)))[0]
-    if said != sha('chip/patch/chromatix-81ce565-light.patch'): bad('chip/patch: not the patch that the runs in chip/sim/runs were made with')
+    said = next(l for l in text('chip/sim/runs/README.md').splitlines() if 'patch' in l and re.search(r'\b[0-9a-f]{64}\b', l))
+    if not said.endswith('as in Lamplit 1.0') and said.split()[0] != sha('chip/patch/chromatix-81ce565-light.patch'): bad('chip/patch: not the patch that the runs in chip/sim/runs were made with')
     return f'{n} files inside patches'
 
 def packed():

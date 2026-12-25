@@ -54,8 +54,8 @@ The script for Macs stays, for people who want to read what they run.
 
 Collected for the next time a chip file is built. The file in the download stays as it is: it is the one that was checked, and it is known to run.
 
-- The three ambient values start at 0 after a reset, like the light's switch. Today they keep what they had. No game here notices, because all of them write the values first.
-- The link to the Game Boy core takes over a pixel only when it is new, instead of all the time. Both are right with the console's clocks. The new form is easier to check.
+- Done in the source, not built: the three ambient values start at 0 after a reset, like the light's switch. In the file in the download they keep what they had. No game here notices, because all of them write the values first.
+- Done in the source, not built: the link to the Game Boy core takes over a pixel only when it is new, instead of all the time. Both are right with the console's clocks. The new form is easier to check.
 - A memory test that fails stops, instead of starting again and again.
 - Every new file gets the full safety check before it goes near a console, and its own checksum.
 

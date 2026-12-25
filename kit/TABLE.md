@@ -41,7 +41,7 @@ A game that needs one set of marks writes 68 bytes from `$80`:
 
 **Three rules**
 
-- **Write everything before you switch the light on:** all 64 marks from `$80` to `$BF`, the three ambient values, and `$C3` last. The console doesn't clear the marks and ambient values at a reset,
+- **Write everything before you switch the light on:** all 64 marks from `$80` to `$BF`, the three ambient values, and `$C3` last. The console may not clear the marks and ambient values at a reset,
   so whatever you leave out may still hold what the last game wrote. The loop above has the right order. If you use the second set, write `$40` to `$7F` before that too.
 - **No waiting between two writes,** in double speed either. The chip needs at most 5 of its clocks for a mark, and two writes are at least 32 apart.
 - **Attribute bit 4 is free only in a Game Boy Color game.** There the console ignores it, for tiles and sprites. An original Game Boy, and a Game Boy Color that runs an original Game Boy game,
