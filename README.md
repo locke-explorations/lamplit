@@ -18,17 +18,16 @@
 One game, one moment, three times: on a real ModRetro Chromatic with our light in its chip, and in an emulator without and with it. Nobody drew that glow. The chip works it out while you play.
 A phone filmed the console, and phones make its colors bluer than they are. [The whole film, with sound](media/on-a-real-chromatic.mp4) (30 seconds)
 
-## Pick your light
+## Pick your way in
 
-| Any Game Boy Color, and GB Studio | ModRetro Chromatic, and emulators |
-|---|---|
-| **Baked light** | **Live light** |
-| An ordinary cartridge. Nothing is added to the console | A light engine in the console's FPGA. In simulation it finishes a new light picture 30 times a second |
-| Hang lamps in a picture, in your browser, and get a cartridge file. No code | Say which colors glow and which block light. Everything else happens by itself |
-| Lamps switch, dim and flicker, water moves. The lamps stay where they are | Everything moves: lamps, walls, shadows, the view |
-| A plugin for **GB Studio**, and code for C and assembly | About 300 bytes in your game, and almost no processor time |
-| MIT license, including commercial games | MIT license for the code in your game, GPL-3.0 for the chip |
-| **[Open the scene maker](https://locke-explorations.github.io/lamplit/maker.html)** · [Guide](baked/README.md) · [GB Studio](baked/player/gbstudio/README.md) | **[Open the light editor](https://locke-explorations.github.io/lamplit/kit/editor.html)** · [Guide](kit/README.md) · [On a Chromatic](chromatic/README.md) |
+**Just play.** Twelve scenes in your browser, on a computer or a phone. Seven of them are ordinary cartridges, for an emulator or a rewritable cartridge.<br>
+**[▶ Play](https://locke-explorations.github.io/lamplit/play.html)** · [All scenes](scenes/README.md)
+
+**Make a scene or a game, for any Game Boy Color.** Hang lamps in a picture and get a cartridge file, in your browser, without code. The light is *baked*: lamps switch, dim and flicker and water moves, but the lamps stay where they are. There is a plugin for GB Studio, and code for C and assembly. MIT license, including commercial games.<br>
+**[Open the scene maker](https://locke-explorations.github.io/lamplit/maker.html)** · **[GB Studio starter kit](https://github.com/locke-explorations/lamplit/raw/main/baked/player/gbstudio/lamplit-gb-studio-starter-1.1.0.zip)** (0.2 MB) · [Guide](baked/README.md)
+
+**Explore the live light, an experiment for the ModRetro Chromatic and emulators.** Say which colors glow and which block light, and an engine in the console's FPGA does the rest. Everything can move: lamps, walls, shadows, the view. In simulation it finishes 30 light pictures a second. It takes about 300 bytes in your game and almost no processor time. MIT license for the code in your game, GPL-3.0 for the chip.<br>
+**[Open the light editor](https://locke-explorations.github.io/lamplit/kit/editor.html)** · [Guide](kit/README.md) · [On a Chromatic](chromatic/README.md)
 
 ## Start here
 
@@ -39,7 +38,7 @@ Playing, making a scene and lighting a game all work in your browser, with nothi
    [be the firefly](scenes/firefly/firefly.gbc) and [the turning island](scenes/turning-island/turning-island.gbc) (4 MB each), [sunset by the lake](baked/sunset-water/sunset.gbc) (1 MB) and [lanterns by a pond](baked/pond/pond.gbc) (256 KB).
    Writing one to a rewritable cartridge replaces the game on it and may erase its save. [See all scenes](scenes/README.md), or [get all the cartridges in one zip](scenes/lamplit-cartridges.zip) (8 MB).
 3. **Make your own.** Open [the scene maker](https://locke-explorations.github.io/lamplit/maker.html), load a picture, tap it to hang lamps, tap the water to give it waves, and press **Make the cartridge**. You also get the parts to use the scene in your own game:
-   as a [GB Studio plugin](baked/player/gbstudio/README.md), or [in C or assembly](baked/README.md).
+   as a [GB Studio plugin](baked/player/gbstudio/README.md), or [in C or assembly](baked/README.md). New to this? The [GB Studio starter kit](https://github.com/locke-explorations/lamplit/raw/main/baked/player/gbstudio/lamplit-gb-studio-starter-1.1.0.zip) is a small finished game to take apart.
 4. **Light a game you're writing.** Open it in [the light editor](https://locke-explorations.github.io/lamplit/kit/editor.html), click a lamp, click a wall, and add the few lines it gives you. [The guide has your first lamp in nine steps](kit/README.md#your-first-lamp).
 5. **See the live light on your own Chromatic.** [Five steps with pictures](chromatic/README.md), a small download and a Mac. It runs its own small demo, not your cartridges. Nothing is installed on the console, and it's gone when you switch off and unplug.
 
@@ -71,10 +70,10 @@ A computer works the light out beforehand, for every state of the lamps. The car
 ### How close does it get to the live light?
 
 <p align="center">
-<picture><source media="(prefers-reduced-motion: reduce)" srcset="media/lakeside-walk-still.webp"><img src="media/lakeside-walk.webp" width="98%" alt="The same walk along a lake, twice, through sunset and a pink sky. On the right the light is smooth. On the left it is almost the same, with small dots and squares in the sky"></picture>
+<a href="media/lakeside-walk.mp4"><img src="media/lakeside-walk-still.webp" width="98%" alt="The same place on a walk along a lake, twice, under a pink sky. On the right the light is smooth. On the left it is almost the same, with small dots and squares in the sky"></a>
 </p>
 
-[The lakeside walk](scenes/lakeside-walk/README.md) scrolls through a day and a night on an ordinary cartridge. It was built by hand for this one place and fills 4 MB. Both sides are filmed in an emulator, at twice the speed.
+[The lakeside walk](scenes/lakeside-walk/README.md) scrolls through a day and a night on an ordinary cartridge. It was built by hand for this one place and fills 4 MB. [Watch both move](media/lakeside-walk.mp4) (90 seconds, in an emulator).
 
 ## Live light, in the chip
 
@@ -173,7 +172,7 @@ The light works and glows on a real console. We'd love your help to make it some
 | Watch films | [`media/`](media/README.md) |
 | Know what may come next | [ROADMAP.md](ROADMAP.md) |
 
-**Want all of it on your computer?** Press **Code**, then **Download ZIP** (about 150 MB, most of it films), and unpack it. `play.html`, `maker.html` and `kit/editor.html` open from there and work offline. Keep the folder `play/` beside `play.html`.
+**Want all of it on your computer?** To make a game you don't need it, the starter kit above is enough. Otherwise press **Code**, then **Download ZIP** (about 150 MB, most of it films), and unpack it. `play.html`, `maker.html` and `kit/editor.html` open from there and work offline. Keep the folder `play/` beside `play.html`.
 
 ## Standing on
 
