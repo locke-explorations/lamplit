@@ -21,12 +21,18 @@ back() {
 }
 
 # runs the loader, keeps its words in $told and ends it if it hangs. ask <seconds> <what the loader should do>
+# It runs inside the temporary folder and gets the file's bare name: the loader repeats that name, and a folder called "mirror" would look like an error
 ask() {
     limit=$1; shift
-    openFPGALoader "$@" > "$tmp/told" 2>&1 < /dev/null & loader=$!
+    (cd "$tmp" && exec openFPGALoader "$@") > "$tmp/told" 2>&1 < /dev/null & loader=$!
     while kill -0 "$loader" 2>/dev/null && [ "$limit" -gt 0 ]; do sleep 1; limit=$((limit - 1)); done
-    kill -9 "$loader" 2>/dev/null
-    wait "$loader" 2>/dev/null; code=$?
+    hung=
+    if kill -0 "$loader" 2>/dev/null; then
+        hung=yes; kill -TERM "$loader" 2>/dev/null; sleep 1
+        kill -0 "$loader" 2>/dev/null && kill -9 "$loader" 2>/dev/null
+    fi
+    wait "$loader" 2>/dev/null; code=$?; loader=
+    [ -z "$hung" ] || code=124
     told=$(cat "$tmp/told")
 }
 
@@ -35,7 +41,7 @@ PATH=$PATH:/opt/homebrew/bin:/usr/local/bin
 tmp=$(mktemp -d) || stop "I can't make a temporary folder."
 trap 'rm -f "$tmp/told" "$tmp/$FILE"; rmdir "$tmp"' EXIT
 loader=
-trap 'kill -9 $loader 2>/dev/null; say "" "STOPPED, because you asked. The screen may stay dark until you go back to normal."; back; exit 1' HUP INT TERM
+trap '[ -n "$loader" ] && kill -9 "$loader" 2>/dev/null; say "" "STOPPED, because you asked. The screen may stay dark until you go back to normal."; back; exit 1' HUP INT TERM
 
 say "The light demo for the ModRetro Chromatic" \
     "An unofficial experiment, at your own risk. It is gone when the power is." ""
@@ -49,7 +55,9 @@ esac
 # the file: exactly the one that was checked. A copy of its own, so that nothing can change it between the check and the load
 [ -r "$FILE" ] || stop "I can't read $FILE. It has to be in the same folder as this script. If your Mac asked whether Terminal may open that folder, say OK and start again."
 cp "$FILE" "$tmp/$FILE" || stop "I can't copy $FILE. Is the disk full?"
-if command -v shasum >/dev/null 2>&1; then got=$(shasum -a 256 < "$tmp/$FILE"); else got=$(sha256sum < "$tmp/$FILE"); fi
+if command -v shasum >/dev/null 2>&1; then got=$(shasum -a 256 < "$tmp/$FILE")
+elif command -v sha256sum >/dev/null 2>&1; then got=$(sha256sum < "$tmp/$FILE")
+else stop "Neither shasum nor sha256sum is installed, so I can't check $FILE."; fi
 [ "${got%% *}" = "$SUM" ] || stop "$FILE isn't the file that was checked. It may be damaged. Download it again."
 say "OK  $FILE is the file that was checked."
 
@@ -79,7 +87,7 @@ ask 20 --cable gwu2x --detect
 say "$told" | grep -q 'model *GW5A-25' || stop "Something answered, but it doesn't have a Chromatic's chip."
 say "" "OK  A chip like the Chromatic's answered. Loading takes a few seconds." ""
 
-ask 120 --cable gwu2x --write-sram "$tmp/$FILE"
+ask 120 --cable gwu2x --write-sram "$FILE"
 say "$told"
 # the loader can end without an error although the load went wrong, so look at its words too: the last DONE is the chip's own answer
 case $code$told in

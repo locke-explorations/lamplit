@@ -14,13 +14,15 @@ case "$*" in
     exit 0 ;;
   "--cable gwu2x --write-sram "*.fs)
     [ "$TROUBLE" = stuck ] && exec sleep 1000
+    [ "$TROUBLE" = stubborn ] && { trap '' TERM; exec sleep 1000; }
     echo "loaded $(sum < "${@: -1}" | cut -c1-64)" >> "$CALLS"
-    printf 'write to ram\nUser requested: 6000000 real frequency is 6000000\nParse file Parse demo.fs: \nDone\nDONE\n'
+    printf 'write to ram\nUser requested: 6000000 real frequency is 6000000\nParse file Parse %s: \nDone\nDONE\n' "${@: -1}"
     [ "$TROUBLE" = parseonly ] && exit 0
     printf 'Erase SRAM '
     [ "$TROUBLE" = erase ] && { echo FAIL >&2; exit 0; }
     [ "$TROUBLE" = pulled ] && { echo "Error: usb write failed" >&2; exit 1; }
     printf 'Load SRAM Load SRAM: [==========================                    ] 63.53%%\rLoad SRAM: [==================================================] 100.00%%\n\nDone\n'
+    [ "$TROUBLE" = usberror ] && echo "Write failed with error -4" >&2
     [ "$TROUBLE" = notdone ] && { echo FAIL; exit 0; }
     [ "$TROUBLE" = cut ] && exit 0
     echo DONE ;;
