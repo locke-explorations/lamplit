@@ -5,13 +5,13 @@ part does the rest: the light spreads, mixes and casts soft shadows, for one lam
 about 300 bytes of ROM, no working memory and next to no processor time. On every other Game Boy Color, the same
 cartridge plays as it always did.
 
-You don't need a special console to start. `editor.html` has the light part inside and shows what it would draw.
+You don't need a special console to start. [The light editor](https://locke-explorations.github.io/lamplit/kit/editor.html), `editor.html` in this folder, has the light part inside and shows what it would draw.
 On a real console, the light part is a change to the chip of the ModRetro Chromatic. It has run on
 one real Chromatic, with a small game built into the chip. It hasn't run there with a cartridge yet.
 
 | In this folder | |
 |---|---|
-| `editor.html` | open it in a browser: play your game, click a lamp, save the light. Works offline |
+| `editor.html` | [open it in your browser](https://locke-explorations.github.io/lamplit/kit/editor.html): play your game, click a lamp, save the light. Works offline |
 | `gbdk/` | `light.c` and `light.h`, for games in C with GBDK. Tested with 4.4.0 and 4.5.0 |
 | `rgbds/` | `light.asm` and `light.inc`, for games in assembly with RGBDS. Tested with 1.0.1 |
 | `example/` | a small garden, written for both. `make GBDK_HOME=/path/to/gbdk` or `make RGBDS=/path/to/rgbds/` builds it |
@@ -21,7 +21,7 @@ Your game has to be marked as a Game Boy Color game: `-Wm-yC` for GBDK's `lcc`, 
 
 ## Your first lamp
 
-1. **Open `editor.html`, then open your game's `.gbc` file in it.** Play to a scene with a lamp and freeze the picture.
+1. **Open [the light editor](https://locke-explorations.github.io/lamplit/kit/editor.html), then open your game's `.gbc` file in it.** Play to a scene with a lamp and freeze the picture.
    Everything is dark, because nothing shines yet.
 2. **Click the lamp.** If other things are outlined too, they share its color: choose "Only this object". Then choose "Gives light".
 3. **Click a wall and choose "Blocks light".** Now the walls cast shadows. The wall's other colors come along by themselves.

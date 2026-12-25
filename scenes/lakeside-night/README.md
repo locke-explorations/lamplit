@@ -7,7 +7,7 @@ on the second drop a burning meteor hits the lake. It breaks into pieces that fl
 
 *Filmed in the emulator, parts of it, a little faster than it plays. Left: any Game Boy Color. Right: with the light part. [The whole night with music](../../media/lakeside-night.mp4), 30 seconds.*
 
-**Play it now:** open [`play.html`](../../play.html) and choose this scene.
+**[Play it now](https://locke-explorations.github.io/lamplit/play.html#lakeside-night)** in your browser.
 
 **To film it, touch nothing.** The screen stays black for about 5 seconds while the scene is unpacked. After that it runs by itself, 30 seconds in a loop without a cut.
 Select switches the light off and on at any moment, and the scene goes on by itself.

@@ -10,7 +10,7 @@ scrolling maps.
 
 ## Make a cartridge, nothing to install
 
-1. Download [`maker.html`](../maker.html) and open it in a browser on a computer. It's one file, and it works offline.
+1. [Open the scene maker](https://locke-explorations.github.io/lamplit/maker.html) in a browser. It's one page, `maker.html` in this project, and a downloaded copy works offline on a computer.
 2. Press **Make the cartridge**. The example scene is already loaded, so you get a working cartridge before you change anything. It takes about 10 seconds on a PC.
 3. Now your own: **Open a picture**, tap it to hang up to 4 lamps, drag them, set how dark the night is, and mark what stops light. If there is water in it, press **Tap the water**, tap it, and it gets real waves.
 4. **Play it** runs the cartridge in the page. **Save the cartridge** gives you a `.gbc` file for an emulator or a rewritable cartridge.

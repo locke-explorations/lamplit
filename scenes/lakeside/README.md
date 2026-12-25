@@ -9,7 +9,7 @@ A walk by a lake, from sunset to moonlight and back. It was made for the light p
 
 ## Play it in a browser
 
-Download [`play.html`](../../play.html), open it and pick **Lakeside, the first**. It is one file, nothing to install. On a phone it shows buttons.
+[Play it now](https://locke-explorations.github.io/lamplit/play.html#lakeside), nothing to install. On a phone it shows buttons.
 
 | On the page | Button | What it does |
 |---|---|---|

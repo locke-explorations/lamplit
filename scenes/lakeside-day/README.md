@@ -9,7 +9,7 @@ the light, the whole sky turns pink, peach and lavender, and sun rays come past 
 
 **No light part?** [The lakeside walk](../lakeside-walk/README.md) is this place, rebuilt for any Game Boy Color.
 
-**Play it now:** open [`play.html`](../../play.html) and choose this scene.
+**[Play it now](https://locke-explorations.github.io/lamplit/play.html#lakeside-day)** in your browser.
 
 **To film it, touch nothing.** A day and night take 90 seconds, then it starts again without a cut.
 

@@ -2,7 +2,7 @@
 
 [SameBoy](https://github.com/LIJI32/SameBoy) 1.0.5 by Lior Halphon, with the light part added.
 
-- **[`../play.html`](../play.html)**: the player. Open it in a browser. It starts with a small scene, and four are inside it. The other eight are in [`../play/`](../play), and the page gets one
+- **`../play.html`**: the player. [Open it in your browser](https://locke-explorations.github.io/lamplit/play.html). It starts with a small scene, and four are inside it. The other eight are in [`../play/`](../play), and the page gets one
   when you pick it. Together they work offline. Without that folder the page gets them from the web, and online it fetches its two fonts from Google. Or open your own `.gbc`, with a `.table` for a game that brings none. Your files stay in your browser.
 - **`core/`**: [the light as a library](core/README.md), for web pages (`lightcore.js`) and for other emulators (`light.c`, plain C99).
 - **`sameboy-1.0.5-light.patch`**: the change to SameBoy. Apply it to commit `ea667ad79aa28409f034b1fd6da7304e1844750d` with `git apply`.

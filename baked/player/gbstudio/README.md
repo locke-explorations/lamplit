@@ -1,6 +1,6 @@
 # Glowing scenes in GB Studio
 
-[GB Studio](https://www.gbstudio.dev/) makes Game Boy games without code. This plugin shows a scene from the [maker](../../../maker.html) in such a game: you hang the
+[GB Studio](https://www.gbstudio.dev/) makes Game Boy games without code. This plugin shows a scene from the [maker](https://locke-explorations.github.io/lamplit/maker.html) in such a game: you hang the
 lamps in the maker, and a block in a script sets them while the game runs.
 
 ![The example: walk under a lamp and it lights up](example.png)
@@ -9,7 +9,7 @@ Made for and tried with **GB Studio 4.3.3**. It changes GB Studio's engine, so a
 
 ## The clicks
 
-1. Open [`maker.html`](../../../maker.html), make your scene, press **Make the cartridge**, give it a name and press **Plugin for GB Studio (.zip)**.
+1. [Open the scene maker](https://locke-explorations.github.io/lamplit/maker.html), make your scene, press **Make the cartridge**, give it a name and press **Plugin for GB Studio (.zip)**.
 2. Close your project in GB Studio. Open the folder `plugins` in the .zip and copy the two folders in it into the folder `plugins` of your project (make one if
    there is none). If one of the two is there already, replace only that one. Don't replace the whole folder `plugins`, or you lose the other plugins in it. Then open the project again.
 3. Click an empty place beside your scenes and tick **Enable Color Mode** on the right. In a blank project it's off, and then nothing can glow.
