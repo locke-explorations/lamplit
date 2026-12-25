@@ -83,6 +83,17 @@ def new_files(patch): # the files a patch brings along, whole
         if '\nnew file mode ' not in part.split('\n@@')[0]: continue
         out[re.match(r'a/\S+ b/(\S+)', part)[1]] = [l[1:] for l in part.split('\n') if l.startswith('+') and not l.startswith('+++ ')]
     return out
+def pinned(): # the Chromatic download names one commit and one checksum, so that nobody gets a file that wasn't checked
+    f = 'chromatic/README.md'; zip_ = 'chromatic/lamplit-chromatic.zip'; links = re.findall(re.escape(HUB) + r'raw/([^/\s)]+)/' + re.escape(zip_), text(f)); n = 0
+    if not links: bad(f'{f}: no download link')
+    if f'`{sha(zip_)}`' not in text(f): bad(f'{f}: the checksum in it is not the one of {zip_}. After a new check, put the new commit into the link and the new checksum below it')
+    for c in links:
+        n += 1
+        if not re.fullmatch('[0-9a-f]{40}|v[0-9.]+', c): bad(f'{f}: the download has to name one commit or one release, not "{c}"'); continue
+        old = subprocess.run(['git', 'show', f'{c}:{zip_}'], cwd=top, capture_output=True) # GitHub's own checks have only the newest commit, there this part is left out
+        if old.returncode == 0 and hashlib.sha256(old.stdout).hexdigest() != sha(zip_): bad(f'{f}: the download link gives another file than {zip_}')
+    return f'{n} pinned download'
+
 def patches():
     head = lambda lines: [l for l in lines if not re.match(r'(//|/\*|#) ?(SPDX-License-Identifier|Copyright \(C\) 2026 locke)', l)]; n = 0
     for patch, folder, names in (('chip/patch/chromatix-81ce565-light.patch', 'chip/engine/', 'light_engine.v light_tap.v tables.vh dispinit.hex dsp_model.v'), ('emulator/sameboy-1.0.5-light.patch', 'emulator/core/', 'light.c light.h')):
@@ -134,6 +145,6 @@ def scripts():
         if b'\r' in data(f): bad(f'{f}: Windows line ends')
     return f'{n} scripts'
 
-for check in (checksums, links, copies, patches, packed, licenses, scripts): print('checked', check())
+for check in (checksums, links, copies, pinned, patches, packed, licenses, scripts): print('checked', check())
 for w in wrong: print('WRONG:', w)
 print(f'{len(wrong)} wrong' if wrong else 'all good'); sys.exit(bool(wrong))

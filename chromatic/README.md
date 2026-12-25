@@ -15,7 +15,7 @@ Real light on your own console, in about five minutes. Nothing is installed on t
 
 ## Five steps
 
-**[Download lamplit-chromatic.zip](https://github.com/locke-explorations/lamplit/raw/main/chromatic/lamplit-chromatic.zip)** (0.7 MB) and open it.
+**[Download lamplit-chromatic.zip](https://github.com/locke-explorations/lamplit/raw/0ca1b4f039373a43590ad24199df372d9fb854d1/chromatic/lamplit-chromatic.zip)** (0.7 MB) and open it.
 
 **1. Switch off, then remove the cartridge.** With one in, its game and its save may be lost.
 
@@ -36,6 +36,8 @@ Real light on your own console, in about five minutes. Nothing is installed on t
 **5. Back to normal: switch off, unplug the cable,** wait a few seconds, switch on. With the cable in, the demo can stay. Put a cartridge in only after you have seen the console's normal start-up screen, and switch it off first.
 
 <img src="steps/5.png" width="480" alt="The console, switched off, with the cable pulled out">
+
+The download link always gives the exact .zip that was checked, also when this project changes. To make sure, type `shasum -a 256` and a space, drag the .zip into the window and press Return. It has to say `aab8031d3a4a9470e3ce007dd554e4762b4c0bbc4903210d9f1bc01efa947caa`.
 
 It worked, or it didn't? Please [tell us](https://github.com/locke-explorations/lamplit/issues), with a photo if you can.
 
