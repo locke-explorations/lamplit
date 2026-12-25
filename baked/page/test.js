@@ -16,19 +16,26 @@ const slide = (p, id, values) => p.evaluate(([id, values]) => { const e = docume
 const make = async p => { await p.click('#make'); await p.waitForFunction(() => document.getElementById('bar').hidden, null, { timeout: 240000 }); };
 const save = async (p, id) => { const [d] = await Promise.all([p.waitForEvent('download', { timeout: 240000 }), p.click(id)]), f = path.join(out, `${Date.now()}-${d.suggestedFilename()}`); await d.saveAs(f); return f; };
 const rom = p => p.evaluate(() => [...maker.made.rom]).then(r => Buffer.from(r)), sha = b => crypto.createHash('sha256').update(b).digest('hex').slice(0, 12);
-// a .zip as Finder or Windows would pack it again: squeezed, in a folder, with files nobody asked for
-function repack(file) {
+// what is in a .zip from the page, which packs nothing
+function unzip(file) {
   const d = fs.readFileSync(file), files = []; let at = 0;
   while (d.readUInt32LE(at) === 0x04034B50) { const size = d.readUInt32LE(at + 18), n = d.readUInt16LE(at + 26), from = at + 30 + n; files.push([d.toString('utf8', at + 30, from), d.subarray(from, from + size)]); at = from + size; }
+  return files;
+}
+function pack(list) { // sizes only at the end, as Finder does it
   const parts = [], ends = []; let where = 0, count = 0;
-  for (const [name, data] of [['__MACOSX/glow/._scene.json', Buffer.from('not a scene')], ...files.map(([n, x]) => ['glow/' + n, x])]) {
+  for (const [name, data] of list) {
     const n = Buffer.from(name), z = zlib.deflateRawSync(data), h = Buffer.alloc(30), e = Buffer.alloc(46); count++;
-    h.writeUInt32LE(0x04034B50, 0); h.writeUInt16LE(8, 6); h.writeUInt16LE(8, 8); h.writeUInt16LE(n.length, 26); // sizes only at the end, as Finder does it
+    h.writeUInt32LE(0x04034B50, 0); h.writeUInt16LE(8, 6); h.writeUInt16LE(8, 8); h.writeUInt16LE(n.length, 26);
     e.writeUInt32LE(0x02014B50, 0); e.writeUInt16LE(8, 8); e.writeUInt16LE(8, 10); e.writeUInt32LE(zlib.crc32 ? zlib.crc32(data) : 0, 16); e.writeUInt32LE(z.length, 20); e.writeUInt32LE(data.length, 24); e.writeUInt16LE(n.length, 28); e.writeUInt32LE(where, 42);
     parts.push(h, n, z); ends.push(e, n); where += 30 + n.length + z.length;
   }
-  const list = Buffer.concat(ends), z = Buffer.alloc(22); z.writeUInt32LE(0x06054B50, 0); z.writeUInt16LE(count, 8); z.writeUInt16LE(count, 10); z.writeUInt32LE(list.length, 12); z.writeUInt32LE(where, 16);
-  const f = file.replace(/\.zip$/, '-again.zip'); fs.writeFileSync(f, Buffer.concat([...parts, list, z])); return f;
+  const index = Buffer.concat(ends), z = Buffer.alloc(22); z.writeUInt32LE(0x06054B50, 0); z.writeUInt16LE(count, 8); z.writeUInt16LE(count, 10); z.writeUInt32LE(index.length, 12); z.writeUInt32LE(where, 16);
+  return Buffer.concat([...parts, index, z]);
+}
+// a .zip as Finder or Windows would pack it again: squeezed, in a folder, with files nobody asked for
+function repack(file) {
+  const f = file.replace(/\.zip$/, '-again.zip'); fs.writeFileSync(f, pack([['__MACOSX/glow/._scene.json', Buffer.from('not a scene')], ...unzip(file).map(([n, x]) => ['glow/' + n, x])])); return f;
 }
 
 const tests = {
@@ -68,6 +75,22 @@ const tests = {
   },
   async 'files that are no scene'(p, is) {
     const was = await scene(p), f = (n, d) => { const g = path.join(out, n); fs.writeFileSync(g, d); return g; }; for (const [n, d] of [['empty.zip', ''], ['text.zip', 'hello, this is no zip at all'.repeat(9)], ['empty.png', ''], ['text.png', 'hello']]) { await p.setInputFiles('#art', f(n, d)); await p.waitForFunction(() => /isn't a scene|can't be opened/.test(document.getElementById('say').textContent), null, { timeout: 5000 }); is(await scene(p) === was, `${n} changes the scene`); await p.click('#t-scene'); } return 'each gets a plain word';
+  },
+  async 'scene files from strangers'(p, is) { // every value of a good scene, replaced by things that don't belong there
+    const at0 = f => fs.readFileSync(path.join(__dirname, '../pond', f)), json = { maker: { dark: 44, sky: [{ y: 0, color: '#6070a0' }] }, haze: 0.05, ground: 128, on: [true], lake: { from: 80, lines: 32, own: 0.5 }, lamps: [{ name: 'amber', color: '#ffa440', power: 0.75, spots: [{ x: 60, y: 32, r: 3, power: 1, bulb: true, through: false }] }] };
+    const good = [['scene.json', Buffer.from(JSON.stringify(json))], ...['art.png', 'walls.png', 'front.png'].map(f => [f, at0(f)])];
+    const open = async (name, files) => { await p.evaluate(() => { document.getElementById('say').textContent = ''; }); await p.setInputFiles('#art', { name, mimeType: 'application/zip', buffer: Buffer.isBuffer(files) ? files : pack(files) }); await p.waitForFunction(() => document.getElementById('say').textContent, null, { timeout: 20000 }); await p.evaluate(() => new Promise(f => requestAnimationFrame(() => requestAnimationFrame(f)))); return !/isn't a scene/.test(await say(p)); };
+    const swap = text => good.map(([n, d]) => [n, n === 'scene.json' ? Buffer.from(text) : d]), tags = await p.evaluate(() => document.querySelectorAll('*').length), code = '"><img src=x onerror="self.HIT=1"><script>self.HIT=1</script>';
+    is(await open('good.zip', good) && await p.evaluate(() => { const { state: s } = maker, [l] = s.lamps; return JSON.stringify([s.dark, s.haze, s.ground, s.lake, s.deep, s.own, s.lamps.length, l.name, l.color, l.power, l.on, l.spots[0].x]) }) === JSON.stringify([44, 25, 128, 80, 32, 50, 1, 'amber', '#ffa440', 38, true, 60]), 'the good one is refused or changed');
+    const paths = [], walk = (v, at) => { paths.push(at); if (v && typeof v === 'object') for (const k in v) walk(v[k], [...at, k]); }; walk(json, []); let tried = 0, refused = 0;
+    for (const at of paths) for (const evil of [code, '#ffa440' + code, 'a\nINCBIN "x"', -1e308, 1e308, null, [], {}, [code], { length: 9 }]) {
+      const j = JSON.parse(JSON.stringify(json)); let o = j; for (const k of at.slice(0, -1)) o = o[k]; if (at.length) o[at.at(-1)] = evil; const what = `${at.join('.') || 'all of it'} = ${JSON.stringify(evil).slice(0, 30)}`;
+      tried++; if (!await open('evil.zip', swap(JSON.stringify(at.length ? j : evil)))) refused++;
+      const bad = await p.evaluate(tags => { const s = maker.state, n = (v, a, b) => typeof v === 'number' && v >= a && v <= b, c = v => /^#[0-9a-f]{6}$/i.test(v); return self.HIT ? 'code ran' : document.querySelectorAll('*').length > tags ? 'something new is on the page' : !(n(s.dark, 0, 100) && n(s.haze, 0, 100) && n(s.ground, 0, 144) && s.sky.every(k => n(k.y, 0, 144) && c(k.color)) && s.lamps.length < 5 && s.lamps.every(l => /^[\p{L}\p{N} _-]+$/u.test(l.name) && c(l.color) && n(l.power, 0, 500) && l.on === !!l.on && l.spots.every(q => n(q.x, -160, 320) && n(q.y, -144, 288) && n(q.r, 1, 40)))) && 'a wrong value got in'; }, tags);
+      is(!bad, `${what}: ${bad}`); if (bad) return;
+    }
+    const big = Buffer.alloc(40 << 20, 32); for (const [name, files] of [['unpacks to 40 MB', good.map(([n, d]) => [n, n === 'art.png' ? big : d])], ['no picture', good.filter(([n]) => n !== 'art.png')], ['half a file', pack(good).subarray(200)], ['a list that never ends', Buffer.concat([Buffer.from([0x50, 0x4B, 5, 6, 0, 0, 0, 0, 255, 255, 255, 255, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0])])]]) is(!await open('odd.zip', files), name + ' is taken');
+    return `${tried} files, ${refused} refused, the others opened with only good values`;
   },
   async 'fits a phone'(p, is) {
     const r = []; for (const w of [320, 360, 390, 430, 820]) { await p.setViewportSize({ width: w, height: 800 }); const m = await p.evaluate(() => ({ wide: document.documentElement.scrollWidth, tall: document.querySelector('.left .row').offsetHeight })); is(m.wide <= w, `wider than ${w}`); r.push(`${w}: ${m.tall}`); } return 'height of the buttons, ' + r.join(', ');
