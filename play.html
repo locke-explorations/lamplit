@@ -370,15 +370,19 @@ addEventListener('keydown', e => {
   if (k) { held |= k; e.preventDefault() }
 })
 addEventListener('keyup', e => { const k = KEYS[e.code]; if (k) held &= ~k })
-addEventListener('blur', () => { held = touched = 0 })
-const fingers = new Map
-for (const type of ['pointerdown', 'pointermove', 'pointerup', 'pointercancel']) $('pad').addEventListener(type, e => {
+addEventListener('blur', () => { held = 0; fingers.clear(); press() })
+const fingers = new Map // each finger that came down on the pad, and the button it is over now
+for (const type of ['pointerdown', 'pointermove', 'pointerup', 'pointercancel']) (type == 'pointerdown' ? $('pad') : self).addEventListener(type, e => { // a finger may slide off the pad and let go anywhere
   if (type == 'pointerdown') e.target.releasePointerCapture?.(e.pointerId)
+  else if (!fingers.has(e.pointerId)) return
   if (type == 'pointerup' || type == 'pointercancel') fingers.delete(e.pointerId)
-  else if (type == 'pointerdown' || fingers.has(e.pointerId)) fingers.set(e.pointerId, +document.elementFromPoint(e.clientX, e.clientY)?.dataset?.k || 0)
+  else fingers.set(e.pointerId, +document.elementFromPoint(e.clientX, e.clientY)?.dataset?.k || 0)
+  press()
+})
+function press() {
   touched = [...fingers.values()].reduce((a, b) => a | b, 0)
   for (const b of document.querySelectorAll('[data-k]')) b.setAttribute('aria-pressed', !!(touched & b.dataset.k))
-})
+}
 function gamepad() {
   let m = 0
   try {
