@@ -48,7 +48,7 @@ forgets without power, and prints the way back. It stops at the first thing that
 
 It is tried with a stand-in for the loader in [28 trials](test/trials.sh), most of them with some kind of trouble. On 24 December 2026 a second Claude, whose job was to break it, ran it with the real loader against a make-believe console on Linux: 248 broken loads, and it never said DONE by mistake. The same day it loaded the demo before this one into one Chromatic, ours, from a Mac, and the demo ran.
 
-On 25 December 2026 it changed: it asks a stuck loader to stop before it ends it by force, it says so when a computer has no checksum tool, and the name of a temporary folder can't look like an error any more. That version has been through the trials, but not yet to a console. The commands it gives the loader are the same.
+On 25 December 2026 it changed: it asks a stuck loader to stop before it ends it by force, it says so when a computer has no checksum tool, and the name of a temporary folder can't look like an error any more. That version has been through the trials, but not yet to a console. The second Claude ran it against the make-believe console again: 248 broken loads, and it never said DONE by mistake. The commands it gives the loader are the same.
 
 ## By hand, or without a Mac
 
