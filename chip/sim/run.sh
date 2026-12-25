@@ -13,7 +13,8 @@ cp ../../engine/dispinit.hex ../../engine/tables.vh .; ln -sfn "$R/emu/CORE/Boot
 S=""; for f in emu/{audio_filter,audio_biquad_dsp,audio_iir1_dsp,cart,cartridge_interface,emu_system_top}.v emu/iir_filter.sv \
   emu/CORE/{cheatcodes.sv,dpramV.v,dpram_difV.v,gb.v,link.v,sprites.v,video.v,videoBypass.v} Gameboy_MiSTer/rtl/{hdma,timer}.v \
   light/{light_engine,light_tap}.v sim/{ereg_savestatev,dsp_model}.v; do S="$S $R/$f"; done
-verilator --cc --exe --build -j 4 -O3 --x-assign fast --x-initial fast -Wno-fatal -Wno-lint -Wno-style -Wno-MULTIDRIVEN -Wno-BLKANDNBLK \
+S="$S $here/../engine/light_checks.sv"      # stops the run if the light part breaks one of its promises, see there
+verilator --cc --exe --build --assert -j 4 -O3 --x-assign fast --x-initial fast -Wno-fatal -Wno-lint -Wno-style -Wno-MULTIDRIVEN -Wno-BLKANDNBLK \
   -Wno-TIMESCALEMOD -Wno-WIDTH -CFLAGS "-O2 -I$here/../engine" -I"$R/light" -I"$R/emu/CORE" ../sim_top.v $S ../../whole/gb_vhdl.v ../tb_gb.cpp \
   --top-module sim_top -Mdir model > build.log 2>&1 || { grep -i "%error" build.log | head; exit 1; }
 ./model/Vsim_top "$game" "$pictures" "$out" /dev/null 0
