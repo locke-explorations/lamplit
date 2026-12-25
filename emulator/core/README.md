@@ -3,7 +3,7 @@
 - `lightcore.js`: a Game Boy Color with the light part, for web pages and tools.
 - `light.h`, `light.c`: the light alone in plain C99, for any other emulator or tool.
 
-Both follow the table format in [`kit/TABLE.md`](../../kit/TABLE.md).
+Both follow [the specification](../../SPEC.md). [`kit/TABLE.md`](../../kit/TABLE.md) is its short version.
 
 ## lightcore.js
 
@@ -46,5 +46,5 @@ createLightCore().then(core => {
 
 ## light.c
 
-`light.h` explains the four calls a host needs. `light_next()` belongs at line 0, not at the start of vertical blank: that is where the chip
+`light.h` explains the calls a host needs. `light_next()` belongs at line 0, not at the start of vertical blank: that is where the chip
 starts its light.

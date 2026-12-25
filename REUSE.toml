@@ -15,7 +15,7 @@ SPDX-License-Identifier = "GPL-3.0-only"
 
 # What goes into your game, and the light for emulators
 [[annotations]]
-path = ["baked/**", "kit/**", "music/**", "emulator/**", "scenes/test-garden/city-night.table"]
+path = ["SPEC.md", "baked/**", "kit/**", "music/**", "emulator/**", "scenes/test-garden/city-night.table"]
 precedence = "closest"
 SPDX-FileCopyrightText = "2026 locke-explorations"
 SPDX-License-Identifier = "MIT"
