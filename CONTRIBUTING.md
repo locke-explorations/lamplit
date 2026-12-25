@@ -7,19 +7,20 @@ Know chips? No engineer has looked at this one yet. Beginners are welcome too: t
 
 | What | Where things stand | Start here |
 |---|---|---|
-| **An easy installer for the Chromatic demo** | On a Mac it takes Homebrew and a line in Terminal. An app to double-click would be better. A web page might work too, if the browser can talk to the console's USB chip (`33aa:0120`). Nobody has tried | [`chromatic/try-the-light.sh`](chromatic/try-the-light.sh), 90 lines |
+| **An easy installer for the Chromatic demo** | On a Mac it takes Homebrew and a line in Terminal. An app to double-click would be better. A web page might work too, if the browser can talk to the console's USB chip (`33aa:0120`). Nobody has tried | [`chromatic/try-the-light.sh`](chromatic/try-the-light.sh), 100 lines |
 | **Windows and Linux** | Never tried with a console. On Linux it may only need a USB rule | [Five steps](chromatic/README.md), then tell us what you had to change |
 | **More consoles** | One Chromatic so far. No Game Boy Color made by Nintendo has run any of the cartridges, as far as we know | [All the cartridges](scenes/README.md) and [the demo for the Chromatic](chromatic/README.md) |
 | **Light a real game** | We lit our own small scenes and, without changing it, [uCity](https://codeberg.org/SkyLyrac/ucity). A game people love would show much more | [`kit/`](kit/README.md) for live light, [`baked/`](baked/README.md) for ordinary cartridges |
 | **Play cartridges with the live light** | The demo has its game built in. A chip design that reads cartridges is simulated, but no console has run it | [`chip/`](chip/README.md) |
 | **Read the chip design with an expert's eye** | Made with free tools and checked by an AI, by simulation and on one console | [`chip/engine/`](chip/engine), and [what was checked](chromatic/README.md#what-was-checked-and-what-we-dont-know) |
-| **Tests that run by themselves** | Everything can be repeated by hand, but nothing runs when the code changes. Nobody has built it on a Mac or on Windows | [TESTED.md](TESTED.md) |
+| **More tests that run by themselves** | GitHub now checks the light, the chip part, the Chromatic script, the links and the licenses with every change. Still by hand: rebuilding the cartridges, and the simulation of the whole Game Boy core. Nobody has built the project on a Mac or on Windows | [`ci.yml`](.github/workflows/ci.yml), [TESTED.md](TESTED.md) |
 | **Corrections** | We surely missed someone who did this before, or got something wrong | [EARLIER-WORK.md](EARLIER-WORK.md) |
 
 ## How
 
 - **Tried something?** [Open an issue](https://github.com/locke-explorations/lamplit/issues/new/choose). Say which console, which file and what you saw. A photo helps a lot.
 - **Changed something?** Open a pull request. Small ones are easiest to take. Say how you checked it, or that you couldn't. If you made it with AI, that's fine, just say so.
+- **Want to check it first?** `python3 tools/check_repo.py` looks at links, checksums, copies and licenses in a second. The other checks are one line each in [`ci.yml`](.github/workflows/ci.yml).
 - **Not sure?** Ask in an issue. There are no silly questions here.
 
 ## Three things to keep
