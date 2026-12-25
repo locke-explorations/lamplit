@@ -15,19 +15,19 @@ cd "$(dirname "$0")"; here=$PWD
 sim='--cc --exe --build --assert -O3 -Wno-fatal -Wno-lint -Wno-style'
 build() { log=$1.log; shift; verilator $sim "$@" > "$log" 2>&1 || { tail -20 "$log"; exit 1; }; }
 mkdir -p obj
-build obj/engine -j 4 --x-assign fast -CFLAGS "-O2 -I$here" light_engine.v light_checks.sv dsp_model.v "$here/tb.cpp" --top-module chromatic_light -Mdir obj/engine
+build obj/engine --build-jobs 4 --x-assign fast -CFLAGS "-O2 -I$here" light_engine.v light_checks.sv dsp_model.v "$here/tb.cpp" --top-module chromatic_light -Mdir obj/engine
 [ $# -eq 0 ] || { [ -f "$1" ] || { echo "can't find $1 (seen from $here)"; exit 1; }; exec ./obj/engine/Vchromatic_light "$@"; }
 
 verilator --lint-only -Wall lint.vlt light_tap.v light_engine.v dsp_model.v --top-module light_tap; echo "lint: nothing new"
 python3 mkframes.py; ./obj/engine/Vchromatic_light frames.bin
 
-tap() { build "obj/$1" -j 4 --x-assign unique --x-initial unique "$2" tap_stub.v "$here/tap_test.cpp" --top-module light_tap -Mdir "obj/$1"; }
+tap() { build "obj/$1" --build-jobs 4 --x-assign unique --x-initial unique "$2" tap_stub.v "$here/tap_test.cpp" --top-module light_tap -Mdir "obj/$1"; }
 tap tap light_tap.v; ./obj/tap/Vlight_tap
 
 # A test that never says no proves nothing. So: a fault in the picture part, two promises broken from outside, and a crossing that comes too late
 caught() { what=$1; shift; if "$@" > obj/planted.log 2>&1; then echo "NOT CAUGHT: $what"; exit 1; fi; echo "planted and caught: $what"; }
 sed 's/?4.d9:ph\[8\]/?4'"'"'d8:ph[8]/' light_engine.v > obj/wrong_weight.v; ! cmp -s light_engine.v obj/wrong_weight.v
-build obj/weight -j 4 --x-assign fast -CFLAGS "-O2 -I$here" obj/wrong_weight.v light_checks.sv dsp_model.v "$here/tb.cpp" --top-module chromatic_light -Mdir obj/weight
+build obj/weight --build-jobs 4 --x-assign fast -CFLAGS "-O2 -I$here" obj/wrong_weight.v light_checks.sv dsp_model.v "$here/tb.cpp" --top-module chromatic_light -Mdir obj/weight
 caught "one light weight is 8 instead of 9" ./obj/weight/Vchromatic_light frames.bin
 caught "the memory answers so late that a row isn't stored in time" env SLOW=400 ./obj/engine/Vchromatic_light frames.bin
 caught "marks written faster than they can be stored" env REWRITE=2 ./obj/engine/Vchromatic_light frames.bin
