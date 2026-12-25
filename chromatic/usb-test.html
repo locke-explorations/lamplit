@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<!-- SPDX-License-Identifier: GPL-3.0-only -->
+<!-- Copyright (C) 2026 locke-explorations -->
+<html lang="en"><head><meta charset="utf-8">
+<title>Lamplit: can your browser find a Chromatic?</title>
+<meta name="description" content="A test page. It reads the name of the chip in a ModRetro Chromatic over USB, and can't do anything else.">
+<meta name="viewport" content="width=device-width">
+<!-- No scripts, pictures or fonts from anywhere, and nothing is sent anywhere: the browser holds the page to that. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<style>
+:root{color-scheme:dark;--ground:#17231c;--deep:#0d1511;--ink:#f3ead6;--soft:#b9bfa9;--line:#3a4a3d;--lamp:#ffc65c}
+*{box-sizing:border-box;min-width:0}
+body{margin:0 auto;max-width:43rem;padding:24px 20px 48px;background:var(--ground);color:var(--ink);font:17px/1.55 "Avenir Next",Avenir,"Segoe UI",Nunito,system-ui,sans-serif}
+h1{font-size:28px;line-height:1.2;margin:0 0 12px}h2{font-size:20px;margin:32px 0 8px}p{margin:0 0 12px}ol{margin:0 0 20px;padding-left:1.4em}li{margin:0 0 6px}
+a{color:var(--lamp)}
+button{font:inherit;color:var(--ink);background:var(--deep);border:1px solid var(--line);border-radius:6px;min-height:44px;padding:0 16px;cursor:pointer}
+button:hover{border-color:var(--soft)}button:disabled{opacity:.45;cursor:default}:focus-visible{outline:3px solid var(--lamp);outline-offset:2px}
+#look{background:var(--lamp);border-color:var(--lamp);color:#22190a;font-weight:700}
+#said{background:var(--deep);border:1px solid var(--line);border-radius:6px;padding:16px;margin:20px 0}#said:empty{display:none}#said p:last-child{margin:0}#said b{color:var(--lamp)}
+pre{background:var(--deep);border:1px solid var(--line);border-radius:6px;padding:12px;font:14px/1.5 ui-monospace,Menlo,Consolas,monospace;white-space:pre-wrap;overflow-wrap:anywhere;margin:0 0 12px}
+summary{cursor:pointer}[hidden]{display:none!important}
+</style></head><body>
+<h1>Can your browser find a Chromatic?</h1>
+<p>This is a test page for a <strong>ModRetro Chromatic</strong>. It reads the name of the chip inside over USB. That's all it can do: it has no code that loads or writes anything, and your console stays as it is.</p>
+<p>It helps us find out if the light demo could one day be loaded from a web page, without Terminal.</p>
+
+<ol>
+<li>Use Chrome or Edge on a computer.</li>
+<li>Switch the console off and take the cartridge out. This test doesn't touch cartridges, it's only to be safe.</li>
+<li>Connect the console with a USB cable that carries data, and switch it on.</li>
+<li>Press the button. The browser shows a list: pick the entry in it and press Connect.</li>
+</ol>
+<p><button id="look">Look for my Chromatic</button></p>
+<div id="said" role="status"></div>
+<div id="after" hidden>
+<h2>Tell us what happened</h2>
+<p>A result from Windows or Linux helps most, also when it didn't work. Copy this and paste it into <a href="https://github.com/locke-explorations/lamplit/issues/4">issue 4 on GitHub</a>. It holds no serial number and nothing about you.</p>
+<pre id="report"></pre>
+<p><button id="copy">Copy</button> <span id="copied" role="status"></span></p>
+</div>
+
+<h2>What it sends</h2>
+<p>These six messages, always the same. They are what the program <a href="https://github.com/trabucayre/openFPGALoader">openFPGALoader</a> sends when you ask it to <code>--detect</code>.</p>
+<pre id="messages"></pre>
+<p>To load or write anything, the chip needs an instruction first. None of these is one: after a reset of its test port the chip offers its name by itself, and the page reads it.</p>
+<p><a href="https://github.com/locke-explorations/lamplit/blob/main/chromatic/README.md">The light demo and how to load it</a> · <a href="https://github.com/locke-explorations/lamplit">Lamplit on GitHub</a></p>
+
+<script>
+'use strict';
+const $ = id => document.getElementById(id), hex = n => n.toString(16).padStart(2, '0');
+// The console's USB chip is a Gowin GWU2X. Everything that this page can send to it is in this list. "read" is how many bytes come back.
+const MESSAGES = [
+  {bytes: [0x20, 0x07, 0x02, 0x21, 0x00, 0x00], what: 'which of its pins are outputs'},
+  {bytes: [0xab, 0x0a], what: 'speed: 6 MHz'},
+  {bytes: [0x5b, 0x05, 0xbf, 0x5b, 0x03, 0x82], what: "reset the chip's test port, go to its name"},
+  {bytes: [0x7c, 0x03, 0xff, 0xff, 0xff, 0xff, 0x8b], read: 4, what: 'read 4 bytes: the name'},
+  {bytes: [0x7c, 0x03, 0xff, 0xff, 0xff, 0xff, 0x8b], read: 4, what: 'read 4 more: is there a second chip?'},
+  {bytes: [0x5b, 0x04, 0x9f], what: 'reset the test port again'},
+];
+const USB = {vendorId: 0x33aa, productId: 0x0120}, CHIP = 0x0001281b, WAIT = 5000; // CHIP: GW5A-25, the Chromatic's
+$('messages').textContent = MESSAGES.map(m => `${m.bytes.map(hex).join(' ').padEnd(22)}${m.what}`).join('\n');
+
+const soon = (promise, step) => { let t; return Promise.race([promise, new Promise((_, no) => { t = setTimeout(() => no(Object.assign(new Error(`no answer after ${WAIT / 1000} seconds`), {name: 'Silence', step})), WAIT); })]).catch(e => { e.step ??= step; throw e; }).finally(() => clearTimeout(t)); };
+async function names(device) { // the two numbers that the chain of chips answers with
+  await soon(device.open(), 'open');
+  if (!device.configuration) await soon(device.selectConfiguration(1), 'open');
+  await soon(device.claimInterface(0), 'claim');
+  const got = [];
+  for (const m of MESSAGES) {
+    await soon(device.transferOut(2, new Uint8Array(m.bytes)), 'send'); if (!m.read) continue;
+    await soon(device.transferIn(3, 4), 'read'); // openFPGALoader reads these four bytes too, and ignores them
+    const b = [];
+    while (b.length < m.read) { const r = await soon(device.transferIn(1, m.read - b.length), 'read'); if (r.status !== 'ok') throw Object.assign(new Error(`the answer was "${r.status}"`), {name: 'Answer', step: 'read'}); for (let i = 0; i < r.data.byteLength; i++) b.push(r.data.getUint8(i)); }
+    got.push((b[0] | b[1] << 8 | b[2] << 16 | b[3] << 24) >>> 0);
+  }
+  return got;
+}
+const system = /Windows/.test(navigator.userAgent) ? 'Windows' : /Android/.test(navigator.userAgent) ? 'Android' : /Mac/.test(navigator.userAgent) ? 'Mac' : /CrOS/.test(navigator.userAgent) ? 'ChromeOS' : /Linux/.test(navigator.userAgent) ? 'Linux' : 'another system';
+const browser = (navigator.userAgent.match(/(Edg|OPR|Chrome|Firefox|Version)\/[\d.]+/g) || ['unknown']).pop();
+function say(title, ...lines) { $('said').replaceChildren(...[title, ...lines].map((t, i) => { const p = document.createElement('p'); if (i) p.textContent = t; else p.append(Object.assign(document.createElement('b'), {textContent: t})); return p; })); }
+function report(result, device, e) {
+  const shape = device?.configurations?.map(c => c.interfaces.map(i => i.alternates.map(a => `${i.interfaceNumber}.${a.alternateSetting} class ${a.interfaceClass}: ${a.endpoints.map(p => `${p.endpointNumber} ${p.direction} ${p.type} ${p.packetSize}`).join(', ')}`).join('; ')).join('; ')).join(' | ');
+  $('report').textContent = [`Result: ${result}`, `System: ${system}, ${browser}`, device && `USB device: ${hex(device.vendorId).padStart(4, '0')}:${hex(device.productId).padStart(4, '0')} ${device.productName || ''}`.trimEnd(), shape && `Interfaces: ${shape}`, e && `Error: ${e.step ? e.step + ', ' : ''}${e.name}: ${e.message}`].filter(Boolean).join('\n');
+  $('copied').textContent = ''; $('after').hidden = false;
+}
+const AGAIN = 'Close other programs that use the console, unplug the cable, plug it in again and switch the console on. Then try once more.';
+async function look() {
+  $('look').disabled = true; $('after').hidden = true; let device;
+  try {
+    say('Waiting for you to pick the console in the list...');
+    try { device = await navigator.usb.requestDevice({filters: [USB]}); }
+    catch (e) {
+      if (e.name !== 'NotFoundError') throw e;
+      say('No console picked.', "If the list was empty, your computer doesn't see the console. Is it switched on? Does the cable carry data? Some only charge."); report('nothing picked, or the list was empty', null); return;
+    }
+    say('Reading the name of the chip...');
+    const [first, second] = await names(device), name = '0x' + hex(first).padStart(8, '0');
+    if (first === CHIP && second === 0xffffffff) { say('Found it.', `The chip answered with its name: GW5A-25 (${name}). That's the chip in a Chromatic, so this browser on this computer can talk to it.`, 'Nothing was changed. You can close the page and unplug the console.'); report(`found, GW5A-25, ${name}`, device); }
+    else if (first === 0 || first === 0xffffffff) { say('The USB part answers, but the chip behind it says nothing.', 'Is the console switched on? ' + AGAIN); report(`no name from the chip, ${name}`, device); }
+    else { say("Something answered, but not like a Chromatic.", `It said ${name}. A Chromatic says 0x0001281b, once.`); report(`another answer, ${name} and 0x${hex(second).padStart(8, '0')}`, device); }
+  } catch (e) {
+    if (e.step === 'open' && system === 'Windows') say("Windows doesn't let the browser open the console.", "It most likely has no driver for this that browsers can use (WinUSB). Please don't install one just for this test. Knowing it is the result we need.");
+    else if (e.step === 'open' && system === 'Linux') say("Linux doesn't let the browser open the console.", 'It needs a rule that gives you access to the device. As a file /etc/udev/rules.d/70-chromatic.rules with this line, then unplug and plug in again:', 'SUBSYSTEM=="usb", ATTR{idVendor}=="33aa", ATTR{idProduct}=="0120", TAG+="uaccess"');
+    else if (e.step === 'open' || e.step === 'claim') say('The browser found the console but may not use it.', 'Another program is probably using it. ' + AGAIN);
+    else if (e.step) say('The console stopped answering.', AGAIN);
+    else say("The browser didn't allow it.", 'Is USB switched off in its settings, or by your school or company?');
+    report('did not work', device, e);
+  } finally { try { if (device?.opened) await soon(device.close(), 'close'); } catch {} $('look').disabled = false; }
+}
+if (navigator.usb) $('look').onclick = look;
+else { $('look').disabled = true; say("This browser can't talk to USB devices.", window.isSecureContext ? 'Chrome and Edge on a computer can. Safari, Firefox and every browser on an iPhone or iPad can\'t.' : 'The page has to come from an address that starts with https.'); }
+$('copy').onclick = async () => { try { await navigator.clipboard.writeText($('report').textContent); $('copied').textContent = 'Copied.'; } catch { getSelection().selectAllChildren($('report')); $('copied').textContent = 'Selected. Copy it with your keyboard.'; } };
+</script>
+</body></html>
