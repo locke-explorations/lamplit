@@ -1,6 +1,6 @@
 # The creature of light
 
-<img src="../../media/light-creature.gif" width="60%" alt="A round creature of light rises out of a lake at dusk, swims through the sky past trees that glow as it passes, loses a piece of its back and grows it again">
+<picture><source media="(prefers-reduced-motion: reduce)" srcset="../../media/light-creature-still.webp"><img src="../../media/light-creature.webp" width="60%" alt="A round creature of light rises out of a lake at dusk, swims through the sky past trees that glow as it passes, loses a piece of its back and grows it again"></picture>
 
 A creature made of light lives over the lake at dusk, on any Game Boy Color, with no added part. It hatches from random sparks, swims through the sky, lights the leaves it passes, dives into the lake and comes up again. `light-creature.gbc`, 4 MB cartridge (MBC5).
 

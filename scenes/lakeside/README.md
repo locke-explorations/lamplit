@@ -3,9 +3,9 @@
 A walk by a lake, from sunset to moonlight and back. It was made for the light part in [Lamplit](../../README.md), and it is the game inside the
 [first file whose light worked on a real Chromatic](../../chip/README.md#how-the-file-was-built).
 
-![The lakeside walk twice, without the light and with it](../../media/lakeside-first.gif)
+<picture><source media="(prefers-reduced-motion: reduce)" srcset="../../media/lakeside-first-still.webp"><img src="../../media/lakeside-first.webp" alt="The lakeside walk twice, without the light and with it"></picture>
 
-*Filmed in the emulator. Left: any Game Boy Color. Right: with the light part. The [film](../../media/lakeside.mp4) is sharper.*
+*From the emulator, at its real speed. Left: any Game Boy Color. Right: with the light part. [Longer film](../../media/lakeside.mp4)*
 
 ## Play it in a browser
 

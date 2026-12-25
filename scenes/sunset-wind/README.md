@@ -1,6 +1,6 @@
 # The sunset in the wind
 
-<img src="../../media/sunset-wind.gif" width="60%" alt="Sunset by a lake. The leaves sway in the wind, the sky turns pink and the water glitters">
+<picture><source media="(prefers-reduced-motion: reduce)" srcset="../../media/sunset-wind-still.webp"><img src="../../media/sunset-wind.webp" width="60%" alt="Sunset by a lake. The leaves sway in the wind, the sky turns pink and the water glitters"></picture>
 
 `sunset-wind.gbc` is the [sunset with living water](../../baked/sunset-water/README.md), and now the leaves and the grass move in the wind. A day and a night by a lake for any Game Boy Color, with no added part. 4 MB cartridge (MBC5).
 

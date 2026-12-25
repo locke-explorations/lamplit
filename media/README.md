@@ -1,9 +1,10 @@
 # Films
 
-Every film here comes from an emulator or from the simulated chip, none from a real console. The lakeside walk, the night and the whole day at the lakeside, the turning island, both sunsets and the creature have music.
+One film shows a real console: [the light on a real Chromatic](on-a-real-chromatic.mp4). All others come from an emulator or from the simulated chip. The lakeside walk, the night and the whole day at the lakeside, the turning island, both sunsets and the creature have music.
 
 | Film | What it shows | Made with |
 |---|---|---|
+| [**The light on a real Chromatic**](on-a-real-chromatic.mp4) | 30 seconds, one night at the lakeside. `light-demo-12.fs`, the file in the download, on 24 December 2026. The phone makes it brighter and bluer than it looks to the eye | Filmed with a phone, with the console's own sound |
 | [The lakeside walk](lakeside-walk.mp4) | A day and a night in 90 seconds. Above with the live light, below from an ordinary cartridge | Emulator, [the cartridge file](../scenes/lakeside-walk/README.md) |
 | [Be the firefly](../scenes/firefly/media/firefly.mp4) | One minute from the grass to the moon, from an ordinary cartridge. Two pictures mixed, as with frame blending | Emulator, [the cartridge file](../scenes/firefly/README.md) |
 | [The turning island](turning-island.mp4) | One year in half a minute, from an ordinary cartridge | Emulator, [the cartridge file](../scenes/turning-island/README.md) |
@@ -20,3 +21,10 @@ Every film here comes from an emulator or from the simulated chip, none from a r
 | [uCity at night](ucity-at-night.mp4) | An existing game, not changed by one byte. This film is under CC BY-SA 4.0, see [the credits](../CREDITS.md) | Emulator with the light part |
 
 `social-preview.png` is the picture that shows beside a link to this project: the live light at the lakeside, from the emulator.
+
+## The short moving pictures
+
+The `.webp` files are the ones in the guides, each with a still for people who have moving pictures switched off. [`clips.py`](clips.py) makes them: it plays the cartridges in the emulator, so every dot is the one the cartridge shows.
+Animated WebP keeps all the colors. The GIFs that were here before had to do with 256, and a soft glow showed bands.
+
+`on-a-real-chromatic.webp` puts the phone's film beside the same moment of the same game in the emulator.

@@ -49,15 +49,15 @@ Emulators that don't change colors in the middle of a picture, Goomba Color amon
 
 **Yes, on one console so far, with games built into the chip.** On 24 December 2026, [`light-demo-4.fs`](chip/README.md#how-the-file-was-built) was loaded into a
 ModRetro Chromatic's temporary memory with no cartridge in. The game, the screen and the buttons worked, and the light glowed: moonlight across the
-sky, a tree trunk blocking it, fireflies lighting the path. That comes from the owner and from stills of a video they took, which isn't here yet.
+sky, a tree trunk blocking it, fireflies lighting the path. That comes from the owner and from stills of a video they took.
 
 - **The colors matched by eye, not by measurement.** The owner saw a purple dusk sky on the console, as in the emulator. Phone videos of it look bluer.
 - **Not known yet:** how it runs for hours, whether it flickers, and whether every console takes it.
 - `light-demo-11.fs` was loaded the same day with [the script](chromatic/try-the-light.sh). It had a 90-second night by the lake inside and nothing else changed. Its owner watched the night on the console, with the sun, the moon and the meteor. Nobody looked for flicker, compared the sound or measured anything.
-- [`light-demo-12.fs`](chromatic/README.md), the file in the download, was loaded later that day, with openFPGALoader directly and not with the script. It differs from the other two only in the game inside, a night of 30 seconds. Its owner watched it on the console. Nobody measured anything.
+- [`light-demo-12.fs`](chromatic/README.md), the file in the download, was loaded later that day, with openFPGALoader directly and not with the script. It differs from the other two only in the game inside, a night of 30 seconds. Its owner watched it on the console and [filmed it](media/on-a-real-chromatic.mp4). Nobody measured anything.
 - `light-demo-4.fs` was the third file tried. The first two ran the game but nothing glowed. [What was wrong](chip/README.md#two-faults-only-the-console-could-show).
 
-Every picture and film of it here comes from an emulator or a simulation.
+[One film](media/on-a-real-chromatic.mp4) shows the light on the real console. Every other picture and film of it here comes from an emulator or a simulation.
 
 | What we say | How it was checked | On a real Chromatic |
 |---|---|---|
