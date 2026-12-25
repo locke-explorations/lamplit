@@ -13,7 +13,7 @@ Know chips? No engineer has looked at this one yet. Beginners are welcome too: t
 | **Light a real game** | We lit our own small scenes and, without changing it, [uCity](https://codeberg.org/SkyLyrac/ucity). A game people love would show much more | [`kit/`](kit/README.md) for live light, [`baked/`](baked/README.md) for ordinary cartridges |
 | **Play cartridges with the live light** | The demo has its game built in. A chip design that reads cartridges is simulated, but no console has run it | [`chip/`](chip/README.md) |
 | **Read the chip design with an expert's eye** | Made with free tools and checked by an AI, by simulation and on one console | [`chip/engine/`](chip/engine), and [what was checked](chromatic/README.md#what-was-checked-and-what-we-dont-know) |
-| **More tests that run by themselves** | GitHub now checks the light, the chip part, the Chromatic script, the links and the licenses with every change. Still by hand: rebuilding the cartridges, and the simulation of the whole Game Boy core. Nobody has built the project on a Mac or on Windows | [`ci.yml`](.github/workflows/ci.yml), [TESTED.md](TESTED.md) |
+| **More tests that run by themselves** | GitHub now checks the light, the chip part, the Chromatic script, the scene maker, the player's touch buttons, the links and the licenses with every change. Still by hand: rebuilding the cartridges, the light editor, a build with GB Studio, and the simulation of the whole Game Boy core. Nobody has built the project on a Mac or on Windows | [`ci.yml`](.github/workflows/ci.yml), [TESTED.md](TESTED.md) |
 | **Corrections** | We surely missed someone who did this before, or got something wrong | [EARLIER-WORK.md](EARLIER-WORK.md) |
 
 ## How
