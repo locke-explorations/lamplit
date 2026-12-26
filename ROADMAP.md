@@ -31,7 +31,8 @@ memory chip, and the Game Boy reads it from there. We read its source next to ou
 Issues [#4](https://github.com/locke-explorations/lamplit/issues/4) and [#3](https://github.com/locke-explorations/lamplit/issues/3).
 
 **Our pick: a web page.** Chrome and Edge can talk to a USB device once you allow it (WebUSB). The loader we use, openFPGALoader, already exists as a build for web pages,
-[`@yowasp/openfpgaloader`](https://www.npmjs.com/package/@yowasp/openfpgaloader), and the Chromatic's cable type `gwu2x` is in it. We looked inside version 1.2.0-101. We haven't run it with a console.
+[`@yowasp/openfpgaloader`](https://www.npmjs.com/package/@yowasp/openfpgaloader), and the Chromatic's cable type `gwu2x` works in it with a pretend console.
+But it is the whole program, 8 MB with the part that writes permanent memory, and our page must not have that part. So the page gets its own small code, and the package is what we compare it with.
 
 | | Web page | One program per system |
 |---|---|---|
@@ -42,7 +43,8 @@ Issues [#4](https://github.com/locke-explorations/lamplit/issues/4) and [#3](htt
 
 **Steps**
 
-1. A page that only connects and reads the chip's name. It has no code that loads anything. Try it on a Mac, on Windows and on Linux.
+1. A page that only connects and reads the chip's name. It has no code that loads anything. **[The page is here](https://locke-explorations.github.io/lamplit/chromatic/usb-test.html)**, and it sends exactly what openFPGALoader sends for `--detect`, six short messages.
+   So far it has only met a pretend console ([22 cases](chromatic/test/usb_page.js)). Next: a real one on a Mac, on Windows and on Linux.
    **This ends the plan** if Windows needs a driver by hand and a Mac doesn't work either.
 2. The temporary load, with everything the script does: check the file's SHA-256, ask about the slot first, stop at the first surprise, show the way back.
    The page must not contain a way to write permanent memory, not even a hidden one.

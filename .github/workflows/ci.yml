@@ -51,6 +51,8 @@ jobs:
         run: node baked/page/test.js
       - name: Fingers on the player's buttons
         run: node emulator/web/test.js
+      - name: The page that looks for a Chromatic, with a pretend one
+        run: node chromatic/test/usb_page.js
 
   light:
     name: The light, in an emulator

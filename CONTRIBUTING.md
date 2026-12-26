@@ -7,7 +7,7 @@ Know chips? No engineer has looked at this one yet. Beginners are welcome too: t
 
 | What | Where things stand | Start here |
 |---|---|---|
-| **An easy installer for the Chromatic demo** | On a Mac it takes Homebrew and a line in Terminal. An app to double-click would be better. A web page might work too, if the browser can talk to the console's USB chip (`33aa:0120`). Nobody has tried | [`chromatic/try-the-light.sh`](chromatic/try-the-light.sh), 100 lines |
+| **An easy installer for the Chromatic demo** | On a Mac it takes Homebrew and a line in Terminal. An app to double-click would be better. A web page might work too, if the browser can talk to the console's USB chip (`33aa:0120`). [This test page](https://locke-explorations.github.io/lamplit/chromatic/usb-test.html) finds out. It only reads the chip's name, and nobody has tried it with a console yet | [`chromatic/try-the-light.sh`](chromatic/try-the-light.sh), 100 lines |
 | **Windows and Linux** | Never tried with a console. On Linux it may only need a USB rule | [Five steps](chromatic/README.md), then tell us what you had to change |
 | **More consoles** | One Chromatic so far. No Game Boy Color made by Nintendo has run any of the cartridges, as far as we know | [All the cartridges](scenes/README.md) and [the demo for the Chromatic](chromatic/README.md) |
 | **Light a real game** | We lit our own small scenes and, without changing it, [uCity](https://codeberg.org/SkyLyrac/ucity). A game people love would show much more | [`kit/`](kit/README.md) for live light, [`baked/`](baked/README.md) for ordinary cartridges |

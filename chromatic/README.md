@@ -56,6 +56,7 @@ On 25 December 2026 it changed: it asks a stuck loader to stop before it ends it
 
 - **Linux:** the script runs there too, but nobody has tried it with a console. You may need a USB rule for device `33aa:0120`.
 - **Windows:** nobody has tried. The script doesn't run there.
+- **Any of them, in one minute:** [this test page](https://locke-explorations.github.io/lamplit/chromatic/usb-test.html) for Chrome and Edge only reads the name of the console's chip. Your result, good or bad, tells us if the demo can one day be loaded from a web page.
 - You need [openFPGALoader](https://github.com/trabucayre/openFPGALoader), a version that knows the `gwu2x` cable. We used 1.2.0.
 
 1. Switch off, then remove the cartridge. Switch the console on and plug it in.
