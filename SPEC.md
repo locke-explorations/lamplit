@@ -100,7 +100,7 @@ All numbers are integers. 1024 stands for full light. The exact roundings are in
 | | The chip | What an emulator should do |
 |---|---|---|
 | **Address in `$FF78`, bits 0 and 1 of `$C3`** | 0 at power-on and after a reset. The light is off | The same |
-| **Marks and ambient** | 0 at power-on. **A reset doesn't clear them** | 0 at power-on. The reference also clears them at a reset |
+| **Marks and ambient** | 0 at power-on. **A reset doesn't clear the marks.** In the chip file of Lamplit 1.0 it doesn't clear ambient either | 0 at power-on. The reference also clears them at a reset |
 | **Saved states** | Not there | Keep the 132 bytes and the address. The light itself builds up again within 4 pictures |
 
 **So a game writes everything before it switches the light on:** all 64 marks `$80` to `$BF`, all three ambient values, then `$C3` last. If it sets bit 1 of `$C3`, also all 64 marks `$40` to `$7F`, before that. Writing 68 bytes from `$80`, or 132 from `$40`, does it in the right order.

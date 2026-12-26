@@ -31,6 +31,6 @@ build obj/weight --build-jobs 4 --x-assign fast -CFLAGS "-O2 -I$here" obj/wrong_
 caught "one light weight is 8 instead of 9" ./obj/weight/Vchromatic_light frames.bin
 caught "the memory answers so late that a row isn't stored in time" env SLOW=400 ./obj/engine/Vchromatic_light frames.bin
 caught "marks written faster than they can be stored" env REWRITE=2 ./obj/engine/Vchromatic_light frames.bin
-sed 's/reg pv,fs,rw;/reg pv,fs,rw; reg [15:0] late;/; s/pv<=ps\[2\]^ps\[1\];/late<={late[14:0],ps[2]^ps[1]}; pv<=late[15];/' light_tap.v > obj/late_tap.v; grep -q 'pv<=late' obj/late_tap.v
+sed 's/reg pv,fs,rw;/reg pv,fs,rw; reg [15:0] late;/; s/pv<=new_px&~rst;/late<={late[14:0],new_px\&~rst}; pv<=late[15];/' light_tap.v > obj/late_tap.v; grep -q 'pv<=late' obj/late_tap.v
 tap late obj/late_tap.v; caught "pixels announced after the next one has arrived" ./obj/late/Vlight_tap
 echo "all good"

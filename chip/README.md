@@ -55,6 +55,9 @@ blocks, and meets every timing limit by the layout tool's estimate:
 
 ### How the file was built
 
+**`light-demo-4.fs` and `light-demo-12.fs` were built from the source [as it was in Lamplit 1.0](https://github.com/locke-explorations/lamplit/tree/v1.0/chip).** Two things have changed since, for the next file:
+the three ambient values start at 0 after a reset, and `light_tap.v` takes over a value only when it is new. No file has been built from the changed source, and nothing in it has been on a console. To repeat the steps below and get the same files, start from the tag `v1.0`.
+
 Versions: LiteX `06029811c770`, Migen `e19524c963a8`, LiteDRAM `04a7bba07a22`, LiteI2C `9aadd8b9fab3`, LiteICLink `9ebb1cd86ded`, LiteScope `1ed85cb16d9a`,
 Amaranth 0.5.8, LUNA 0.2.3, usb-protocol 0.9.2, yosys 0.72 (`d7023d2a3`), nextpnr `08f929d` and Apicula `2b32dff`, the last two with the patches in `open-tools/`.
 
