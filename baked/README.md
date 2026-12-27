@@ -158,7 +158,7 @@ While a lake is drawn, no other interrupt gets through for 4,332, 6,156 or 7,980
 ## The sunset
 
 [`sunset/sunset.gbc`](sunset/) is a whole day and night by a lake in 1 MB: 255 steps of light, moving water, leaves, geese and its own music. Up and down move the hour, B speeds up time.
-[How it's built](sunset/README.md).
+[How it's built](sunset/README.md). [`sunset-water/sunset.gbc`](sunset-water/) adds real waves to the same lake: A skips a stone, and falling leaves leave rings on the water ([details](sunset-water/README.md)).
 
 ## How it works
 
@@ -189,7 +189,7 @@ That's one scene, and the blur only stands in for an eye. [EARLIER-WORK.md](EARL
 | The example scene, a scene made in the page, 24 pictures in a row | Every picture in SameBoy, Gambatte 0.5.0 and mGBA 0.10.2 is what the maker promised, dot by dot. Only the walker covers some |
 | The sunset | The same three. Outside the moving lake only sprites differ |
 | The lake example, lakes of every size at 5 other heights, and ponds of four shapes | SameBoy as five kinds of console, 7,100 pictures: every dot is right, except a few beside a sprite in the water. Gambatte and a simulation of the ModRetro Chromatic's chip: the same. mGBA: about 5% of the lake's dots differ, because it scrolls a moment early. Never on a real console |
-| The page | Chromium and WebKit on Linux, Chromium also at phone size |
+| The page | Earlier Linux checks used Chromium at desktop and phone sizes, WebKit and Firefox 162; keyboard and reduced-motion trials used Chromium on Linux. Physical phones, Safari and Windows remain untested (see [TESTED.md](../TESTED.md)) |
 | The GBDK game | Gambatte and mGBA, 670 pictures each, every dot right, also with a timer interrupt for music and in the half version |
 | The GB Studio plugin | Built with GB Studio 4.3.3, then SameBoy, Gambatte, mGBA and binjgb: random buttons for 24,000 refreshes in each, every picture of the glowing scenes is right in lines 0 to 87, except the one in which a scene ends. Details in [its README](player/gbstudio/README.md) |
 | **A real console** | The plain sunset ran from a rewritable cartridge on one unmodified ModRetro Chromatic, 24 December 2026. It was an earlier build, before a change of three instructions for web players. Flicker, exact colors and sound weren't checked. Nothing else here yet, and nothing on a Game Boy Color made by Nintendo |

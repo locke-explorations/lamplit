@@ -87,7 +87,7 @@ game. **The film is shared under CC BY-SA 4.0 too.**
 
 ## Made for this project
 
-The light part, its model and tests, the test cartridge, the four lakeside walks, the turning island, the creature of light and the sunsets with their art, the maker, the music, the uCity light table and the other films.
+The light part, its model and tests, the test cartridge, the four lakeside walks, Be the firefly, the turning island, the creature of light and the sunsets with their art, the maker, the GB Studio plugin, the music, the uCity light table and the other films.
 Copyright (C) 2026 locke-explorations.
 
 **The AI models:** Anthropic's Claude Opus 5.6 built most of it, directed by locke-explorations. OpenAI's GPT-6.3 Astra reviewed the code, the download and the pages, and its findings led to fixes.

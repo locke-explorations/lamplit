@@ -178,7 +178,7 @@ aside{container-type:inline-size}
       <label for="label">Name of this scene's light</label>
       <input type="text" id="label" value="my_light" spellcheck="false" autocomplete="off">
       <div class="row" style="margin-top:10px"><button id="save" class="main">Save the light table</button><button id="copy">Copy it</button></div>
-      <p id="saved" class="soft" style="margin-top:8px"></p>
+      <p id="saved" class="soft" role="status" style="margin-top:8px"></p>
       <div id="boxes"></div>
       <details><summary>Other files</summary>
         <p class="soft">Night colors are for ordinary consoles, where the light does nothing. A .table file lights up a game that has no table of its own, in an emulator with the light part.</p>
@@ -564,7 +564,7 @@ function grid(t) {
 
 /* ---- what goes in the game */
 const kit = () => $('kit').querySelector(':checked').value
-const TAKEN = new Set(('auto break case char const continue default do double else enum extern float for goto if inline int long register restrict return short signed sizeof static struct switch typedef union unsigned void volatile while bool main ' +
+const TAKEN = new Set(('auto break case char const continue default do double else enum extern float for goto if inline int long register restrict return short signed sizeof static struct switch typedef union unsigned void volatile while bool true false main ' +
   'a b c d e h l f af bc de hl sp nc nz z add adc and bit call ccf cp cpl daa dec di ei halt inc jp jr ld ldh ldi ldd nop or pop push res ret reti rl rla rlc rlca rr rra rrc rrca rst sbc scf set sla sra srl stop sub swap xor ' +
   'section include incbin macro endm rept endr if elif endc def equ equs db dw dl ds rb rw rl load union nextu endu export fail warn assert align bank high low pushs pops charmap opt light').split(' '))
 const label = () => { const n = $('label').value.replace(/[^A-Za-z0-9_]/g, '_').replace(/^(\d)/, '_$1') || 'my_light'; return TAKEN.has(n.toLowerCase()) ? n + '_scene' : n }
@@ -672,9 +672,10 @@ function code() {
   }))
 }
 function whose() {
+  if (!gb) return
   const own = gb.getTable(), has = brought(own), c = kit() == 'gbdk', set = c ? 'light_set' : 'LightSet', say = []
   if (!color) { $('whose').textContent = ''; return }
-  if (!has) say.push(edits.size ? 'This game has no light table yet. The light you see is yours.' : 'This game has no light table yet, so it is lit like a night without lamps.')
+  if (!has) say.push(edits.size || splits.size ? 'This game has no light table yet. The light you see is yours.' : 'This game has no light table yet, so it is lit like a night without lamps.')
   else if (!(own[131] & 1)) say.push(`This game has the light switched off here, or it never calls ${set}.`)
   else say.push('This game brings its own light table.')
   if (!has && shot && shot.second.size) say.push(`Some tiles already ask for the second set, so a call to ${set} may be missing.`)
@@ -699,17 +700,37 @@ function save(name, data) {
   const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([data])); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1e4)
   $('saved').textContent = `Saved ${name} to your downloads. ${name.endsWith('.table') ? '' : 'Move it next to your source files.'}`
 }
+const copyTimers = new WeakMap()
+function legacyCopy(text) {
+  const previousFocus = document.activeElement
+  const field = Object.assign(document.createElement('textarea'), {value: text})
+  field.setAttribute('readonly', '')
+  field.style.cssText = 'position:fixed;inset-block-start:0;opacity:0'
+  document.body.append(field)
+  field.select()
+  try { return !!document.execCommand('copy') }
+  catch { return false }
+  finally {
+    field.remove()
+    previousFocus?.focus?.({preventScroll: true})
+  }
+}
 async function copy(text, button) {
-  const was = button.textContent
-  try { await navigator.clipboard.writeText(text); button.textContent = 'Copied' }
-  catch { const t = document.createElement('textarea'); t.value = text; document.body.append(t); t.select(); button.textContent = document.execCommand('copy') ? 'Copied' : 'Couldn\u2019t copy'; t.remove() }
-  setTimeout(() => button.textContent = was, 1500)
+  button.dataset.label ??= button.textContent
+  clearTimeout(copyTimers.get(button))
+  let ok = false
+  try { await navigator.clipboard.writeText(text); ok = true }
+  catch { ok = legacyCopy(text) }
+  clearTimeout(copyTimers.get(button))
+  button.textContent = ok ? 'Copied' : 'Couldn\u2019t copy'
+  copyTimers.set(button, setTimeout(() => { button.textContent = button.dataset.label; copyTimers.delete(button) }, 1500))
+  return ok
 }
 const ext = () => kit() == 'gbdk' ? '.h' : '.inc'
 const kept = () => { dirty = false; whose() }
 $('save').onclick = () => { save(label() + ext(), tableText()); kept() }
-$('copy').onclick = e => { copy(tableText(), e.currentTarget); kept() }
-$('savenight').onclick = () => save(label() + '_night' + ext(), nightText())
+$('copy').onclick = async e => { if (await copy(tableText(), e.currentTarget)) kept() }
+$('savenight').onclick = () => { if (gb) save(label() + '_night' + ext(), nightText()) }
 $('savetable').onclick = () => save(label() + '.table', saved())
 
 /* ---- your changes */
@@ -722,14 +743,14 @@ $('kind').onchange = e => {
 }
 $('tick').onchange = e => { remember(); quiet(); clicked.tick = e.target.checked; put(table()[place(selected)]); refresh() }
 let grabbed = false
-const drag = f => ({oninput: e => { if (!grabbed) { remember(); grabbed = true } quiet(); f(+e.target.value); refresh() }, onchange: () => grabbed = false})
+const drag = f => ({oninput: e => { if (!gb) return; if (!grabbed) { remember(); grabbed = true } quiet(); f(+e.target.value); refresh() }, onchange: () => grabbed = false})
 Object.assign($('glow'), drag(v => put(v << 4 | table()[place(selected)] & 15)))
 Object.assign($('block'), drag(v => put(table()[place(selected)] & 240 | v)));
 ['r', 'g', 'b'].forEach((id, i) => Object.assign($(id), drag(v => edit(128 + i, v))))
-$('moods').onclick = e => { const m = e.target.dataset.m; if (!m) return; remember(); quiet(); m.split(',').forEach((v, i) => edit(128 + i, +v)); refresh() }
+$('moods').onclick = e => { const m = e.target.dataset.m; if (!gb || !m) return; remember(); quiet(); m.split(',').forEach((v, i) => edit(128 + i, +v)); refresh() }
 $('undo').onclick = e => {
   const p = past.pop(); if (!p) return
-  const same = frozen && clicked && p[3] && clicked.key == p[3].key; [edits, splits] = p; updateUndo(e.detail === 0); dirty = edits.size > 0; hush = 0
+  const same = frozen && clicked && p[3] && clicked.key == p[3].key; [edits, splits] = p; updateUndo(e.detail === 0); dirty = edits.size > 0 || splits.size > 0; hush = 0
   if (same) [, , selected, clicked] = p
   look()
   if (!same && clicked) { if (selected & SPLIT && !isSplit(clicked) && !(clicked.attribute & 16)) selected &= ~SPLIT; clicked.marks = rowOf(selected) }
@@ -763,6 +784,7 @@ reducedMotion.addEventListener('change', () => {
   if (reducedMotion.matches && gb && !frozen) startStill()
 })
 function freeze(on) {
+  if (!gb) return
   clearKeys()
   from = null; stopCursor()
   $('area').hidden = $('areaHelp').hidden = !on
@@ -921,13 +943,16 @@ function run(now) {
   }
   if (moved) { look(); draw(); const t = String(table()); if (t != shown) { shown = t; whose(); ['r', 'g', 'b'].forEach((id, i) => slider(id, table()[128 + i])) } }
 }
+const notRom = name => `${name} isn\u2019t a finished Game Boy game. Open the .gbc file that your build makes. With RGBDS, that is after rgbfix -v.`
 function open(bytes, name, keep) {
+  if (!core) return
+  if (bytes.length < 0x8000 || bytes.length > 0x800000) { $('say').textContent = notRom(name); return }
   let sum = 0; for (let i = 0x134; i < 0x14d; i++) sum = sum - bytes[i] - 1 & 255
-  if (bytes.length < 0x8000 || sum != bytes[0x14d]) { $('say').textContent = `${name} isn\u2019t a finished Game Boy game. Open the .gbc file that your build makes. With RGBDS, that is after rgbfix -v.`; return }
+  if (sum != bytes[0x14d]) { $('say').textContent = notRom(name); return }
   if (dirty && keep == null) { waiting = [bytes, name]; $('unsavedname').textContent = name; $('unsaved').hidden = false; $('unsaved').scrollIntoView({block: 'nearest'}); return }
   waiting = null; $('unsaved').hidden = true
   if (gb) gb.free()
-  gb = core({light: true}); gb.load(bytes, 1); base = null; marksWere = ''; seen.clear(); color = !!(bytes[0x143] & 0x80)
+  gb = core({light: true}); gb.load(bytes, 1); base = null; marksWere = ''; again = false; seen.clear(); color = !!(bytes[0x143] & 0x80)
   rom = ''; for (let i = 0; i < bytes.length; i += 8192) rom += String.fromCharCode(...bytes.subarray(i, i + 8192))
   clearKeys(); $('saved').textContent = ''
   if (!keep) { edits = new Map(); splits = new Map(); past = []; dirty = false; updateUndo() }
@@ -936,15 +961,22 @@ function open(bytes, name, keep) {
   else freeze(false)
   if (!color) $('say').textContent = `${name} is not marked as a Game Boy Color game, so the light can\u2019t work. Build it with -Wm-yC (GBDK) or rgbfix -C (RGBDS).`
 }
-$('keepmarks').onclick = () => open(...waiting, true)
-$('dropmarks').onclick = () => open(...waiting, false)
+async function openFile(f) {
+  if (!f || !core) return
+  if (f.size < 0x8000 || f.size > 0x800000) { $('say').textContent = notRom(f.name); return }
+  let bytes
+  try { bytes = new Uint8Array(await f.arrayBuffer()) } catch { $('say').textContent = `Couldn\u2019t read ${f.name}.`; return }
+  open(bytes, f.name)
+}
+$('keepmarks').onclick = () => { if (waiting) open(...waiting, true) }
+$('dropmarks').onclick = () => { if (waiting) open(...waiting, false) }
 $('stay').onclick = () => { waiting = null; $('unsaved').hidden = true }
 addEventListener('beforeunload', e => { if (dirty) e.preventDefault() })
-$('rom').onchange = async e => { const f = e.target.files[0]; if (f) open(new Uint8Array(await f.arrayBuffer()), f.name); e.target.value = '' }
+$('rom').onchange = async e => { const input = e.target, f = input.files[0]; try { await openFile(f) } finally { input.value = '' } }
 $('sample').onclick = e => { open(Uint8Array.from(atob(GARDEN), c => c.charCodeAt(0)), 'The garden'); if (e?.detail > 0) $('sample').blur() }
 addEventListener('dragover', e => { e.preventDefault(); document.body.classList.add('drop') })
-addEventListener('dragleave', () => document.body.classList.remove('drop'))
-addEventListener('drop', async e => { e.preventDefault(); document.body.classList.remove('drop'); const f = e.dataTransfer.files[0]; if (f && core) open(new Uint8Array(await f.arrayBuffer()), f.name) })
+addEventListener('dragleave', e => { if (!e.relatedTarget) document.body.classList.remove('drop') })
+addEventListener('drop', async e => { e.preventDefault(); document.body.classList.remove('drop'); await openFile(e.dataTransfer?.files?.[0]) })
 
 try { if (localStorage.lightKit) $('kit').querySelector(`[value=${localStorage.lightKit}]`).checked = true } catch {}
 saveName()

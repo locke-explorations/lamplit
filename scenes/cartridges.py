@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-only
 """Packs the finished cartridge files into one small download, lamplit-cartridges.zip: python3 scenes/cartridges.py"""
-import hashlib, pathlib, zipfile
+import hashlib, pathlib, tempfile, zipfile
 here = pathlib.Path(__file__).resolve().parent; up = here.parent; out = here / 'lamplit-cartridges.zip'
 A = [('lakeside-walk.gbc', 'scenes/lakeside-walk/lakeside-walk.gbc', '4 MB', 'Left and right walk, up and down turn the hour. A stops, B speeds up time. Start pauses, Select: music.'),
      ('be-the-firefly.gbc', 'scenes/firefly/firefly.gbc', '4 MB', 'The arrows fly, B faster, A lets it fly by itself. Start pauses, Select: flicker off, on.'),
@@ -38,9 +38,26 @@ The source of every scene is in the project, in the folders scenes/ and baked/.
 The scenes are under the GPL-3.0 (LICENSE.txt), the lanterns and the music under the MIT license.
 Everything by others is in NOTICES.txt.
 """
-notices = (up / 'emulator/web/NOTICES.txt').read_text(encoding='utf-8').split('\nuCity 1.3')[0].rstrip().replace('Garden at night:', 'Sunset by the lake:').replace(' and Garden at night hold', ' hold') + '\n\nMIT license, for the parts named above:\n\n' + (up / 'music/LICENSE').read_text(encoding='utf-8')
-with zipfile.ZipFile(out, 'w', zipfile.ZIP_DEFLATED, compresslevel=9) as z:
-    def put(name, data): i = zipfile.ZipInfo('lamplit-cartridges/' + name, (2026, 12, 25, 0, 0, 0)); i.compress_type = zipfile.ZIP_DEFLATED; i.external_attr = 0o644 << 16; z.writestr(i, data)
-    put('README.txt', text); put('LICENSE.txt', (up / 'LICENSE').read_bytes()); put('NOTICES.txt', notices)
-    for n, f, *_ in A + B: put(n, (up / f).read_bytes())
+raw_notices = (up / 'emulator/web/NOTICES.txt').read_text(encoding='utf-8')
+if '\nuCity 1.3' not in raw_notices: raise SystemExit('emulator/web/NOTICES.txt is missing the uCity 1.3 marker')
+head = raw_notices.split('\nuCity 1.3', 1)[0].rstrip()
+for old, new in (('Garden at night:', 'Sunset by the lake:'), (' and Garden at night hold', ' hold')):
+    if old not in head: raise SystemExit(f'emulator/web/NOTICES.txt is missing expected text: {old!r}')
+    head = head.replace(old, new, 1)
+notices = head + '\n\nMIT license, for the parts named above:\n\n' + (up / 'music/LICENSE').read_text(encoding='utf-8')
+fd, tmp_name = tempfile.mkstemp(dir=here, prefix='.lamplit-cartridges.', suffix='.zip')
+tmp = pathlib.Path(tmp_name)
+try:
+    with open(fd, 'wb') as fh, zipfile.ZipFile(fh, 'w', zipfile.ZIP_DEFLATED, compresslevel=9) as z:
+        def put(name, data):
+            i = zipfile.ZipInfo('lamplit-cartridges/' + name, (2026, 12, 25, 0, 0, 0))
+            i.compress_type = zipfile.ZIP_DEFLATED; i.create_system = 3; i.external_attr = 0o100644 << 16
+            z.writestr(i, data)
+        put('README.txt', text); put('LICENSE.txt', (up / 'LICENSE').read_bytes()); put('NOTICES.txt', notices)
+        for n, f, *_ in A + B: put(n, (up / f).read_bytes())
+    tmp.chmod(0o644)
+    tmp.replace(out)
+except BaseException:
+    tmp.unlink(missing_ok=True)
+    raise
 print(out.name, out.stat().st_size, 'bytes, SHA-256', hashlib.sha256(out.read_bytes()).hexdigest())

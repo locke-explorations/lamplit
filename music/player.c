@@ -22,10 +22,10 @@ void main(void) {
         keys = joypad();
         if (keys & J_DOWN) {
             if (hour != 255) hour++;
-            hour_step = 1;
+            hour_step = (hour == 255) ? -1 : 1;
         } else if (keys & J_UP) {
             if (hour) hour--;
-            hour_step = -1;
+            hour_step = hour ? -1 : 1;
         } else {
             clock += 255;   // 255 hours in HALF_DAY pictures. build.py sets HALF_DAY to fit the song
             if (clock >= HALF_DAY) {

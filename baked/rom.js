@@ -11,8 +11,8 @@ function pack(baked, from) {
 }
 // the walker's colors: 20 places along the ground for every look, 3 colors each
 function walker(lit, looks, ground, coat) {
-  const o = new Uint8Array(looks.length * 120), c = coat || [[70, 46, 60], [190, 60, 56], [255, 214, 170]];
-  looks.forEach((m, i) => { for (let x = 0; x < 20; x++) { const l = lit.at(m, x * 8 + 4, ground - 8); c.forEach((rgb, k) => { let v = 0; rgb.forEach((z, q) => { v |= Math.min(31, Math.round(Scene.shown(Scene.linear(z / 255) * Math.min(4, l[q] * 1.1 + 0.02)) * 31)) << 5 * q; }); o[(i * 20 + x) * 6 + k * 2] = v & 255; o[(i * 20 + x) * 6 + k * 2 + 1] = v >> 8; }); } });
+  const o = new Uint8Array(looks.length * 120), c = coat || [[70, 46, 60], [190, 60, 56], [255, 214, 170]], y = Math.max(0, Math.min(143, ground - 8));
+  looks.forEach((m, i) => { for (let x = 0; x < 20; x++) { const l = lit.at(m, x * 8 + 4, y); c.forEach((rgb, k) => { let v = 0; rgb.forEach((z, q) => { v |= Math.min(31, Math.round(Scene.shown(Scene.linear(z / 255) * Math.min(4, l[q] * 1.1 + 0.02)) * 31)) << 5 * q; }); o[(i * 20 + x) * 6 + k * 2] = v & 255; o[(i * 20 + x) * 6 + k * 2 + 1] = v >> 8; }); } });
   return o;
 }
 // program: demo.bin. scene as for scene.js, plus levels, ground, on (which lamps burn at the start) and name
@@ -22,7 +22,7 @@ function make(program, scene, lit, looks, baked) {
   const rom = new Uint8Array(banks * BANK); rom.set(program.subarray(0, BANK)); rom.set(Glow.tiles(baked), BANK); rom.set(walker(lit, looks, scene.ground || 128), BANK + 6120);
   p.banks.forEach((b, i) => rom.set(b, (2 + i) * BANK));
   rom[0x3000] = L; rom[0x3001] = M; rom[0x3002] = scene.ground === undefined ? 128 : scene.ground; rom[0x3003] = (scene.on || scene.lamps.map((_, i) => i === 0)).reduce((a, v, i) => a | (v ? 1 << i : 0), 0);
-  scene.lamps.forEach((l, i) => { rom[0x3004 + i] = Math.round(l.spots[0].x); rom[0x3008 + i] = Math.pow(M, i); }); const w = BANK + 6120; rom[0x3010] = w & 255; rom[0x3011] = w >> 8;
+  scene.lamps.forEach((l, i) => { rom[0x3004 + i] = Math.max(0, Math.min(159, Math.round(l.spots[0].x))); rom[0x3008 + i] = Math.pow(M, i); }); const w = BANK + 6120; rom[0x3010] = w & 255; rom[0x3011] = w >> 8;
   p.table.forEach(([b, a], i) => { rom[0x3100 + i * 3] = b; rom[0x3101 + i * 3] = a & 255; rom[0x3102 + i * 3] = a >> 8; });
   header(rom, scene.name || 'GLOW'); return rom;
 }

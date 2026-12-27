@@ -5,6 +5,7 @@
 ; SPDX-License-Identifier: MIT
 INCLUDE "light.inc"
 
+PUSHS
 SECTION "Light part", ROM0
 
 ; Hand over a whole table, when a scene starts. Works at any time, screen on or off. hl = table. Changes af, b, hl.
@@ -52,7 +53,7 @@ LightAmbient::
     ldh  [rLIGHTDATA], a
     ret
 
-; Turn the light off (the picture looks as on an ordinary console) or on again. Change a.
+; Turn the light off (the picture looks as on an ordinary console) or on again. LightOff changes af, LightOn changes a.
 LightOff::
     ld   a, $C3
     ldh  [rLIGHTADDR], a
@@ -65,3 +66,4 @@ LightOn::
     ld   a, LIGHT_ON
     ldh  [rLIGHTDATA], a
     ret
+POPS

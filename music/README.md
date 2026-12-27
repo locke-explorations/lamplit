@@ -71,7 +71,7 @@ Copy `songs/example.py`, change it, and run `python3 build.py songs/yours.py`. A
 
 - A small speaker plays very little deep bass. In Skyfire a pulse voice called `punch` doubles the kick, so that the beat survives there.
 - `gate`, which lets a note go early, only works at the normal speed of `(7, 7)`, about 128 beats a minute. The speed is two numbers, pictures for an even and for an odd step: `(8, 6)` swings, `(6, 6)` is about 149 beats a minute.
-- The limits: 31 instruments, 256 different bars, 256 bytes each for all instrument steps and all drums. The composer tells you when you reach one, and when a bar doesn't add up to 16.
+- The limits: at most 256 bars in a whole day (a power of two per part), 31 instruments, 256 different bars, and 256 bytes each for all instrument steps and all drums. The composer tells you when you reach one, and when a bar doesn't add up to 16.
 
 ## Where it comes from
 

@@ -20,6 +20,17 @@ const CASES = [
   ...[0, 1, 2, 3, 4, 5].map(n => [`cable out after ${n} messages`, {goneAfter: n}, 'Mac', 'stopped answering', n]),
   ['nothing picked', {pick: ['NotFoundError', 'No device selected.']}, 'Mac', 'No console picked', 0], ['USB forbidden', {pick: ['SecurityError', 'Access to the feature "usb" is disallowed']}, 'Mac', "didn't allow", 0], ['a browser without USB', {none: true}, 'Mac', "can't talk to USB", 0],
   ['no device picker', {none: 'picker'}, 'Linux', "can't talk to USB", 0],
+  ['send stalls', {outResult: {status: 'stall', bytesWritten: 0}}, 'Mac', 'stopped answering', 1],
+  ['send writes short', {outResult: {status: 'ok', bytesWritten: 1}}, 'Mac', 'stopped answering', 1],
+  ['status read stalls', {ep3Result: {status: 'stall'}}, 'Mac', 'stopped answering', 4],
+  ['repeated empty read packets', {emptyIn: true}, 'Mac', 'stopped answering', 4],
+  ['slow empty read packets hit shared deadline', {slowEmptyIn: 1200}, 'Mac', 'stopped answering', 4],
+  ['transient empty read packets still work', {emptyIn: 2}, 'Mac', 'Found it.', 6],
+  ['read returns no data', {inResult: {status: 'ok', data: null}}, 'Mac', 'stopped answering', 4],
+  ['data read stalls', {inResult: {status: 'stall'}}, 'Mac', 'stopped answering', 4],
+  ['read returns extra bytes', {oversizeIn: true}, 'Mac', 'Found it.', 6],
+  ['starts on configuration 2', {configurationValue: 2}, 'Mac', 'Found it.', 6],
+  ['close fails', {closeFail: true}, 'Mac', 'Found it.', 6],
 ];
 (async () => {
   const asked = [], server = http.createServer((q, r) => { asked.push(q.url); r.writeHead(q.url === '/' ? 200 : 404, {'Content-Type': 'text/html'}); r.end(q.url === '/' ? fs.readFileSync(file) : ''); }); await new Promise(ok => server.listen(0, '127.0.0.1', ok));
@@ -51,13 +62,14 @@ const CASES = [
         is(await page.isDisabled('#look'), 'allows another request while opening')
         await page.evaluate(() => { document.querySelector('#look').click(); window.finishOpen() })
       }
-      await page.waitForSelector('#look:not([disabled])', {timeout: 15000})
+      if (how.closeFail) await page.waitForFunction(() => [...document.querySelectorAll('#said p')].some(p => p.textContent.includes('still has the console open')), null, {timeout: 15000})
+      else await page.waitForSelector('#look:not([disabled])', {timeout: 15000})
     }
-    const said = await page.textContent('#said'), report = await page.textContent('#report'), {log, tap, open, filters} = await page.evaluate(() => ({log: pretend.log, tap: pretend.tap, open: pretend.device.opened, filters}));
+    const said = await page.textContent('#said'), report = await page.textContent('#report'), {log, tap, open, filters, configValue} = await page.evaluate(() => ({log: pretend.log, tap: pretend.tap, open: pretend.device.opened, filters, configValue: pretend.device.configuration?.configurationValue}));
     if (how.hangOpen) is(await page.evaluate(() => window.tries === 1) && log.opened === 1 && log.closed === 1, 'late open was not closed exactly once')
     const sent = log.sent.map(m => m.map(x => x.toString(16).padStart(2, '0')).join(' '));
     is(said.includes(words), `says "${said.slice(0, 80)}"`); is(sent.length === count, `${sent.length} messages went out, not ${count}`); is(sent.every((m, i) => m === LOADER[i]), 'sent something that the loader does not send: ' + sent.join(' | '));
-    is(log.instructions === 0 && !log.unknown.length, 'the chip got an instruction'); is(!open, 'the console is still held open'); is(count < 6 || tap === 0, "the chip's test port isn't at rest");
+    is(log.instructions === 0 && !log.unknown.length, 'the chip got an instruction'); is(how.closeFail ? open : !open, how.closeFail ? 'console unexpectedly closed' : 'the console is still held open'); is(count < 6 || tap === 0, "the chip's test port isn't at rest");
     if (!how.none) { is(JSON.stringify(filters) === '[{"vendorId":13226,"productId":288}]', 'the list shows other devices, too'); is(report.startsWith('Result: ') && report.includes(system), 'the report is missing something'); is(!report.includes('SECRET'), 'the report holds the serial number'); is(count === 6 || how.pick || report.includes('Error: '), 'the report has no error in it'); }
     if (!how.none) {
       is(!report.includes('pretend bridge'), 'report includes the device name')
@@ -69,6 +81,20 @@ const CASES = [
         const stage = how.configFail ? 'configure' : how.claim ? 'claim' : 'open'
         const reason = how.hangOpen ? 'Silence' : how.open === DENIED ? 'SecurityError' : 'NetworkError'
         is(report.includes('Error: ' + stage + ', ' + reason), 'report lost the step or error type')
+      }
+      if (how.outResult) is(report.includes('Error: send, Answer'), 'report lost send Answer error')
+      if (how.ep3Result) is(report.includes('Error: read, Answer') && log.ep1Reads === 0, 'did not stop on status read failure')
+      if (how.emptyIn === true) is(report.includes('Error: read, Answer') && log.emptyReads === 8, 'did not stop after 8 empty packets')
+      if (how.slowEmptyIn) is(report.includes('Error: read, Silence') && log.emptyReads < 8, 'shared read deadline did not fire')
+      if (how.inResult) is(report.includes('Error: read, Answer'), 'report lost read Answer error')
+      if (how.configurationValue) is(log.configured === 1 && configValue === 1, 'did not select configuration 1')
+      if (how.closeFail) {
+        const closeUi = await page.evaluate(() => {
+          const nodes = [...document.getElementById('said').childNodes]
+          return {allP: nodes.length > 0 && nodes.every(n => n.nodeType === 1 && n.tagName === 'P'), lastText: nodes[nodes.length - 1]?.textContent || ''}
+        })
+        is(await page.isDisabled('#look'), 'button re-enabled while console is still open')
+        is(closeUi.allP && closeUi.lastText === 'The browser still has the console open. Close this page before trying again.', 'close-failure notice is not a paragraph')
       }
     }
     console.log(bad.length ? 'WRONG' : 'ok   ', name + (bad.length ? ': ' + bad.join('; ') : '')); wrong += !!bad.length; await context.close();

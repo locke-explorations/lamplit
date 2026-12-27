@@ -16,7 +16,7 @@ These scenes are designed to run without a lighting add-on. Several use colors c
 | [Be the firefly](firefly/README.md) | You fly the only light. Leaves, grass and lake light up as you pass, eight sleeping friends wake up, then the moon rises. Two pictures take turns, so it's smoothest with frame blending. Select makes it calm | 4 MB | Not yet |
 | [The turning island](turning-island/README.md) | A small island turns, and a year passes in a day: autumn, snow, blossom, summer | 4 MB | Not yet |
 | [Sunset by the lake](../baked/sunset-water/README.md) | A day and a night by a lake with living water. A skips a stone. The smaller one of the two, without the wind, not in `play.html` | 1 MB | Not yet |
-| [Sunset, the plain version](../baked/sunset/README.md) | The same day without the waves. Easier to learn from | 1 MB | **An earlier build ran on one unmodified Chromatic** |
+| [Sunset, the plain version](../baked/sunset/README.md) | The same day without the waves. Easier to learn from, not in `play.html` | 1 MB | **An earlier build ran on one unmodified Chromatic** |
 | [The creature of light](light-creature/README.md) | It hatches, swims, lights the trees and dives into the lake. The Game Boy works out every cell of it live. A bites it, and it heals | 4 MB | Not yet |
 | [The sunset in the wind](sunset-wind/README.md) | The sunset with living water, and the leaves and the grass move in a real wind | 4 MB | Not yet |
 | [Lanterns](../baked/README.md) | Walk past three lanterns and switch them. The maker's example, `baked/lanterns/lanterns.gbc` | 256 KB | Not yet |
@@ -33,7 +33,7 @@ These scenes use the [light part](../emulator/README.md) in an emulator. [The Ch
 | [Lakeside, the whole day](lakeside-day/README.md) | Sunset, a pink sky with sun rays, moon and fireflies, and back to sunrise. It runs by itself, with music | 32 KB | Not yet |
 | [Lakeside, the first one](lakeside/README.md) | The same walk, simpler | 32 KB | **Glowed on one Chromatic**, built into the chip file |
 | [Test garden](test-garden/) | A garden at night with lamps you can place. For testing, in assembly | 32 KB | Not yet |
-| [Two small gardens](../kit/README.md) | The kit's examples, one in C and one in assembly, to copy from | 32 KB | Not yet |
+| [Two small gardens](../kit/README.md) | The kit's examples, one in C and one in assembly, to copy from, not in `play.html` | 32 KB | Not yet |
 
 ## License
 
