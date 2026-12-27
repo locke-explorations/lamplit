@@ -3,6 +3,8 @@
 Glad you're here. The light works and glows on a real console. The next step is to make it something everyone can use, and if you know more than we do about any part of it, that could be you.
 Know chips? No engineer has looked at this one yet. Beginners are welcome too: trying something and telling us what happened is real help.
 
+If you got stuck, [find the right guide or report a problem](SUPPORT.md) using a built-in example.
+
 ## Good places to start
 
 | What | Where things stand | Start here |
@@ -13,7 +15,7 @@ Know chips? No engineer has looked at this one yet. Beginners are welcome too: t
 | **Light a real game** | We lit our own small scenes and, without changing it, [uCity](https://codeberg.org/SkyLyrac/ucity). A game people love would show much more | [`kit/`](kit/README.md) for live light, [`baked/`](baked/README.md) for ordinary cartridges |
 | **Play cartridges with the live light** | The demo has its game built in. A chip design that reads cartridges is simulated, but no console has run it | [`chip/`](chip/README.md) |
 | **Read the chip design with an expert's eye** | Made with free tools and checked by an AI, by simulation and on one console | [`chip/engine/`](chip/engine), and [what was checked](chromatic/README.md#what-was-checked-and-what-we-dont-know) |
-| **Extend the automated checks** | Pull requests and pushes to `main` run repository, Chromium, simulated lighting and mock loader checks. The editor is rebuilt and compared, but its interactions still need a browser test in CI. Full cartridge rebuilds, a GB Studio export and whole-core simulation remain separate. | [Workflow](.github/workflows/ci.yml) and [test record](TESTED.md) |
+| **Extend the automated checks** | Pull requests and pushes to `main` check the files and packages, exercise the Maker, player and editor in Chromium, simulate lighting and run the loader with a stand-in. Full cartridge rebuilds, a GB Studio export and whole-core simulation remain separate. | [Workflow](.github/workflows/ci.yml) and [test record](TESTED.md) |
 | **Corrections** | We surely missed someone who did this before, or got something wrong | [EARLIER-WORK.md](EARLIER-WORK.md) |
 
 ## How
@@ -29,8 +31,19 @@ Know chips? No engineer has looked at this one yet. Beginners are welcome too: t
   git checkout
   ```
 
-  `tools/check_repo.py` will then miss the films. `git sparse-checkout disable` fetches them.
+  This checkout leaves out the films and older commits. For the full repository check, run `git sparse-checkout disable` and, if you used `--depth 1`, `git fetch --unshallow origin`. The checker compares the Chromatic download with its exact historical revision.
 - **Want to check it first?** Run `python3 tools/check_repo.py` from a complete checkout to check links, checksums, copies and license information. See the [workflow](.github/workflows/ci.yml) for setup and the other tests.
+- **Changed a page?** With Playwright and Chromium installed, run the relevant script from the project root. The [workflow](.github/workflows/ci.yml) lists the versions and setup.
+
+  | Page | Check |
+  |---|---|
+  | Scene maker | `node baked/page/test.js` |
+  | Player | `node emulator/web/test.js` |
+  | Light editor | `node kit/editor/test.js` |
+  | USB detection with a simulated device | `node chromatic/test/usb_page.js` |
+
+  To run one Maker case, set `ONLY` to part of its name, with matching capitalization. Omit it to run the full suite. If a check is cancelled, inspect the job on the affected commit. A new manual workflow can pass while the original push still shows a cancellation.
+- **Changed a download?** Run `python3 tools/test_packaging.py` with the synthetic examples. For the GB Studio starter, review the [file list](baked/player/gbstudio/starter-files.txt) when an example file changes name or is added or removed. Run `python3 baked/player/gbstudio/pack.py check` to compare with the stored ZIP.
 - **Not sure?** Ask in an issue. There are no silly questions here.
 
 ## Three things to keep

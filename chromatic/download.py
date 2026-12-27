@@ -7,8 +7,12 @@ here = pathlib.Path(__file__).resolve().parent; out = here / 'lamplit-chromatic.
 script = (here / 'try-the-light.sh').read_bytes()
 name, want = (re.search(rb'^' + k + rb'=(\S+)$', script, re.M)[1].decode() for k in (b'FILE', b'SUM'))
 chip = (here / name).read_bytes()
-assert hashlib.sha256(chip).hexdigest() == want, f"{name} isn't the file that try-the-light.sh names"
-assert f'{want}  {name}' in (here / 'SHA256SUMS').read_text(), 'SHA256SUMS names another file'
+if hashlib.sha256(chip).hexdigest() != want:
+    raise SystemExit(f"{name} isn't the file that try-the-light.sh names")
+rows = (here / 'SHA256SUMS').read_text().splitlines()
+target = re.compile(rf'\S+\s+\*?{re.escape(name)}')
+if [row for row in rows if target.fullmatch(row.strip())] != [f'{want}  {name}']:
+    raise SystemExit(f'SHA256SUMS must list {name} exactly once with the expected checksum')
 text = f"""The Lamplit light demo for the ModRetro Chromatic
 
 An unofficial experiment, at your own risk. It isn't made or supported by ModRetro.

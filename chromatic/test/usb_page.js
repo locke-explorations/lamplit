@@ -19,6 +19,7 @@ const CASES = [
   ['interface not claimed', {claim: BUSY}, 'Mac', "couldn't claim the USB interface", 0], ['never answers', {silent: true}, 'Mac', 'stopped answering', 4],
   ...[0, 1, 2, 3, 4, 5].map(n => [`cable out after ${n} messages`, {goneAfter: n}, 'Mac', 'stopped answering', n]),
   ['nothing picked', {pick: ['NotFoundError', 'No device selected.']}, 'Mac', 'No console picked', 0], ['USB forbidden', {pick: ['SecurityError', 'Access to the feature "usb" is disallowed']}, 'Mac', "didn't allow", 0], ['a browser without USB', {none: true}, 'Mac', "can't talk to USB", 0],
+  ['no device picker', {none: 'picker'}, 'Linux', "can't talk to USB", 0],
 ];
 (async () => {
   const asked = [], server = http.createServer((q, r) => { asked.push(q.url); r.writeHead(q.url === '/' ? 200 : 404, {'Content-Type': 'text/html'}); r.end(q.url === '/' ? fs.readFileSync(file) : ''); }); await new Promise(ok => server.listen(0, '127.0.0.1', ok));
@@ -38,8 +39,10 @@ const CASES = [
           return open()
         }
       }
-      window.filters = null; Object.defineProperty(Navigator.prototype, 'usb', {configurable: true, value: how.none ? undefined : {requestDevice: async o => { window.filters = o.filters; if (no) throw no; return window.pretend.device; }}}); }, how);
+      window.filters = null; Object.defineProperty(Navigator.prototype, 'usb', {configurable: true, value: how.none === 'picker' ? {} : how.none ? undefined : {requestDevice: async o => { window.filters = o.filters; if (no) throw no; return window.pretend.device; }}}); }, how);
     await page.goto(address); const shown = await page.textContent('#messages'); is(LOADER.every((m, i) => shown.split('\n')[i].startsWith(m)) && shown.split('\n').length === LOADER.length, 'the list on the page is not what the loader sends');
+    is(await page.isVisible('main ol') === !how.none, 'console instructions should appear only with a USB picker');
+    is(await page.isVisible('#look') === !how.none, 'show the button only when the browser can use it');
     if (how.none) is(await page.isDisabled('#look'), 'the button works without USB');
     else {
       await page.click('#look')
