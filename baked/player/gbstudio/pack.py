@@ -7,20 +7,39 @@ python3 pack.py check            says whether the starter kit in the repository 
 python3 pack.py registry FOLDER  writes the plugin the way GB Studio's plugin registry wants it, into a new folder"""
 import io, json, pathlib, shutil, sys, zipfile
 VERSION = '1.1.0'
+FILE_MODE = 0o100644
 here = pathlib.Path(__file__).resolve().parent; baked = here.parents[1]; NAME = f'lamplit-gb-studio-starter-{VERSION}'
 files = lambda d: sorted(p for p in d.rglob('*') if p.is_file())
 def starter():
     out = {'START-HERE.txt': here / 'START-HERE.txt', 'play-me-first.gbc': here / 'example.gbc', 'picture-to-try.png': baked / 'lanterns/art.png'}
-    for p in files(here / 'example'): out['game/' + p.relative_to(here / 'example').as_posix()] = p
+    # List only the example files we ship, including .gitignore. Source downloads need no Git.
+    names = (here / 'starter-files.txt').read_text(encoding='utf-8').splitlines()
+    if not names or len(names) != len({name.casefold() for name in names}):
+        sys.exit('List each example file once in starter-files.txt')
+    example = here / 'example'
+    for name in names:
+        if '\\' in name or ':' in name or any(part in ('', '.', '..') or part != part.strip() for part in name.split('/')):
+            sys.exit(f'Use a relative example file name with forward slashes for {name!r}')
+        p = example / name
+        if not p.is_file(): sys.exit(f'Missing starter file {name}')
+        if example not in p.resolve().parents: sys.exit(f'{name} points outside the example folder')
+        out['game/' + name] = p
     data = {k: v.read_bytes() for k, v in out.items()}
     data['LICENSE.txt'] = b"Lamplit's plugin and this example game:\n\n" + (here / 'example/plugins/lamplit/LICENSE').read_bytes() + b'\n' + b'-' * 70 + b'\n\nGB Studio. In this kit, example/ is the folder game/, and example.gbc is play-me-first.gbc:\n\n' + (here / 'LICENSE-GB-Studio.txt').read_bytes()
     b = io.BytesIO()
     with zipfile.ZipFile(b, 'w', zipfile.ZIP_DEFLATED, compresslevel=9) as z: # the same files give the same .zip, on every computer
         for k in sorted(data):
-            i = zipfile.ZipInfo(f'{NAME}/{k}', (2026, 12, 25, 0, 0, 0)); i.compress_type = zipfile.ZIP_DEFLATED; i.create_system = 3; i.external_attr = 0o100644 << 16; z.writestr(i, data[k])
+            i = zipfile.ZipInfo(f'{NAME}/{k}', (2026, 12, 25, 0, 0, 0)); i.compress_type = zipfile.ZIP_DEFLATED; i.create_system = 3; i.external_attr = FILE_MODE << 16; z.writestr(i, data[k])
     return b.getvalue()
 def inside(b): # what is in it. Two versions of zlib may pack the same files into different bytes
-    with zipfile.ZipFile(io.BytesIO(b)) as z: return {i.filename: z.read(i) for i in z.infolist()}
+    contents = {}
+    with zipfile.ZipFile(io.BytesIO(b)) as z:
+        for i in z.infolist():
+            if i.filename in contents: sys.exit(f'Duplicate starter entry {i.filename}')
+            if i.create_system != 3 or i.external_attr >> 16 != FILE_MODE:
+                sys.exit(f'Expected a regular Unix file with mode 0644 for {i.filename}')
+            contents[i.filename] = z.read(i)
+    return contents
 def registry(to): # one plugin: the engine part, and the lanterns as a first scene. The registry takes every plugin.json for a plugin of its own, so there is only one
     to = pathlib.Path(to); to.mkdir(parents=True); scene = here / 'example/plugins/lamplit_lanterns'
     for d in (here / 'lamplit', scene):
