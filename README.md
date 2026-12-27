@@ -6,7 +6,7 @@
 [![License for your game: MIT](https://img.shields.io/badge/for_your_game-MIT-e0a040)](#license)
 [![License for the chip and the scenes: GPL-3.0](https://img.shields.io/badge/chip_and_scenes-GPL--3.0-6a5acd)](#license)
 
-### [▶ Play it in your browser](https://locke-explorations.github.io/lamplit/play.html) · [Light your own picture](https://locke-explorations.github.io/lamplit/maker.html) · [See it on a Chromatic](chromatic/README.md)
+### [▶ Play it in your browser](https://locke-explorations.github.io/lamplit/play.html#lakeside-night) · [Light your own picture](https://locke-explorations.github.io/lamplit/maker.html) · [See it on a Chromatic](chromatic/README.md)
 
 <p align="center">
 <picture>
@@ -15,16 +15,19 @@
 </picture>
 </p>
 
-One game, one moment, three times: on a real ModRetro Chromatic with our light in its chip, and in an emulator without and with it. Nobody drew that glow. The chip works it out while you play.
-A phone filmed the console, and phones make its colors bluer than they are. [The whole film, with sound](media/on-a-real-chromatic.mp4) (30 seconds)
+One moment, three views. The film shows the built-in demo on one ModRetro Chromatic. Beside it, an emulator shows the same scene without and with live light. Nobody drew that glow. The chip works it out while you play.
+
+[Try the same scene](https://locke-explorations.github.io/lamplit/play.html#lakeside-night). Choose **Play** if it appears. Outside full screen, press **Escape** after starting with the keyboard to send keys to the game. **Select** switches the glow off and on. Tap **Shift** alone for Select or hold **Backspace** for a longer press. Drag the divider or Tab to it and use the arrow keys.
+
+[Watch the 30-second film with sound](media/on-a-real-chromatic.mp4). The phone camera made the colors look bluer. [How we loaded the demo](TESTED.md#has-it-run-on-a-real-chromatic)
 
 ## Pick your way in
 
-**Just play.** Twelve scenes in your browser, on a computer or a phone. Seven of them are ordinary cartridges, for an emulator or a rewritable cartridge.<br>
+**Just play.** Choose from twelve scenes. Seven run as ordinary cartridges. Five use the live lighting engine in the emulator.<br>
 **[▶ Play](https://locke-explorations.github.io/lamplit/play.html)** · [All scenes](scenes/README.md)
 
-**Make a scene or a game, for any Game Boy Color.** Hang lamps in a picture and get a cartridge file, in your browser, without code. The light is *baked*: lamps switch, dim and flicker and water moves, but the lamps stay where they are. There is a plugin for GB Studio, and code for C and assembly. MIT license, including commercial games.<br>
-**[Open the scene maker](https://locke-explorations.github.io/lamplit/maker.html)** · **[GB Studio starter kit](https://github.com/locke-explorations/lamplit/raw/main/baked/player/gbstudio/lamplit-gb-studio-starter-1.1.0.zip)** (0.2 MB) · [Guide](baked/README.md)
+**Make a scene or a game for Game Boy Color.** Hang lamps in a picture and get a cartridge file, in your browser, without code. The light is *baked*: lamps switch, dim and flicker and water moves, but the lamps stay where they are. There is a plugin for GB Studio, and code for C and assembly. MIT license, including commercial games.<br>
+**[Open the scene maker](https://locke-explorations.github.io/lamplit/maker.html)** · **[GB Studio starter kit](https://github.com/locke-explorations/lamplit/raw/5681efc331e9d80001a81dafc3a129b7c637f2b5/baked/player/gbstudio/lamplit-gb-studio-starter-1.1.0.zip)** (0.2 MB) · [Guide](baked/README.md)
 
 **Explore the live light, an experiment for the ModRetro Chromatic and emulators.** Say which colors glow and which block light, and an engine in the console's FPGA does the rest. Everything can move: lamps, walls, shadows, the view. In simulation it finishes 30 light pictures a second. It takes about 300 bytes in your game and almost no processor time. MIT license for the code in your game, GPL-3.0 for the chip.<br>
 **[Open the light editor](https://locke-explorations.github.io/lamplit/kit/editor.html)** · [Guide](kit/README.md) · [On a Chromatic](chromatic/README.md)
@@ -33,22 +36,23 @@ A phone filmed the console, and phones make its colors bluer than they are. [The
 
 Playing, making a scene and lighting a game all work in your browser, with nothing to install.
 
-1. **Play.** [Open the player](https://locke-explorations.github.io/lamplit/play.html) and pick one of twelve scenes. It works on mobile.
-2. **Put one on a cartridge, or in your emulator.** These are made for any Game Boy Color: [the lakeside walk](scenes/lakeside-walk/lakeside-walk.gbc),
+1. **Play.** [Open the player](https://locke-explorations.github.io/lamplit/play.html) and choose a scene. The player starts muted. With reduced motion turned on, press **Play** to start. We checked phone-size layouts in Chromium on Linux. We still need results from physical phones.
+2. **Try an ordinary cartridge.** For games designed for Game Boy Color, try [the lakeside walk](scenes/lakeside-walk/lakeside-walk.gbc),
    [be the firefly](scenes/firefly/firefly.gbc) and [the turning island](scenes/turning-island/turning-island.gbc) (4 MB each), [sunset by the lake](baked/sunset-water/sunset.gbc) (1 MB) and [lanterns by a pond](baked/pond/pond.gbc) (256 KB).
-   Writing one to a rewritable cartridge replaces the game on it and may erase its save. [See all scenes](scenes/README.md), or [get all the cartridges in one zip](scenes/lamplit-cartridges.zip) (8 MB).
-3. **Make your own.** Open [the scene maker](https://locke-explorations.github.io/lamplit/maker.html), load a picture, tap it to hang lamps, tap the water to give it waves, and press **Make the cartridge**. You also get the parts to use the scene in your own game:
-   as a [GB Studio plugin](baked/player/gbstudio/README.md), or [in C or assembly](baked/README.md). New to this? The [GB Studio starter kit](https://github.com/locke-explorations/lamplit/raw/main/baked/player/gbstudio/lamplit-gb-studio-starter-1.1.0.zip) is a small finished game to take apart.
+   Writing one to a rewritable cartridge replaces its game and may erase its save. [Browse all scenes](scenes/README.md) or [get the cartridge collection](https://github.com/locke-explorations/lamplit/releases/tag/v1.1) (8 MB, with checksums).
+3. **Make your own.** Open [the scene maker](https://locke-explorations.github.io/lamplit/maker.html), choose **Example: lanterns** or open a picture, hang lamps and press **Make the cartridge**.
+   Leave moving water off for the [GB Studio plugin](baked/player/gbstudio/README.md) or GBDK C. For waves, choose **Tap the water**, tap the pond and build again. Use the cartridge or follow the [assembly guide](baked/README.md).
+   New to this? The [GB Studio starter kit for 4.3.3](https://github.com/locke-explorations/lamplit/raw/5681efc331e9d80001a81dafc3a129b7c637f2b5/baked/player/gbstudio/lamplit-gb-studio-starter-1.1.0.zip) is a small finished game to take apart.
 4. **Light a game you're writing.** Open it in [the light editor](https://locke-explorations.github.io/lamplit/kit/editor.html), click a lamp, click a wall, and add the few lines it gives you. [The guide has your first lamp in nine steps](kit/README.md#your-first-lamp).
-5. **See the live light on your own Chromatic.** [Five steps with pictures](chromatic/README.md), a small download and a Mac. It runs its own small demo, not your cartridges. Nothing is installed on the console, and it's gone when you switch off and unplug.
+5. **See the live light on a Chromatic.** [Read all five steps first](chromatic/README.md). The demo runs one built-in game with the cartridge slot empty. The film shows the demo after a direct load with openFPGALoader. The current Mac script has been tested with stand-ins only.
 
 > [!WARNING]
 > **Before step 5: switch the console off, then remove the cartridge.** With one in, its game and its save may be lost.
 > To undo the demo, switch off, unplug the USB cable, wait a few seconds, switch on.
 
-## Baked light, for any Game Boy Color
+## Baked light, for any Game Boy Color?
 
-These are four ordinary cartridges, filmed in an emulator.
+We filmed these four examples in an emulator. They are designed for ordinary Game Boy Color cartridges. We still need test results on Nintendo hardware.
 
 <p align="center">
 <picture><source media="(prefers-reduced-motion: reduce)" srcset="media/turning-island-still.webp"><img src="media/turning-island.webp" width="49%" alt="A small island turns on the water while a year passes: autumn trees at sunset, snow and lit windows at night, blossom at sunrise, green summer"></picture>
@@ -78,7 +82,7 @@ A computer works the light out beforehand, for every state of the lamps. The car
 ## Live light, in the chip
 
 The sun shines through the leaves, a trunk throws a shadow that slides over the lake as you walk past, and every firefly lights the grass around it. A game only says which of its colors glow and which block light.
-A console without the light part ignores those few extra bytes, so the same cartridge plays on every Game Boy Color.
+The game is designed to play without the glow on an ordinary Game Boy Color. We haven't tested it on Nintendo hardware yet.
 
 [Play the scene from the top of this page](https://locke-explorations.github.io/lamplit/play.html#lakeside-night) and press Select to switch the light off and on.
 
@@ -88,7 +92,7 @@ flowchart LR
     direction LR
     A["Picture unit (PPU):<br/>15-bit color and palette<br/>index of every pixel"] --> B["Light table:<br/>how much it glows,<br/>how much it blocks"] --> C["Holographic Radiance<br/>Cascades on an<br/>80×72 grid"] --> D["Every pixel times its light,<br/>18-bit color to the screen"]
   end
-  subgraph baked["BAKED: on a computer beforehand, then on any Game Boy Color"]
+  subgraph baked["BAKED: computed ahead of time for ordinary Game Boy Color cartridges"]
     direction LR
     E["Your picture<br/>and its lamps"] --> F["Light for every<br/>state of the lamps"] --> G["Halftoning by<br/>direct binary search"] --> H["One set of tiles,<br/>one set of colors<br/>for each state"] --> I["New palettes between<br/>the lines (hi-color)"]
   end
@@ -129,8 +133,8 @@ In C with GBDK it's one call from the kit, `light_set(&my_light);`. The light ed
 | **Block memory** | 56 of 56 blocks | Finished layout |
 | **Game Boy clock** | 17.75 MHz, needs 16.84 | Layout tool's estimate |
 | **Light and memory clock** | 77.3 MHz, needs 67.3 | Layout tool's estimate |
-| **Time for one light picture** | 29.8 ms at most, has 33.5 (two frames) | Simulated |
-| **Pictures with a wrong pixel** | 0 of 8,475 | RTL simulation against [a bit-exact model](chip/engine/uc.h) |
+| **Slowest light picture** | 29.83 ms observed, 33.49 ms allowed | Simulated with estimated memory delays |
+| **Pictures with a wrong pixel** | 0 of 8,475 checks across overlapping runs | [RTL simulation](chip/sim/runs/README.md) against [the reference model](chip/engine/uc.h) |
 
 It's an RTL core between the Game Boy's picture unit and the LCD, built with free tools only: yosys, nextpnr and Apicula. [The source and how to build it](chip/README.md), and [two faults that only the real console could show](chip/README.md#two-faults-only-the-console-could-show).
 Its limits: the light has an 80×72 grid for the 160×144 screen, it doesn't bounce off things, and it's 50 to 67 ms behind the game.
@@ -139,19 +143,19 @@ Its limits: the light has an 80×72 grid for the 160×144 screen, it doesn't bou
 
 | | On a real console | In emulators or simulation |
 |---|---|---|
-| **Live light** | One Chromatic, with a small game built into the chip. The glow, the shadows, the game and its buttons work | Everything here, picture by picture |
-| **Baked light** | One unmodified Chromatic, with an earlier build of [the plain sunset](baked/sunset/README.md) on a rewritable cartridge | Everything here, in several emulators |
+| **Live light** | One Chromatic, with a game built into the chip. The owner observed the glow, shadows and controls | Simulated chip output matched the reference model in the recorded checks. [The emulator can differ when light changes during a frame](emulator/README.md#what-was-checked) |
+| **Baked light** | One unmodified Chromatic with an earlier build of [the plain sunset](baked/sunset/README.md) on a rewritable cartridge | [Scene-by-scene emulator results and known differences](TESTED.md) |
 | **Not tested** | A Game Boy Color made by Nintendo, a second Chromatic, cartridge games with the live light, hours of play | |
 
-[TESTED.md](TESTED.md) has every claim with how it was checked.
+[TESTED.md](TESTED.md) explains how the checks were done and what remains untested.
 
 ## Help wanted
 
 The light works and glows on a real console. We'd love your help to make it something everyone can use. Beginners are welcome.
 
 - **[Try a cartridge on a Game Boy Color made by Nintendo](https://github.com/locke-explorations/lamplit/issues/2),** and tell us what you see.
-- **[Try the demo from Linux or Windows](https://github.com/locke-explorations/lamplit/issues/3).** So far it's only been loaded from a Mac.
-- **[Make an easy installer](https://github.com/locke-explorations/lamplit/issues/4)** for the Chromatic demo: an app or a web page instead of a line in Terminal.
+- **[Share existing Linux or Windows loading results](https://github.com/locke-explorations/lamplit/issues/3).** The shell script does not support Windows. We have no recorded console result on either platform.
+- **[Help design an installer](https://github.com/locke-explorations/lamplit/issues/4)** for the Chromatic demo. The browser test checks detection only. Sharing a short result in public issue 4 is optional. Omit identifiers and raw reports.
 - **[Light up a real game](https://github.com/locke-explorations/lamplit/issues/5),** with live light or on an ordinary cartridge.
 - **[Read the chip design with an expert's eye](https://github.com/locke-explorations/lamplit/issues/6).** No engineer has reviewed it yet.
 - **Correct us:** what's wrong, and [who did it before us](EARLIER-WORK.md).
@@ -172,7 +176,11 @@ The light works and glows on a real console. We'd love your help to make it some
 | Watch films | [`media/`](media/README.md) |
 | Know what may come next | [ROADMAP.md](ROADMAP.md) |
 
-**Want all of it on your computer?** To make a game you don't need it, the starter kit above is enough. Otherwise press **Code**, then **Download ZIP** (about 150 MB, most of it films), and unpack it. `play.html`, `maker.html` and `kit/editor.html` open from there and work offline. Keep the folder `play/` beside `play.html`.
+**Keeping an offline copy?** Replace the 1.0 `maker.html` before opening scene files. [Version 1.1](https://github.com/locke-explorations/lamplit/releases/tag/v1.1) fixes how the maker opens scenes. The release has three small ZIPs and their checksums. The v1.1 source archive contains the older page controls.
+
+**Want all of it on your computer?** The starter kit above is enough to make a game. For the whole project, choose **Code**, then **Download ZIP** (about 150 MB, mostly films), and unpack it.
+
+`maker.html`, `kit/editor.html` and `play.html` work offline. Keep `play/` beside `play.html`. If a scene script fails to load from disk, the player tries the project website. The maker’s **Play the finished scenes** link also goes to the website. Open `play.html` directly to use the local player.
 
 ## Standing on
 

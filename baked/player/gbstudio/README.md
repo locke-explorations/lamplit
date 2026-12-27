@@ -5,19 +5,20 @@ lamps in the maker, and a block in a script sets them while the game runs.
 
 ![The example: walk under a lamp and it lights up](example.png)
 
-**In a hurry? [Get the starter kit](https://github.com/locke-explorations/lamplit/raw/main/baked/player/gbstudio/lamplit-gb-studio-starter-1.1.0.zip)** (0.2 MB): the example below as a finished project, how to put your own picture in, and every limit on one page. Five minutes, no code.
+**In a hurry? [Get the starter kit](https://github.com/locke-explorations/lamplit/raw/5681efc331e9d80001a81dafc3a129b7c637f2b5/baked/player/gbstudio/lamplit-gb-studio-starter-1.1.0.zip)** (0.2 MB). It includes a finished project and a guide to replacing the picture.
 
 Made for and tried with **GB Studio 4.3.3**. It changes GB Studio's engine, so another version may need a new plugin. **Emulators only so far, no console.**
 
 ## The clicks
+
+Start with **Example: lanterns** or a picture without moving water. The maker hides the plugin button when a scene has moving water. You can still play that scene as a cartridge.
 
 1. [Open the scene maker](https://locke-explorations.github.io/lamplit/maker.html), make your scene, press **Make the cartridge**, give it a name and press **Plugin for GB Studio (.zip)**.
 2. Close your project in GB Studio. Open the folder `plugins` in the .zip and copy the two folders in it into the folder `plugins` of your project (make one if
    there is none). If one of the two is there already, replace only that one. Don't replace the whole folder `plugins`, or you lose the other plugins in it. Then open the project again.
 3. Click an empty place beside your scenes and tick **Enable Color Mode** on the right. In a blank project it's off, and then nothing can glow.
 4. Add a scene (the **+** beside Scenes, then **Scene**) and choose yours as its **Background**. The editor shows it in few and wrong colors. That's normal, the light is only in the game.
-5. Under **On Init** press **Add Event**, type `Lamplit` and choose the block with your scene's name. Set every lamp from 0 (out) to 3 (full). Lamp 1 is the first in the
-   maker's list. In the example below the lamps have names.
+5. Under **On Init** press **Add Event**, type `Lamplit` and choose your scene's block. Lamp 1 comes first in the maker's list. Zero turns a lamp off. **Full brightness is 3 with one to three lamps, or 2 with four lamps.** Check the range in the exported `README.txt`.
 6. Press **Play**.
 7. For a cartridge file, choose **Game**, **Export As**, **Export ROM**. It lands in your project's folder, under `build/rom`, and ends in `.gb`. That's fine, it still has all its colors on a
    Game Boy Color. Writing it to a rewritable cartridge replaces the game on it and may erase its save.
@@ -27,7 +28,7 @@ Made for and tried with **GB Studio 4.3.3**. It changes GB Studio's engine, so a
 The Play window makes all colors duller, like an old screen. That's GB Studio's **Color Correction**, under **More Settings**, where you can switch it off.
 
 To switch a lamp during the game, use the same block again: in a character's script, on a button, in a trigger. It always sets all lamps, and every field takes a
-variable. So keep one variable for each lamp, change the one you want, then run the block. A lamp that goes 1, 2, 3 with a short **Wait** between glows up softly.
+variable. Keep one variable per lamp. To brighten it gradually, use a short **Wait** between steps. Stop at 3 for up to three lamps or at 2 for a four-lamp scene.
 
 If your game saves: put the block into **On Load** of the **Game Data Save** event too, because a loaded game doesn't run On Init.
 

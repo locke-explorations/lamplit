@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
 <title>Lamplit: play</title>
-<meta name="description" content="Glowing scenes for the Game Boy Color, playable in the page: an island that turns through its seasons, a sunset by a lake, lanterns in the woods. Some are made for any Game Boy Color, others use a light part that this emulator has inside: slide between the ordinary picture and the lit one, or open your own .gbc file. Dark night-time look, one large game screen, keyboard, touch and gamepad controls.">
+<meta name="description" content="Play twelve Game Boy Color scenes in the browser. Slide between the ordinary picture and live lighting, or open your own game.">
 <link rel="icon" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAABABAMAAABYR2ztAAAAGFBMVEUYDiJ4Si7ocB7/vkb/9sgAAAAAAAAAAABPJGsBAAAACHRSTlP//////wAAAPM/dMYAAABbSURBVHjaY2AYeMCIzBGE0u+RxJgImUC5AmQXCGKy6OKGwaCAET0eGNDigw5uYIG5QBBD6j2d3YAeEu/pGRcsgyBfjCoYPApYGLCmxIFyw/uRXEYxDoLyYTAAAMcqCajPm/X+AAAAAElFTkSuQmCC">
 <meta property="og:type" content="website">
 <meta property="og:title" content="Lamplit: play">
@@ -11,6 +11,14 @@
 <meta property="og:url" content="https://locke-explorations.github.io/lamplit/play.html">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="viewport" content="width=device-width">
+<noscript><style>
+body{overflow-wrap:anywhere}
+header #tools,main #stage,main #say,main #pad,main>.row{display:none}
+/* The first two footer paragraphs describe the game controls. */
+footer>p:nth-of-type(-n+2),footer #about{display:none}
+html main{display:block;flex:none}
+html footer{margin:0 auto}
+</style></noscript>
 <style>
 :root{color-scheme:dark;--ground:#17231c;--deep:#0d1511;--ink:#f3ead6;--soft:#b9bfa9;--line:#3a4a3d;--lamp:#ffc65c;--ember:#ff7a45}
 *{box-sizing:border-box;min-width:0}
@@ -18,6 +26,9 @@ html,body{height:100%}
 body{margin:0;background:var(--ground);color:var(--ink);font:16px/1.5 "Avenir Next",Avenir,"Segoe UI",Nunito,system-ui,sans-serif;display:flex;flex-direction:column;overflow-x:clip}
 header{display:flex;flex-wrap:wrap;align-items:center;gap:8px 20px;padding:12px 16px}
 h1{font:700 23px/1.1 "Avenir Next",Avenir,"Segoe UI",Nunito,system-ui,sans-serif;margin:0;letter-spacing:.01em}
+#tools{display:contents}
+body:fullscreen #tools{display:flex;align-items:center;gap:10px;flex:1}
+#tools > button{justify-content:center;padding-inline:.25em;min-width:4.25em}
 nav{display:flex;flex-wrap:wrap;gap:10px 24px;margin-inline-start:auto}
 .set{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.set b{font-weight:400;font-size:15px;color:var(--soft)}a.file{color:var(--ink);text-decoration:none}
 #views{display:contents}.baked #views,.baked #plain,.baked #cut,.baked .tag,.baked .row i{display:none}
@@ -36,6 +47,7 @@ main{flex:1 0 auto;min-height:0;display:grid;grid-template-columns:minmax(0,1fr)
 #cut::after{content:"";position:relative;width:18px;height:34px;border-radius:4px;background:var(--ink);box-shadow:inset 6px 0 0 -4px #8a8576,inset -6px 0 0 -4px #8a8576}
 .tag{position:absolute;top:8px;background:#0d1511d9;padding:2px 8px;border-radius:4px;font-size:14px;pointer-events:none}
 #tagA{left:8px}#tagB{right:8px}
+#startup{position:absolute;inset-inline:0;top:50%;transform:translateY(-50%);background:var(--deep);color:var(--ink);text-align:center;font-size:14px;line-height:1.15;overflow-wrap:anywhere;pointer-events:none}
 .solo #plain,.solo #cut,.solo .tag{display:none}
 .bare #plain{clip-path:none}.bare #cut,.bare .tag{display:none}
 .row{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;width:100%}.row i{width:12px}
@@ -56,45 +68,66 @@ a{color:var(--lamp)}
 #ab{justify-content:flex-end}#pick{display:none}
 @media(max-width:350px){#cross{grid-template:repeat(3,44px)/repeat(3,44px)}#ab button{width:56px;height:56px}#ss button{width:60px}}
 @media(pointer:coarse){#pad{display:flex}#stage{width:min(100%,560px)}main{align-content:start}#pad{order:1}.row{order:2}#say{order:3}}
-#stage:fullscreen{width:100vw;height:100vh;max-width:none;display:grid;place-items:center}
-#stage:fullscreen canvas{inset:0;margin:auto;width:min(100vw,111.11vh);height:min(100vh,90vw)}
-#stage:fullscreen #cut,#stage:fullscreen .tag{display:none}#stage:fullscreen #plain{display:none}
-main:fullscreen{width:100vw;height:100vh;overflow:hidden;align-content:space-evenly;padding:8px 16px}main:fullscreen .row,main:fullscreen #say{display:none}
-#leave{display:none}main:fullscreen #leave{display:inline-flex;position:absolute;top:6px;right:16px;font-size:15px}
-main:fullscreen #stage{width:min(100%,calc((100vh - 220px)*1.1111));min-width:0}
-@media(max-width:700px),(pointer:coarse) and (max-height:500px){header{flex-wrap:nowrap;padding:8px 16px;gap:14px}h1{flex:none}nav .set{display:none}nav{flex:1;margin:0}#pick{display:block;width:100%}main{padding-top:8px;gap:12px}.row .set{flex-basis:100%;justify-content:center}}
-@media(pointer:coarse) and (max-height:500px){main{grid-template-columns:164px minmax(0,1fr) 164px;align-items:center;padding:8px 16px}#pad{display:contents}#cross{grid-area:1/1}#stage{grid-area:1/2;min-width:0;width:min(100%,calc((100vh - 16px)*1.1111))}#right{grid-area:1/3}.row,#say{grid-column:1/-1}main:fullscreen{align-content:center}main:fullscreen #stage{width:min(100%,calc((100vh - 16px)*1.1111))}}
+#leave,body:fullscreen :is(h1,nav,footer,.row,#say){display:none}
+body:fullscreen #leave{display:inline-flex}
+body:fullscreen #tools{justify-content:space-between}
+body:fullscreen header{padding:8px 16px}
+body:fullscreen main{flex:1;container-type:size;align-content:safe center;overflow:auto;padding:8px 16px}
+body:fullscreen #stage{min-width:0;width:min(100%,111.11cqh)}
+@media(pointer:coarse) and (min-height:501px),(pointer:coarse) and (max-width:479px){
+  body:fullscreen #stage{width:min(100%,calc((100cqh - 212px)*1.1111))}
+}
+@media(max-width:700px),(pointer:coarse){header{padding:8px 16px}h1{flex:none}nav .set{display:none}nav{flex:1;margin:0}#pick{display:block;width:100%}main{padding-top:8px;gap:12px}.row .set{flex-basis:100%;justify-content:center}}
+@media(pointer:coarse) and (max-height:500px) and (min-width:480px){main{grid-template-columns:164px minmax(0,1fr) 164px;align-items:center;padding:8px 16px}#pad{display:contents}#cross{grid-area:1/1}#stage{grid-area:1/2;min-width:0;width:min(100%,calc((100vh - 16px)*1.1111))}#right{grid-area:1/3}.row,#say{grid-column:1/-1}}
+@media(max-width:700px),(pointer:coarse){
+  header{flex-wrap:wrap;gap:10px}
+  h1 span{display:none}
+  #tools{display:flex;align-items:center;gap:10px;flex:1 0 min(100%,13em)}
+  nav{flex-basis:8em}
+  #cross{flex-shrink:0}
+  #ss{flex-wrap:wrap}
+  #ss button{width:max-content;min-width:68px;padding-inline:.1em}
+}
+@media(forced-colors:active){
+  button[aria-pressed=true]{text-decoration:underline 2px;text-underline-offset:.16em}
+}
 </style>
 </head><body>
 <header>
-  <h1>Lamplit: play</h1>
-  <nav aria-label="Games" id="games"></nav>
+  <h1 aria-label="Lamplit: play">Lamplit<span>: play</span></h1>
+  <div id="tools">
+    <nav aria-label="Games" id="games"></nav>
+    <button id="pause" disabled>Play</button>
+    <button id="leave" aria-label="Exit full screen">Exit</button>
+  </div>
 </header>
 <main>
-  <div id="stage">
-    <canvas id="lit" width="160" height="144" role="img" aria-label="The game with the light"></canvas>
+  <noscript>Playing needs JavaScript. You can still <a href="https://github.com/locke-explorations/lamplit/blob/main/scenes/README.md">read about the scenes</a>.</noscript>
+  <div id="stage" role="group" aria-label="Game screen" tabindex="-1">
+    <canvas id="lit" width="160" height="144" role="img" aria-label="Game view with lighting support"></canvas>
     <canvas id="plain" width="160" height="144" aria-hidden="true"></canvas>
     <span class="tag" id="tagA">Without the light</span><span class="tag" id="tagB">With the light</span>
-    <button id="cut" role="slider" aria-label="How much of the picture without the light to show" aria-valuemin="0" aria-valuemax="100" aria-valuenow="50"></button>
+    <button id="cut" role="slider" aria-label="How much of the picture without the light to show" aria-valuemin="0" aria-valuemax="100" aria-valuenow="50" aria-valuetext="50% without the light"></button>
+    <span id="startup" role="status"></span>
   </div>
   <p id="say" role="status">Starting…</p>
-  <div class="row">
-    <span id="views"><button id="v-both" aria-pressed="true">Compare</button><button id="v-lit" aria-pressed="false">With the light</button><button id="v-plain" aria-pressed="false">Without the light</button></span><i></i>
-    <button id="pause">Pause</button><button id="sound" aria-pressed="false">Sound</button><button id="again">Restart</button><button id="full" disabled>Full screen</button>
-    <select id="colors" aria-label="Colors"><option value="raw">Plain colors</option><option value="chromatic">Chromatic screen colors</option></select>
-  </div>
   <div id="pad" aria-label="Touch controls">
     <div id="cross"><button data-k="4" aria-label="Up">▲</button><button data-k="2" aria-label="Left">◀</button><button data-k="1" aria-label="Right">▶</button><button data-k="8" aria-label="Down">▼</button></div>
     <div id="right"><div id="ab"><button data-k="32">B</button><button data-k="16">A</button></div>
     <div id="ss"><button data-k="64">Select</button><button data-k="128">Start</button></div></div>
   </div>
-  <button id="leave">Leave full screen</button>
+  <div class="row">
+    <span id="views"><button id="v-both" aria-pressed="true">Compare</button><button id="v-lit" aria-pressed="false">With the light</button><button id="v-plain" aria-pressed="false">Without the light</button></span><i></i>
+    <button id="sound" aria-pressed="false">Sound</button><button id="again">Restart</button><button id="full" disabled>Full screen</button>
+    <select id="colors" aria-label="Colors"><option value="raw">Plain colors</option><option value="chromatic">Chromatic screen colors</option></select>
+  </div>
 </main>
 <footer>
-  <p><kbd>Arrow keys</kbd> move, <kbd>X</kbd> is A, <kbd>Z</kbd> is B, <kbd>Enter</kbd> is Start, <kbd>Shift</kbd> is Select. A gamepad works too.</p>
+  <p>Use Tab to reach the controls. On the divider, use arrow keys to compare both views. Outside full screen, press Escape on a control to send keys back to the game.</p>
+  <p><kbd>Arrow keys</kbd> move, <kbd>X</kbd> is A, <kbd>Z</kbd> is B, <kbd>Enter</kbd> is Start. Tap <kbd>Shift</kbd> for Select or hold <kbd>Backspace</kbd> to keep it down. Gamepad support is experimental.</p>
   <p id="about"></p>
-  <p>Scenes for <b>any Game Boy Color</b> are ordinary cartridges, their light was worked out beforehand. One of them, the sunset without the waves, has run on a real Chromatic. The rest were tested in emulators.</p>
-  <p>With <b>the light part</b> the light is worked out while you play. It matches the design for the ModRetro Chromatic’s chip. That design has run on one real console, with the first Lakeside built in. Your own files stay in this browser.</p>
+  <p>The <b>ordinary cartridges</b> run without a lighting add-on. Several use colors calculated in advance. An earlier version of the plain sunset ran on an unmodified Chromatic. We haven't confirmed these scenes on a Nintendo Game Boy Color.</p>
+  <p>With <b>the light part</b>, the emulator works out light while you play. On one Chromatic, a custom chip design ran a demo built into it, with the cartridge slot empty. <a href="https://github.com/locke-explorations/lamplit/blob/main/TESTED.md">See what was tested</a>. Your own files stay in this browser.</p>
   <p><a href="maker.html">Make your own scene</a>, or see <a href="https://github.com/locke-explorations/lamplit">the whole project</a>: free, open source, and made with AI (Anthropic's Claude).</p>
   <p>Built on <a href="https://github.com/LIJI32/SameBoy">SameBoy</a> 1.0.5 by Lior Halphon (Expat license). Not made by or connected to ModRetro or Nintendo.</p>
 </footer>
@@ -111,11 +144,23 @@ let core, lit, plain, game, held = 0, touched = 0, paused = false, view = 'both'
 /* ---- games */
 const nav = $('games')
 const buttons = baked => GAMES.map((g, i) => !g.baked == !baked ? `<button id="g-${i}" aria-pressed="false">${g.name}</button>` : '').join('')
-nav.innerHTML = '<span class="set"><b>Any Game Boy Color</b>' + buttons(true) + '</span><span class="set"><b>With the light part</b>' + buttons(false) + '</span><span class="set" id="yours"><b>Yours</b><a class="file" href="maker.html">Make a scene</a><label class="file" id="own">Open a game<input type="file" id="file" multiple accept=".gb,.gbc,.table"></label></span>'
+nav.innerHTML = '<span class="set"><b>Ordinary cartridges</b>' + buttons(true) + '</span><span class="set"><b>With the light part</b>' + buttons(false) + '</span><span class="set" id="yours"><b>Yours</b><a class="file" href="maker.html">Make a scene</a><label class="file" id="own">Open a game<input type="file" id="file" multiple accept=".gb,.gbc,.table"></label></span>'
 const menu = baked => GAMES.map((g, i) => !g.baked == !baked ? `<option value="${i}">${g.name}</option>` : '').join('') // on a small screen the buttons become one menu
-nav.insertAdjacentHTML('beforeend', `<select id="pick" aria-label="Scenes"><optgroup label="Any Game Boy Color">${menu(true)}</optgroup><optgroup label="With the light part">${menu(false)}</optgroup><option value="own" hidden>Your game</option></select>`)
-$('pick').onchange = e => { choose(+e.target.value); e.target.blur() }
-const small = matchMedia('(max-width:700px),(pointer:coarse) and (max-height:500px)'), place = () => small.matches ? document.querySelector('main .row').append($('yours')) : $('pick').before($('yours'))
+nav.insertAdjacentHTML('beforeend', `<select id="pick" aria-label="Scenes"><option value="" disabled hidden selected>Choose a scene</option><optgroup label="Ordinary cartridges">${menu(true)}</optgroup><optgroup label="With the light part">${menu(false)}</optgroup><option value="own" hidden>Your game</option></select>`)
+$('pick').onchange = e => choose(+e.target.value)
+const small = matchMedia('(max-width:700px),(pointer:coarse)')
+function placePlay() {
+  const next = small.matches || document.fullscreenElement ? $('leave') : $('sound')
+  const play = $('pause')
+  if (play.nextElementSibling == next) return
+  const focused = document.activeElement == play
+  next.before(play)
+  if (focused) play.focus({preventScroll:true})
+}
+function place() {
+  small.matches ? document.querySelector('main .row').append($('yours')) : $('pick').before($('yours'))
+  placePlay()
+}
 small.onchange = place; place()
 const unpack = async text => new Uint8Array(await new Response(new Blob([bytes(text)]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer())
 /* the larger scenes are files of their own in play/, and each of them calls scene(). A page that was downloaded without that folder gets them from the web */
@@ -125,11 +170,25 @@ self.scene = (id, data) => { parts[id] = data }
 const script = src => new Promise((done, failed) => { const s = document.createElement('script'); s.src = src; s.onload = done; s.onerror = failed; document.head.append(s) })
 const bring = g => script(`play/${g.id}.js`).catch(e => { if (location.protocol != 'file:') throw e; return script(`https://locke-explorations.github.io/lamplit/play/${g.id}.js`) })
 let choices = 0, asked = 0 // every choice gets a number, and asked is the newest one that can be played: a scene, or a file once it turned out to be a game
+function syncPicker() {
+  const pick = $('pick')
+  if (game) pick.querySelector('option[value=""]')?.remove() // The prompt is only needed until the first scene starts.
+  pick.value = !game ? '' : game.own ? 'own' : find(game.id)
+}
 async function open(i) {
   const g = GAMES[i], n = asked = ++choices
   if (!g.rom && !parts[g.id]) {
     say(`Getting ${g.name}, ${g.mb} MB…`)
-    try { await bring(g) } catch { if (n == asked) say(`${g.name} didn’t arrive. Are you online? Pick it again to try once more.`); return }
+    try {
+      await bring(g)
+      if (!parts[g.id]) throw new Error('Scene did not register')
+    } catch {
+      if (n == asked) {
+        syncPicker() // Keep the requested link for reload, but allow the same choice to fire change again.
+        say(`${g.name} didn’t arrive. Pick it again to retry or choose another scene.`)
+      }
+      return
+    }
   }
   const {rom, table, state} = g.rom ? g : parts[g.id], game = await unpack(rom)
   if (n == asked) start({...g, rom: game, table: table && bytes(table), state: state && bytes(state)})
@@ -138,27 +197,50 @@ async function open(i) {
 const find = id => GAMES.findIndex(g => g.id == id), named = () => { const i = find(location.hash.slice(1)); return i < 0 ? find('lakeside-night') : i } // without a name: one of the small ones inside this file
 function choose(i) { try { history.replaceState(null, '', '#' + GAMES[i].id) } catch {} return open(i) }
 addEventListener('hashchange', () => open(named()))
-GAMES.forEach((g, i) => $('g-' + i).onclick = () => { choose(i); $('g-' + i).blur() })
+// A pointer click gives keys back to the game. Keyboard users stay on the control.
+function afterClick(e) { if (e.detail > 0) e.currentTarget.blur() }
+GAMES.forEach((g, i) => $('g-' + i).onclick = e => { choose(i); afterClick(e) })
 $('file').onchange = e => { take([...e.target.files]); e.target.value = ''; e.target.blur() }
 
+const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)')
+const playHint = 'Press Play to start your game.'
+let preview = false, painted = false
+function setPaused(stop, label = 'Go on') {
+  clearKeys()
+  preview = false
+  paused = stop
+  $('startup').textContent = ''
+  $('pause').textContent = paused ? label : 'Pause'
+}
+function applyMotionPreference(g) {
+  setPaused(reduceMotion.matches, 'Play')
+  preview = paused && !painted && !g.own
+}
+reduceMotion.onchange = () => { if (reduceMotion.matches && lit && !paused) applyMotionPreference(game) }
 function start(g) {
+  painted = false
+  // Both canvases must belong to the new scene, even if Pause comes before its first frame.
+  for (const ctx of [litTo, plainTo]) ctx.clearRect(0, 0, 160, 144)
+  applyMotionPreference(g)
   keep()
   game = g
   if (plain != lit) plain?.free()
   lit?.free()
   lit = core({light: !g.baked, sampleRate: 48000}); plain = g.baked ? lit : core({light: false, sampleRate: 48000}) // a baked scene needs no light part: one ordinary console is enough
   document.body.classList.toggle('baked', !!g.baked)
+  describeView()
   const seed = Date.now() >>> 0
   for (const gb of new Set([lit, plain])) { gb.load(g.rom, seed); const saved = g.own && recall(g); if (saved) gb.setBattery(saved) }
   if (g.table) lit.setTable(g.table)
   if (g.state) for (const gb of [lit, plain]) gb.loadState(g.state)
   GAMES.forEach((o, i) => $('g-' + i).setAttribute('aria-pressed', o.name == g.name && !g.own))
-  $('own').setAttribute('aria-pressed', !!g.own); $('pick').value = g.own ? 'own' : GAMES.findIndex(o => o.name == g.name)
+  $('own').setAttribute('aria-pressed', !!g.own); syncPicker()
   $('about').innerHTML = ''
   if (g.own) $('about').textContent = g.name; else $('about').innerHTML = g.about
-  since = 0; due = 0; before = after = null; soundAt = 0; paused = false; $('pause').textContent = 'Pause'
+  since = 0; due = 0; before = after = null; soundAt = 0
+  $('pause').disabled = false
   if ($('full')) $('full').disabled = false
-  colors(); say(g.say || '')
+  colors(); say(paused && g.own ? playHint : g.say || '')
 }
 const say = text => { $('say').innerHTML = ''; if (typeof text == 'string') $('say').textContent = text; else $('say').append(...text) }
 
@@ -193,16 +275,38 @@ function keep() {
 addEventListener('pagehide', keep); setInterval(keep, 10000)
 
 /* ---- keys */
-const KEYS = {ArrowRight: 1, ArrowLeft: 2, ArrowUp: 4, ArrowDown: 8, KeyX: 16, KeyK: 16, KeyZ: 32, KeyJ: 32, KeyY: 32, ShiftLeft: 64, ShiftRight: 64, Backspace: 64, Enter: 128}
+const KEYS = {ArrowRight: 1, ArrowLeft: 2, ArrowUp: 4, ArrowDown: 8, KeyX: 16, KeyK: 16, KeyZ: 32, KeyJ: 32, KeyY: 32, Backspace: 64, Enter: 128}
+let tap = 0, selectOnRelease = false
+const down = new Set()
+function clearKeys() {
+  tap = held = 0; down.clear(); selectOnRelease = false
+  fingers.clear(); press()
+}
 addEventListener('keydown', e => {
-  if (e.ctrlKey || e.metaKey || e.altKey) return
-  const t = e.target, k = KEYS[e.code]
-  if (t.id == 'cut' && (k == 1 || k == 2)) return
-  if (t.matches('select,input') || (e.code == 'Enter' && t.matches('button'))) return
-  if (k) { held |= k; e.preventDefault() }
+  // Shift can start a navigation chord. Only a standalone tap selects.
+  if (e.key !== 'Shift') selectOnRelease = false
+  if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey) return
+  if (e.target.closest?.('a[href],button,select,input,textarea,summary')) {
+    if (e.code == 'Escape' && !document.fullscreenElement) stage.focus()
+    return
+  }
+  if (e.key === 'Shift') { if (!e.repeat && lit && !paused) selectOnRelease = true; return }
+  const k = KEYS[e.code]
+  if (k) { e.preventDefault(); if (lit && !paused && !e.repeat) { down.add(e.code); held |= k } }
 })
-addEventListener('keyup', e => { const k = KEYS[e.code]; if (k) held &= ~k })
-addEventListener('blur', () => { held = 0; fingers.clear(); press() })
+addEventListener('keyup', e => {
+  if (e.key === 'Shift' && selectOnRelease) { tap |= 64; selectOnRelease = false }
+  if (down.delete(e.code)) held = [...down].reduce((bits, code) => bits | KEYS[code], 0)
+})
+addEventListener('focusin', () => { selectOnRelease = false })
+addEventListener('pointerdown', () => { selectOnRelease = false }, true)
+// A native keyboard or assistive click on the touch pad lasts one emulator frame.
+// Pointer events already keep the control down until the finger leaves.
+$('pad').addEventListener('click', e => {
+  const key = e.target.closest('button[data-k]')
+  if (key && e.detail == 0 && !e.pointerType && lit && !paused) tap |= Number(key.dataset.k)
+})
+addEventListener('blur', clearKeys)
 const fingers = new Map // each finger that came down on the pad, and the button it is over now
 for (const type of ['pointerdown', 'pointermove', 'pointerup', 'pointercancel']) (type == 'pointerdown' ? $('pad') : self).addEventListener(type, e => { // a finger may slide off the pad and let go anywhere
   if (type == 'pointerdown') e.target.releasePointerCapture?.(e.pointerId)
@@ -240,12 +344,13 @@ function chromatic(p) {
 }
 let look = 'raw'
 const colors = () => { look = $('colors').value }
-$('colors').onchange = () => { colors(); draw() }
+$('colors').onchange = () => { colors(); if (painted) draw() }
 function draw() {
-  if (!lit) return
+  if (!lit || preview || (game.own && paused && !since)) return
   const show = p => new ImageData(look == 'raw' ? p : chromatic(p), 160, 144)
   if (view != 'plain' || game.baked) litTo.putImageData(show(game.mix && before ? before.map((v, i) => (v + after[i] + 1) >> 1) : lit.lit()), 0, 0)
   if (view != 'lit' && !game.baked) plainTo.putImageData(show(plain.lit()), 0, 0)
+  painted = true
 }
 const hush = new Set
 function play(samples) {
@@ -259,7 +364,8 @@ function play(samples) {
 }
 let before, after // the last two pictures, for a scene in which two pictures take turns
 function step() {
-  const keys = held | touched | gamepad()
+  const keys = held | touched | tap | gamepad()
+  tap = 0
   let shown = 3
   for (const gb of new Set([lit, plain])) { gb.setKeys(keys); const type = gb.frame(); if (gb == lit) shown = type }
   play(lit.sound()); if (plain != lit) plain.sound()
@@ -267,11 +373,29 @@ function step() {
   if (++since == 240 && game.own && !lit.isLit()) say('This game doesn’t use the light, so both pictures are the same. Open its .table file to light it.')
   return shown != 3
 }
+// Some scenes are still blank after their usual skip. Wait for both views.
+function pictureReady() {
+  for (const gb of new Set([plain, lit])) {
+    const pixels = new Uint32Array(gb.lit().buffer)
+    if (!pixels.some(p => p != pixels[0])) return false
+  }
+  if (!game.mix) return true
+  before = after; after = lit.lit() // the blended view needs two pictures
+  return !!before
+}
 function loop(now) {
   requestAnimationFrame(loop)
-  if (!lit || paused) { last = now; return }
-  if (since < game.skip) { // the black seconds in which a scene unpacks itself go by as fast as the computer can
-    for (const end = performance.now() + 14; since < game.skip && performance.now() < end; since++) for (const gb of new Set([lit, plain])) { gb.frame(); gb.sound() }
+  if (!lit || (paused && !preview)) { last = now; return }
+  if (since < game.skip || preview) { // discard sound and input until the scene is ready
+    const end = performance.now() + 14
+    while ((since < game.skip || preview) && performance.now() < end) {
+      for (const gb of new Set([lit, plain])) { gb.frame(); gb.sound() }
+      since++
+      if (!preview || since < game.skip) continue
+      if (!pictureReady() && since < (game.skip || 0) + 120) continue // stop even on a uniform screen
+      preview = false
+      draw()
+    }
     last = now; return
   }
   due = Math.min(due + (now - last) / 1000 * RATE, 4); last = now
@@ -281,33 +405,78 @@ function loop(now) {
 }
 
 /* ---- buttons */
+function describeView() {
+  const unlit = view == 'plain' || (view == 'both' && cut == 100)
+  const litOnly = view == 'lit' || (view == 'both' && cut == 0)
+  const text = game?.baked ? 'Game on an ordinary cartridge' :
+    unlit ? 'The game without the light' : litOnly ? 'Game view with lighting support' :
+    'Ordinary view on the left, view with lighting support on the right'
+  $('lit').setAttribute('aria-label', text)
+}
 function show(v) {
   view = v
   stage.classList.toggle('solo', v == 'lit'); stage.classList.toggle('bare', v == 'plain')
   for (const k of ['both', 'lit', 'plain']) $('v-' + k).setAttribute('aria-pressed', k == v)
-  draw()
+  describeView()
+  if (painted) draw()
 }
-for (const k of ['both', 'lit', 'plain']) $('v-' + k).onclick = e => { show(k); e.target.blur() }
+for (const k of ['both', 'lit', 'plain']) $('v-' + k).onclick = e => {
+  if (k === 'both' && (cut === 0 || cut === 100)) slide(50)
+  show(k); afterClick(e)
+}
 let cut = 50
-const slide = x => { cut = Math.min(Math.max(x, 0), 100); stage.style.setProperty('--cut', cut + '%'); $('cut').setAttribute('aria-valuenow', Math.round(cut)) }
+const slide = x => {
+  cut = Math.round(Math.min(Math.max(x, 0), 100))
+  stage.style.setProperty('--cut', cut + '%')
+  $('cut').setAttribute('aria-valuenow', cut)
+  $('cut').setAttribute('aria-valuetext', cut + '% without the light')
+  $('tagA').hidden = cut === 0
+  $('tagB').hidden = cut === 100
+  describeView()
+}
 const at = e => { const r = stage.getBoundingClientRect(); slide((e.clientX - r.left) / r.width * 100) }
 $('cut').onpointerdown = e => { $('cut').setPointerCapture(e.pointerId); at(e) }
 $('cut').onpointermove = e => { if ($('cut').hasPointerCapture(e.pointerId)) at(e) }
 $('cut').onpointerup = () => $('cut').blur()
-$('cut').onkeydown = e => { if (e.code == 'ArrowLeft') slide(cut - 4); if (e.code == 'ArrowRight') slide(cut + 4) }
-$('pause').onclick = e => { paused = !paused; e.target.textContent = paused ? 'Go on' : 'Pause'; e.target.blur() }
-$('again').onclick = e => { if (game) start(game); e.target.blur() }
+$('cut').onkeydown = e => {
+  if (e.ctrlKey || e.metaKey || e.altKey) return
+  const moves = {ArrowLeft: cut - 4, ArrowDown: cut - 4, ArrowRight: cut + 4, ArrowUp: cut + 4, Home: 0, End: 100}
+  if (!Object.hasOwn(moves, e.key)) return
+  e.preventDefault()
+  slide(moves[e.key])
+}
+$('pause').onclick = e => {
+  if ($('say').textContent == playHint) say('')
+  setPaused(!paused); afterClick(e)
+  if (paused && !painted) $('startup').textContent = 'Startup paused'
+  if (!paused && document.fullscreenElement) stage.focus({preventScroll:true})
+}
+$('again').onclick = e => { if (game) start(game); afterClick(e) }
 $('sound').onclick = e => {
   audio ??= new AudioContext({sampleRate: 48000, latencyHint: 'interactive'})
   const on = e.target.getAttribute('aria-pressed') != 'true'
   on ? audio.resume() : audio.suspend()
-  e.target.setAttribute('aria-pressed', on); e.target.blur()
+  e.target.setAttribute('aria-pressed', on); afterClick(e)
 }
-if (!stage.requestFullscreen) $('full').remove(); else $('full').onclick = e => {
-  e.target.blur(); if (view != 'lit' && !game.baked) show('lit')
-  const whole = matchMedia('(pointer:coarse)').matches ? document.querySelector('main') : stage // on a touch screen the buttons come along
+if (!document.body.requestFullscreen) $('full').remove(); else $('full').onclick = e => {
+  afterClick(e)
+  const whole = document.body // keep Play and Exit available alongside the screen
   $('leave').onclick = () => document.exitFullscreen()
-  whole.requestFullscreen().catch(() => say('Full screen isn’t allowed here.'))
+  const keyboard = e.detail === 0
+  Promise.resolve().then(() => whole.requestFullscreen()).then(() => {
+    if (document.fullscreenElement !== whole) return
+    if (view != 'lit' && !game.baked) show('lit')
+    placePlay()
+    const target = keyboard && paused ? $('pause') : stage
+    target.focus({preventScroll:true})
+    const onExit = () => {
+      if (document.fullscreenElement) return
+      document.removeEventListener('fullscreenchange', onExit)
+      placePlay()
+      if (keyboard) $('full').focus({preventScroll:true})
+    }
+    document.addEventListener('fullscreenchange', onExit)
+  }).catch(() => say('Full screen isn’t allowed here.'))
 }
 
 ready.then(async () => {
