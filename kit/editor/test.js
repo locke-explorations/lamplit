@@ -79,10 +79,25 @@ async function area(p) {
   await keys('Space');
   await focus('#stage.frozen');
 
-  // Pointer activation still disables the button immediately.
+  // Move focus before the pointerup timer runs. It must leave the new control alone.
+  await day.evaluate(button => {
+    button.addEventListener('click', () => document.getElementById('sample').focus({ preventScroll: true }), { once: true });
+  });
   await day.click();
-  await p.locator('#undo').click();
-  assert(await p.locator('#undo:disabled:not(:focus)').count(), 'pointer Undo should disable immediately');
+  await p.evaluate(() => new Promise(done => setTimeout(done, 0)));
+  assert(await p.locator('#sample:focus').count(), 'a late pointer callback moved focus off the garden button');
+
+  // Read the native state in the click itself, before a later blur can change it.
+  const undo = p.locator('#undo');
+  const atClick = await undo.evaluateHandle(button => {
+    const result = {};
+    button.addEventListener('click', () => { result.disabled = button.disabled; }, { once: true });
+    return result;
+  });
+  await undo.click();
+  assert.equal((await atClick.jsonValue()).disabled, true, 'pointer Undo should disable immediately');
+  await atClick.dispose();
+  await p.locator('#undo:disabled:not(:focus)').waitFor({ state: 'attached', timeout: 5000 });
   await keys('Tab');
   await focus('#sample');
 }

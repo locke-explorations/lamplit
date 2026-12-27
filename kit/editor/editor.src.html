@@ -773,7 +773,11 @@ for (const b of $('pad').querySelectorAll('button')) {
     if (pointers.delete(e.pointerId) && gb) gb.setKeys(mask())
   }
 }
-addEventListener('pointerup', () => setTimeout(() => { const a = document.activeElement; if (a && a.type != 'text' && !cursor) a.blur() }))
+addEventListener('pointerup', () => {
+  // Give keys back to the game after a click, but leave newer keyboard focus alone.
+  const a = document.activeElement
+  setTimeout(() => { if (a && a === document.activeElement && a.type != 'text' && !cursor) a.blur() })
+})
 let last = 0, owed = 0, shown = ''
 function run(now) {
   requestAnimationFrame(run)
