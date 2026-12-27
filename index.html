@@ -2,6 +2,7 @@
 <html lang="en">
 <meta charset="utf-8">
 <title>Lamplit</title>
+<meta name="description" content="Play twelve Game Boy Color scenes, compare live lighting, or make a scene with your own picture.">
 <meta name="viewport" content="width=device-width">
 <link rel="icon" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAABABAMAAABYR2ztAAAAGFBMVEUYDiJ4Si7ocB7/vkb/9sgAAAAAAAAAAABPJGsBAAAACHRSTlP//////wAAAPM/dMYAAABbSURBVHjaY2AYeMCIzBGE0u+RxJgImUC5AmQXCGKy6OKGwaCAET0eGNDigw5uYIG5QBBD6j2d3YAeEu/pGRcsgyBfjCoYPApYGLCmxIFyw/uRXEYxDoLyYTAAAMcqCajPm/X+AAAAAElFTkSuQmCC">
 <meta property="og:type" content="website">
@@ -13,4 +14,28 @@
 <meta name="twitter:card" content="summary_large_image">
 <!-- for GitHub Pages: the address without a file name opens the player -->
 <meta http-equiv="refresh" content="0; url=play.html">
-<p><a href="play.html">Play Lamplit</a></p>
+<style>
+:root{color-scheme:dark}
+body{margin:0;background:#17231c;color:#f3ead6;font:1rem/1.5 "Avenir Next",Avenir,"Segoe UI",Nunito,system-ui,sans-serif;overflow-wrap:anywhere}
+main{max-width:36rem;margin:auto;padding:clamp(1rem,6vw,4rem) 1.25rem}
+h1{margin:0;color:#ffc65c;font-size:2rem;line-height:1.2}
+p{margin:.75rem 0}
+nav{display:flex;flex-wrap:wrap;gap:.5rem}
+a{scroll-margin-block:.625rem;display:flex;align-items:center;box-sizing:border-box;max-width:100%;min-height:44px;color:inherit;text-underline-offset:.2em}
+a:focus-visible{outline:3px solid currentColor;outline-offset:3px}
+nav a{padding:.5rem .875rem;border:1px solid #b9bfa9;border-radius:.5rem}
+nav a:first-child{color:#ffc65c;border-color:currentColor;font-weight:700}
+nav a:hover{background:#0d1511}
+@media(max-width:32rem){nav{display:grid;grid-template-columns:minmax(0,1fr)}}
+</style>
+<main>
+  <h1>Lamplit</h1>
+  <p>Choose from twelve Game Boy Color scenes. Five let you compare the view with and without live lighting.</p>
+  <p>The player, scene maker and editor need JavaScript.</p>
+  <nav aria-label="Tools">
+    <a href="play.html">Play the scenes</a>
+    <a href="maker.html">Make a scene</a>
+    <a href="kit/editor.html">Light your game</a>
+  </nav>
+  <p><a href="https://github.com/locke-explorations/lamplit">Guides and downloads on GitHub</a></p>
+</main>

@@ -4,11 +4,11 @@ Every scene is a finished cartridge file with its source beside it. Play most of
 
 Writing a file to a rewritable cartridge replaces the game on it and may erase its save.
 
-**Only want the cartridges?** [`lamplit-cartridges.zip`](lamplit-cartridges.zip) has the finished ones, 8 MB, with a page about the buttons. `python3 cartridges.py` packs it again.
+**Only want cartridges?** Get `lamplit-cartridges.zip` (8 MB) and its checksum from [release 1.1](https://github.com/locke-explorations/lamplit/releases/tag/v1.1). The ZIP includes a guide to the buttons. Some examples below are separate. See [the packaging list](cartridges.py) or run `python3 cartridges.py` in this folder to rebuild it.
 
-## For any Game Boy Color
+## For any Game Boy Color?
 
-The light was worked out beforehand, so these need no added part.
+These scenes are designed to run without a lighting add-on. Several use colors calculated in advance. [The creature of light](light-creature/README.md) calculates its cells as it runs. We still need tests on a Game Boy Color made by Nintendo.
 
 | Scene | What happens | Size | On a real console |
 |---|---|---|---|
@@ -25,7 +25,7 @@ The light was worked out beforehand, so these need no added part.
 
 ## With the live light
 
-They glow in `play.html`, in an emulator with [the light part](../emulator/README.md), or on a Chromatic with it. Anywhere else you see the same scene without light.
+These scenes use the [light part](../emulator/README.md) in an emulator. [The Chromatic demo](../chromatic/README.md) has one game built in and requires an empty cartridge slot. We have no console result for live lighting from a physical cartridge.
 
 | Scene | What happens | Size | On a real console |
 |---|---|---|---|

@@ -11,6 +11,12 @@
 <meta property="og:url" content="https://locke-explorations.github.io/lamplit/kit/editor.html">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<noscript><style>
+body{overflow-wrap:anywhere}
+header button,header .file,main>div,main>aside{display:none}
+html main{display:block}
+main noscript a{color:var(--ink)}
+</style></noscript>
 <style>
 :root{color-scheme:dark;--ground:#14302a;--panel:#1d4038;--line:#3d6b5e;--ink:#fff6df;--soft:#c3d6c6;--hat:#ff8266;--hatink:#2a0d06}
 *{box-sizing:border-box;min-width:0}
@@ -25,6 +31,14 @@ main{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(320px,1fr);gap:2
 #stage{position:relative;width:100%;aspect-ratio:160/144;background:#000;border-radius:6px;overflow:hidden;touch-action:manipulation}
 #stage canvas{position:absolute;inset:0;width:100%;height:100%;image-rendering:pixelated}
 #marks{pointer-events:none}
+#stage[aria-describedby]{border-radius:0;overflow:clip}
+#cursor{position:absolute;pointer-events:none;transform:translate(-50%,-50%);width:18px;height:18px;border:2px solid white;outline:2px solid black;border-radius:50%;forced-color-adjust:none}
+#cursor::after{content:"";position:absolute;inset:5px;background:white;outline:1px solid black;border-radius:50%}
+#position:empty{margin:0}
+@media(max-height:520px){
+  #position{position:sticky;bottom:0;background:var(--ground);pointer-events:none}
+  #cursor{scroll-margin-bottom:4em}
+}
 #stage.frozen{cursor:crosshair;touch-action:none}
 .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .under{margin-top:12px;justify-content:space-between}
@@ -39,7 +53,7 @@ button:disabled{opacity:.45;cursor:default}
 .pick label+label{border-left:1px solid var(--line)}
 .pick input{position:absolute;opacity:0}
 .pick label:has(:checked){background:var(--ink);color:var(--ground)}
-.pick label:has(:focus-visible){outline:3px solid var(--hat);outline-offset:-3px}
+.pick label:has(:focus-visible){outline:3px solid currentColor;outline-offset:-3px}
 #which{display:grid;grid-template-columns:1fr 1fr;width:100%;margin-bottom:8px}#which label{justify-content:center}#split{margin-bottom:12px}#split p{margin:0}
 .tick{display:flex;gap:10px;align-items:center;min-height:44px;cursor:pointer}.tick input{width:20px;height:20px;accent-color:var(--hat);flex:none;margin:0}
 #boxes h3{font-size:16px;margin:0;font-weight:600}#boxes .head{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:14px}#boxes button{min-height:36px;padding:4px 12px;font-size:15px;flex:none}
@@ -60,9 +74,11 @@ input[type=text]{min-height:44px;font:inherit;color:var(--ink);background:var(--
 .note .row{margin-top:8px}
 pre{overflow-x:auto;background:#0d221d;border-radius:6px;padding:12px 14px;font:13.5px/1.5 ui-monospace,Menlo,Consolas,monospace;margin:8px 0;tab-size:4}
 .soft{color:var(--soft)}
-#grid{display:grid;grid-template-columns:auto repeat(4,1fr) repeat(4,1fr);gap:3px;font-size:14px;align-items:center}
+#grid{display:grid;grid-template-columns:max-content repeat(8,minmax(max-content,1fr));overflow-x:auto;padding:5px;scroll-padding-inline:5px;gap:3px;font-size:14px;align-items:center}
 #grid b{grid-column:span 4;font-weight:600;padding-left:4px}
-#grid button{min-height:30px;padding:0;border-radius:3px;justify-content:center;font-size:13px;border:1px solid #0004;font-weight:700}
+#grid button{min-width:max(44px,2.2em);min-height:30px;padding:0 4px;scroll-margin-block:6px;border-radius:3px;justify-content:center;font-size:13px;border:1px solid #0004;font-weight:700}
+#grid button:focus-visible{position:relative}
+#grid button:focus-visible::after{content:"";position:absolute;inset:1px;border:2px dashed currentColor;pointer-events:none}
 #grid button.on{outline:3px solid var(--ink);outline-offset:0;z-index:1}
 #pad{display:none}
 #say{min-height:1.5em;color:var(--soft)}
@@ -70,8 +86,26 @@ summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weig
 summary::before{content:"+";width:1.2em}details[open]>summary::before{content:"\2212"}
 .drop #stage{outline:4px dashed var(--hat)}
 @media(max-width:860px){main{grid-template-columns:minmax(0,1fr)}}
-@media(pointer:coarse){#pad{display:grid;grid-template-columns:repeat(3,48px) 1fr 56px 56px;gap:4px;margin-top:12px;touch-action:none;user-select:none}#pad button{padding:0;justify-content:center;-webkit-user-select:none}#keys{display:none}}
+@media(pointer:coarse){#pad{display:grid;grid-template-columns:repeat(3,48px) 1fr 56px 56px;gap:4px;margin-top:12px;touch-action:none;user-select:none}#pad button{padding:0;justify-content:center;-webkit-user-select:none}}
 [hidden]{display:none!important}
+@media(max-width:420px){
+  #which,#kind{grid-template-columns:1fr}
+  #which label+label,#kind label+label{border-left:0;border-top:1px solid var(--line)}
+  .slide{grid-template-columns:minmax(0,1fr) max-content}
+  .slide label{grid-column:1/-1}
+  .slide input[type=range]{width:100%;min-width:0}
+}
+aside{container-type:inline-size}
+@container(max-width:18em){
+  .slide{grid-template-columns:minmax(0,1fr) max-content}
+  .slide label{grid-column:1/-1}
+}
+@media(pointer:coarse) and (max-width:420px){
+  #pad{grid-template-columns:repeat(3,48px) minmax(0,1fr) 56px minmax(56px,max-content)}
+}
+@media(forced-colors:active){
+  button[aria-pressed=true],.pick label:has(:checked){text-decoration:underline 2px;text-underline-offset:.16em}
+}
 </style></head><body>
 <header>
   <h1>Lamplit: light your game</h1>
@@ -80,27 +114,32 @@ summary::before{content:"+";width:1.2em}details[open]>summary::before{content:"\
   <label class="file main">Open your game<input type="file" id="rom" accept=".gbc,.gb,.cgb"></label>
 </header>
 <main>
+  <noscript>The light editor needs JavaScript. You can still <a href="https://github.com/locke-explorations/lamplit/blob/main/kit/README.md">read the editor guide</a>.</noscript>
   <div>
-    <div id="stage"><canvas id="pic" width="160" height="144" aria-label="The game"></canvas><canvas id="marks" width="960" height="864"></canvas></div>
+    <div id="stage" role="group" aria-label="Game screen" tabindex="-1"><canvas id="pic" width="160" height="144" aria-label="The game"></canvas><canvas id="marks" aria-hidden="true" width="960" height="864"></canvas><span id="cursor" hidden aria-hidden="true"></span></div>
+    <p id="position" role="status" aria-atomic="true"></p>
     <div class="row under">
       <button id="freeze" class="main">Freeze the picture</button>
+      <button id="area" hidden aria-describedby="areaHelp">Select area</button>
       <div class="pick" id="view" role="radiogroup" aria-label="Show">
         <label><input type="radio" name="view" value="lit" checked>With the light</label>
         <label><input type="radio" name="view" value="plain">Without the light</label>
       </div>
     </div>
+    <p id="areaHelp" hidden>Choose Select area. Arrows move one pixel, or eight with Shift. Enter or Space sets each corner. Escape cancels.</p>
     <div id="pad">
       <span></span><button data-k="4" aria-label="Up">&#9650;</button><span></span><span></span><span></span><span></span>
       <button data-k="2" aria-label="Left">&#9664;</button><span></span><button data-k="1" aria-label="Right">&#9654;</button><span></span><button data-k="32">B</button><button data-k="16">A</button>
       <span></span><button data-k="8" aria-label="Down">&#9660;</button><span></span><span></span><button data-k="64" aria-label="Select">Sel</button><button data-k="128" aria-label="Start">Start</button>
     </div>
-    <p id="keys" class="soft" style="margin-top:10px">Arrow keys walk. X is A, Z is B, Enter is Start, Shift is Select. Space freezes the picture.</p>
+    <p id="keys" class="soft" style="margin-top:10px">Using a keyboard? Escape on a button, choice or slider sends keys back to the game. Arrow keys walk. X is A, Z is B, Enter is Start. Tap Shift for Select or hold Backspace to keep it down. Space freezes the picture.</p>
     <p id="say" role="status"></p>
     <p id="whose" class="soft"></p>
     <div class="note" id="unsaved" hidden><p><b id="unsavedname"></b> is ready to open, but you have marks you haven’t saved.</p>
       <div class="row"><button id="keepmarks" class="main">Open it and keep my marks</button><button id="dropmarks">Open it without them</button><button id="stay">Don’t open it</button></div></div>
     <details id="all"><summary>Every color in the game</summary>
       <p class="soft">G gives light, B blocks light, P is plain. The second set is for tiles and sprites with bit 4 set in their attribute byte.</p>
+      <p class="soft">Scroll sideways to see more colors. Tab and Shift+Tab move between colors. Press Enter to edit one.</p>
       <div id="grid"></div>
     </details>
   </div>
@@ -282,7 +321,7 @@ if (typeof module != 'undefined') module.exports = createLightCore
 {
 const $ = id => document.getElementById(id), W = 160, H = 144
 const PLAIN = 15, SPLIT = 64
-let core, gb, frozen = false, held = 0, selected = null, clicked = null
+let core, gb, frozen = false, held = 0, tap = 0, selected = null, clicked = null
 let edits = new Map(), splits = new Map()     // table address -> mark. tile or sprite -> what it was when it was split off
 let past = [], shot = null                    // undo steps. the picture being shown
 let color = true                              // is it a Game Boy Color game?
@@ -375,7 +414,8 @@ function outline() {
 }
 
 /* ---- the panel */
-const css = c => `rgb(${[c & 31, c >> 5 & 31, c >> 10 & 31].map(v => v << 3 | v >> 2)})`
+const channels = c => [c & 31, c >> 5 & 31, c >> 10 & 31].map(v => v << 3 | v >> 2)
+const css = c => `rgb(${channels(c)})`
 const kindOf = m => m == PLAIN ? 'plain' : m >> 4 ? 'glow' : m ? 'block' : 'none'
 const nameOf = l => `${l & 32 ? 'Sprite' : 'Background'} palette ${l >> 2 & 7}, color ${l & 3}${l & SPLIT ? ', second set' : ''}`
 const NOTE = {none: 'Light falls on it and passes over it.', glow: 'It shines in its own color, so a warm yellow gives warm light. Black can\u2019t shine.',
@@ -500,8 +540,14 @@ function areaAt(x0, y0, x1, y1) {
   selected = row + color
   return {...group[0], group, area: true, uses: count.map((n, c) => n > 0 && (c > 0 || !color))}
 }
+// Compare black and white against the actual swatch using relative luminance.
+function useBlack(c) {
+  const [r, g, b] = channels(c).map(v => v / 255).map(v => v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4)
+  const y = .2126 * r + .7152 * g + .0722 * b
+  return (y + .05) / .05 >= 1.05 / (y + .05)
+}
 function grid(t) {
-  const colors = gb.palettes(), cell = l => { const m = t[place(l)], c = colors[l & 63], light = (c & 31) * 3 + (c >> 5 & 31) * 6 + (c >> 10 & 31) > 150
+  const colors = gb.palettes(), cell = l => { const m = t[place(l)], c = colors[l & 63], light = useBlack(c)
     return `<button data-l="${l}" class="${l == selected ? 'on' : ''}" style="background:${css(c)};color:${light ? '#000' : '#fff'}" aria-label="${nameOf(l)}">${m == PLAIN ? 'P' : (m >> 4 ? 'G' + (m >> 4) : '') + (m & 15 ? 'B' + (m & 15) : '')}</button>` }
   $('grid').innerHTML = '<span></span><b>First set</b><b>Second set</b>' + Array.from({length: 16}, (_, p) =>
     `<span>${p < 8 ? 'Background ' + p : 'Sprite ' + (p - 8)}</span>` + [0, 64].map(s => [0, 1, 2, 3].map(c => cell(s + p * 4 + c)).join('')).join('')).join('')
@@ -683,58 +729,183 @@ $('undo').onclick = () => {
 $('label').oninput = $('kit').onchange = () => { code(); saveName(); try { localStorage.lightKit = kit() } catch {} }
 $('view').onchange = draw
 const saveName = () => $('save').textContent = `Save ${label()}${ext()}`
-$('grid').onclick = e => { const l = e.target.dataset.l; if (l == null) return; freeze(true); selected = +l; clicked = null; hush = 0; panel(); $('one').scrollIntoView({block: 'nearest'}) }
+$('grid').addEventListener('focusin', e => {
+  if (e.target.matches('button:focus-visible')) e.target.scrollIntoView({block: 'nearest', inline: 'nearest'})
+})
+$('grid').onclick = e => {
+  const l = e.target.dataset.l
+  if (l == null) return
+  freeze(true); selected = +l; clicked = null; hush = 0; panel()
+  $('one').scrollIntoView({block: 'nearest'})
+  if (e.detail === 0) $('kind').querySelector(':checked')?.focus()
+}
 
 /* ---- playing */
+const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)')
+function startStill() {
+  // Updating the panel rebuilds the palette buttons.
+  const cell = $('grid').querySelector(':focus')?.dataset.l
+  freeze(true)
+  if (cell != null) $('grid').querySelector(`[data-l="${cell}"]`)?.focus()
+  $('say').textContent = 'Frozen for reduced motion. Choose Play on to start, or Select area to edit.'
+}
+// Only the visitor resumes playback. Leave an edit in progress alone.
+reducedMotion.addEventListener('change', () => {
+  if (reducedMotion.matches && gb && !frozen) startStill()
+})
 function freeze(on) {
+  clearKeys()
+  from = null; stopCursor()
+  $('area').hidden = $('areaHelp').hidden = !on
   frozen = on; $('freeze').textContent = on ? 'Play on' : 'Freeze the picture'; $('stage').classList.toggle('frozen', on)
   if (on) look(); else { selected = clicked = null }
   hush = 0
-  $('say').textContent = on ? 'Frozen. Click something in the picture, or drag a box around a menu.' : ''
+  $('say').textContent = on ? 'Frozen. Click the picture, drag a box or choose Select area.' : ''
   refresh()
 }
 $('freeze').onclick = () => freeze(!frozen)
 const dot = e => { const box = $('stage').getBoundingClientRect(), at = (v, n) => Math.max(0, Math.min(n - 1, v * n | 0)); return [at((e.clientX - box.left) / box.width, W), at((e.clientY - box.top) / box.height, H)] }
 let from = null
-const corners = e => { const [x, y] = dot(e); return [Math.min(x, from[0]), Math.min(y, from[1]), Math.max(x, from[0]), Math.max(y, from[1])] }
+const corners = ([x, y], [u, v]) => [Math.min(x, u), Math.min(y, v), Math.max(x, u), Math.max(y, v)]
 const dragged = ([a, b, c, d]) => c - a > 3 || d - b > 3
-$('stage').onpointerdown = e => { if (!gb || e.button) return; if (!frozen) freeze(true); from = dot(e); try { $('stage').setPointerCapture(e.pointerId) } catch {} }
-$('stage').onpointermove = e => {
-  if (!from || !dragged(corners(e))) return
-  const [a, b, c, d] = corners(e), g = $('marks').getContext('2d'); g.clearRect(0, 0, 960, 864)
+function preview(box) {
+  const g = $('marks').getContext('2d'); g.clearRect(0, 0, 960, 864)
+  if (!dragged(box)) return
+  const [a, b, c, d] = box
   for (const [color, width] of [['#000', 6], ['#fff', 2]]) { g.strokeStyle = color; g.lineWidth = width; g.strokeRect(a * 6, b * 6, (c - a + 1) * 6, (d - b + 1) * 6) }
 }
-$('stage').onpointercancel = () => { from = null; outline() }
-$('stage').onpointerup = e => {
-  if (!from) return
-  const box = corners(e), [x, y] = from; from = null
+function pick(start, end) {
+  const box = corners(start, end), [x, y] = start
   clicked = dragged(box) ? areaAt(...box) : null
   if (!clicked) { selected = shot.labels[y * W + x]; clicked = objectAt(x, y) }
   if (clicked) clicked.marks = rowOf(selected)
   hush = 0; $('say').textContent = ''; panel()
 }
-const KEYS = {ArrowRight: 1, ArrowLeft: 2, ArrowUp: 4, ArrowDown: 8, x: 16, z: 32, Shift: 64, Enter: 128}
-const typing = e => /INPUT|TEXTAREA|SUMMARY/.test(e.target.tagName) && e.target.type != 'radio'
-addEventListener('keydown', e => {
-  if (typing(e) || e.ctrlKey || e.metaKey || !gb) return
-  if (e.key == ' ' && e.target.tagName != 'BUTTON') { e.preventDefault(); freeze(!frozen); return }
-  const k = KEYS[e.key.length == 1 ? e.key.toLowerCase() : e.key]
-  if (k && !frozen && !(e.key == 'Enter' && e.target.tagName == 'BUTTON')) { e.preventDefault(); held |= k; gb.setKeys(held) }
-})
-addEventListener('keyup', e => { const k = KEYS[e.key.length == 1 ? e.key.toLowerCase() : e.key]; if (k && gb) { held &= ~k; gb.setKeys(held) } })
-addEventListener('blur', () => { held = 0; gb && gb.setKeys(0) })
-for (const b of $('pad').querySelectorAll('button')) {
-  b.onpointerdown = e => { e.preventDefault(); held |= +b.dataset.k; gb && gb.setKeys(held) }
-  b.onpointerup = b.onpointerleave = b.onpointercancel = () => { held &= ~b.dataset.k; gb && gb.setKeys(held) }
+$('stage').onpointerdown = e => {
+  if (!gb || e.button || from) return
+  if (!frozen) freeze(true)
+  stopCursor()
+  from = {id: e.pointerId, start: dot(e)}
+  try { $('stage').setPointerCapture(e.pointerId) } catch {}
 }
-addEventListener('pointerup', () => setTimeout(() => { const a = document.activeElement; if (a && a.type != 'text') a.blur() }))
+$('stage').onpointermove = e => {
+  if (from?.id === e.pointerId) preview(corners(from.start, dot(e)))
+}
+$('stage').onpointercancel = $('stage').onlostpointercapture = e => {
+  if (from?.id === e.pointerId) { from = null; outline() }
+}
+$('stage').onpointerup = e => {
+  if (from?.id !== e.pointerId) return
+  const {start} = from; from = null
+  pick(start, dot(e))
+}
+
+let cursor = null, anchor = null
+function stopCursor() {
+  if (!cursor) return
+  cursor = anchor = null; $('cursor').hidden = true; $('position').textContent = ''
+  $('stage').removeAttribute('aria-describedby')
+  outline()
+}
+function aim() {
+  const [x, y] = cursor, box = corners(anchor || cursor, cursor), [a, b, c, d] = box
+  preview(box)
+  const mark = $('cursor')
+  mark.hidden = false
+  mark.style.left = (x + .5) / W * 100 + '%'; mark.style.top = (y + .5) / H * 100 + '%'
+  mark.scrollIntoView({block: 'nearest'})
+  $('position').textContent = `X ${x}, Y ${y}. ` + (anchor ? `${c-a+1} by ${d-b+1} pixels. Set the second corner.` : 'Set the first corner.')
+}
+$('area').onclick = () => {
+  if (!frozen || from) return
+  cursor = [W / 2, H / 2]
+  $('stage').setAttribute('aria-describedby', 'areaHelp')
+  $('stage').focus(); aim()
+}
+$('stage').onblur = stopCursor
+$('stage').onkeydown = e => {
+  if (!cursor || e.altKey || e.metaKey || e.ctrlKey) return
+  const step = e.shiftKey ? 8 : 1
+  switch (e.key) {
+    case 'ArrowLeft': cursor[0] = Math.max(0, cursor[0] - step); break
+    case 'ArrowRight': cursor[0] = Math.min(W - 1, cursor[0] + step); break
+    case 'ArrowUp': cursor[1] = Math.max(0, cursor[1] - step); break
+    case 'ArrowDown': cursor[1] = Math.min(H - 1, cursor[1] + step); break
+    case 'Escape': e.preventDefault(); stopCursor(); $('area').focus(); return
+    case ' ':
+    case 'Enter': {
+      e.preventDefault()
+      if (e.repeat) return
+      if (!anchor) { anchor = [...cursor]; aim(); return }
+      const start = anchor, end = cursor; stopCursor(); pick(start, end)
+      const field = $('split').hidden || $('which').hidden ? 'kind' : 'which'
+      $(field).querySelector(':checked').focus()
+      return
+    }
+    default: return
+  }
+  e.preventDefault(); aim()
+}
+const KEYS = {ArrowRight: 1, ArrowLeft: 2, ArrowUp: 4, ArrowDown: 8, x: 16, z: 32, Backspace: 64, Enter: 128}
+const gameKey = e => KEYS[e.key.length === 1 ? e.key.toLowerCase() : e.key]
+const pointers = new Map()
+let selectOnRelease = false
+function mask() {
+  let keys = held
+  for (const k of pointers.values()) keys |= k
+  return keys
+}
+function clearKeys() {
+  selectOnRelease = false; held = tap = 0
+  pointers.clear(); gb && gb.setKeys(0)
+}
+addEventListener('keydown', e => {
+  if (e.key !== 'Shift') selectOnRelease = false
+  if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey || !gb) return
+  if (e.target.closest?.('a[href],button,select,input,textarea,summary')) {
+    if (e.key == 'Escape' && e.target.closest('button,input[type=radio],input[type=checkbox],input[type=range]')) $('stage').focus()
+    return
+  }
+  if (e.key == ' ') { e.preventDefault(); if (!e.repeat) freeze(!frozen); return }
+  if (e.key === 'Shift') { if (!e.repeat && !frozen) selectOnRelease = true; return }
+  const k = gameKey(e)
+  if (k) {
+    e.preventDefault()
+    if (!frozen && !e.repeat) { held |= k; gb.setKeys(mask()) }
+  }
+})
+addEventListener('keyup', e => {
+  if (e.key === 'Shift' && selectOnRelease) { tap |= 64; selectOnRelease = false }
+  const k = gameKey(e)
+  if (k && gb) { held &= ~k; gb.setKeys(mask()) }
+})
+addEventListener('focusin', () => { selectOnRelease = false })
+addEventListener('pointerdown', () => { selectOnRelease = false }, true)
+addEventListener('blur', clearKeys)
+for (const b of $('pad').querySelectorAll('button')) {
+  // Native keyboard activation has no corresponding pointerdown or pointerup.
+  b.onclick = e => { if (!e.pointerType && e.detail == 0 && gb && !frozen) tap |= +b.dataset.k }
+  b.onpointerdown = e => {
+    e.preventDefault()
+    if (gb && !frozen) { pointers.set(e.pointerId, +b.dataset.k); gb.setKeys(mask()) }
+  }
+  b.onpointerup = b.onpointerleave = b.onpointercancel = e => {
+    if (pointers.delete(e.pointerId) && gb) gb.setKeys(mask())
+  }
+}
+addEventListener('pointerup', () => setTimeout(() => { const a = document.activeElement; if (a && a.type != 'text' && !cursor) a.blur() }))
 let last = 0, owed = 0, shown = ''
 function run(now) {
   requestAnimationFrame(run)
   owed = Math.min(owed + (now - last) * .0597275, 4); last = now
   if (!gb || frozen || document.hidden) return
   let moved = false
-  while (owed >= 1) { gb.frame(); follow(); owed--; moved = true }
+  while (owed >= 1) {
+    if (tap) gb.setKeys(mask() | tap)
+    gb.frame()
+    if (tap) { tap = 0; gb.setKeys(mask()) }
+    follow(); owed--; moved = true
+  }
   if (moved) { look(); draw(); const t = String(table()); if (t != shown) { shown = t; whose(); ['r', 'g', 'b'].forEach((id, i) => slider(id, table()[128 + i])) } }
 }
 function open(bytes, name, keep) {
@@ -745,18 +916,19 @@ function open(bytes, name, keep) {
   if (gb) gb.free()
   gb = core({light: true}); gb.load(bytes, 1); base = null; marksWere = ''; seen.clear(); color = !!(bytes[0x143] & 0x80)
   rom = ''; for (let i = 0; i < bytes.length; i += 8192) rom += String.fromCharCode(...bytes.subarray(i, i + 8192))
-  held = 0; $('saved').textContent = ''
+  clearKeys(); $('saved').textContent = ''
   if (!keep) { edits = new Map(); splits = new Map(); past = []; dirty = false; $('undo').disabled = true }
   for (let i = 0; i < 260; i++) { gb.frame(); follow() } // past the start-up logo
-  freeze(false)
-  $('say').textContent = color ? '' : `${name} is not marked as a Game Boy Color game, so the light can\u2019t work. Build it with -Wm-yC (GBDK) or rgbfix -C (RGBDS).`
+  if (reducedMotion.matches) startStill()
+  else freeze(false)
+  if (!color) $('say').textContent = `${name} is not marked as a Game Boy Color game, so the light can\u2019t work. Build it with -Wm-yC (GBDK) or rgbfix -C (RGBDS).`
 }
 $('keepmarks').onclick = () => open(...waiting, true)
 $('dropmarks').onclick = () => open(...waiting, false)
 $('stay').onclick = () => { waiting = null; $('unsaved').hidden = true }
 addEventListener('beforeunload', e => { if (dirty) e.preventDefault() })
 $('rom').onchange = async e => { const f = e.target.files[0]; if (f) open(new Uint8Array(await f.arrayBuffer()), f.name); e.target.value = '' }
-$('sample').onclick = () => { open(Uint8Array.from(atob(GARDEN), c => c.charCodeAt(0)), 'The garden'); $('sample').blur() }
+$('sample').onclick = e => { open(Uint8Array.from(atob(GARDEN), c => c.charCodeAt(0)), 'The garden'); if (e?.detail > 0) $('sample').blur() }
 addEventListener('dragover', e => { e.preventDefault(); document.body.classList.add('drop') })
 addEventListener('dragleave', () => document.body.classList.remove('drop'))
 addEventListener('drop', async e => { e.preventDefault(); document.body.classList.remove('drop'); const f = e.dataTransfer.files[0]; if (f && core) open(new Uint8Array(await f.arrayBuffer()), f.name) })

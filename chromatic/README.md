@@ -1,12 +1,12 @@
 # Try the light on your Chromatic
 
-Real light on your own console, in about five minutes. Nothing is installed on the console, and the light is gone when the power is.
+The demo is designed to run from temporary memory. Read all five steps before starting.
 
 **Know this first:**
 
-- **It runs its own small demo for now.** Playing your cartridges comes next.
+- **This demo runs one built-in game.** Keep the cartridge slot empty. [Playing your own game over USB](../ROADMAP.md) is an idea under investigation.
 - **Games don't glow by themselves.** Each game has to say where its lights are.
-- **The light has run on one Chromatic so far,** ours, on 24 December 2026, the last time with exactly this file. Yours could be the second.
+- **We saw the glow on one Chromatic.** On 24 December 2026 we loaded `light-demo-12.fs` directly with openFPGALoader. An earlier script loaded an earlier demo. The current script has only been tried with stand-ins. [What we tested](../TESTED.md#has-it-run-on-a-real-chromatic)
 - **An AI made it,** and no chip engineer has checked it.
 - **It's unofficial.** ModRetro didn't make it and doesn't support it. You try it at your own risk.
 - **You need a Mac,** a USB cable that carries data, and one free tool, installed once: with [Homebrew](https://brew.sh), open Terminal and type `brew install openfpgaloader`.
@@ -15,7 +15,9 @@ Real light on your own console, in about five minutes. Nothing is installed on t
 
 ## Five steps
 
-**[Download lamplit-chromatic.zip](https://github.com/locke-explorations/lamplit/raw/0ca1b4f039373a43590ad24199df372d9fb854d1/chromatic/lamplit-chromatic.zip)** (0.7 MB) and open it.
+**[Download lamplit-chromatic.zip](https://github.com/locke-explorations/lamplit/raw/0ca1b4f039373a43590ad24199df372d9fb854d1/chromatic/lamplit-chromatic.zip)** (0.7 MB). Check the ZIP before opening it.
+
+In Terminal, type `shasum -a 256` and a space, drag the ZIP into the window and press Return. The first 64 characters should read `aab8031d3a4a9470e3ce007dd554e4762b4c0bbc4903210d9f1bc01efa947caa`. Open the ZIP only if they match.
 
 **1. Switch off, then remove the cartridge.** With one in, its game and its save may be lost.
 
@@ -37,9 +39,7 @@ Real light on your own console, in about five minutes. Nothing is installed on t
 
 <img src="steps/5.png" width="480" alt="The console, switched off, with the cable pulled out">
 
-The download link always gives the exact .zip that was checked, also when this project changes. To make sure, type `shasum -a 256` and a space, drag the .zip into the window and press Return. It has to say `aab8031d3a4a9470e3ce007dd554e4762b4c0bbc4903210d9f1bc01efa947caa`.
-
-It worked, or it didn't? Please [tell us](https://github.com/locke-explorations/lamplit/issues), with a photo if you can.
+You can [share your result](https://github.com/locke-explorations/lamplit/issues) in a public issue. A short description is enough. Omit names, serial numbers, private paths and raw reports. Crop any optional photo to show only the relevant part of the screen.
 
 **What you see** is one small game built into the chip: [one night by a lake](../scenes/lakeside-night/README.md), with the moon, fireflies, a pink sunrise and a burning meteor that breaks apart over the water. Left and right walk, up and down turn the hour, A stops, B runs the time fast. The console's own menu is off.
 
@@ -54,9 +54,9 @@ On 25 December 2026 it changed: it asks a stuck loader to stop before it ends it
 
 ## By hand, or without a Mac
 
-- **Linux:** the script runs there too, but nobody has tried it with a console. You may need a USB rule for device `33aa:0120`.
-- **Windows:** nobody has tried. The script doesn't run there.
-- **Any of them, in one minute:** [this test page](https://locke-explorations.github.io/lamplit/chromatic/usb-test.html) for Chrome and Edge only reads the name of the console's chip. Your result, good or bad, tells us if the demo can one day be loaded from a web page.
+- **Linux.** The trials use a simulated console. We have no recorded result with a physical console. A connection error alone cannot establish the cause. Leave access rules and drivers unchanged.
+- **Windows.** The shell script does not support Windows. We have no recorded result with a physical console.
+- **Browser detection.** The [test page](https://locke-explorations.github.io/lamplit/chromatic/usb-test.html) uses WebUSB in supported desktop browsers. A match means the browser received the expected chip ID response. Loading the demo is a separate operation. Sharing the local report is optional. Review it before copying.
 - You need [openFPGALoader](https://github.com/trabucayre/openFPGALoader), a version that knows the `gwu2x` cable. We used 1.2.0.
 
 1. Switch off, then remove the cartridge. Switch the console on and plug it in.
@@ -69,20 +69,18 @@ its own, so you couldn't count on ModRetro's updater afterwards.
 
 ## If it doesn't work
 
-- **The game runs but nothing glows:** hold Start and take a photo of the [squares](../chip/README.md#the-squares-on-the-screen). They show how far the light got.
+- **The game runs but nothing glows:** hold Start and check the [squares](../chip/README.md#the-squares-on-the-screen). They show how far the light got.
 - **Garbled screen, or black for more than ten seconds:** go back to normal, step 5. Please don't keep trying.
-- **The demo is still there after step 5:** the cable was still in. Do the step again.
+- **The demo is still there after step 5:** the USB cable can keep it powered. If the demo persists with the cable unplugged, stop and leave the cartridge slot empty.
 - **"I can't find the console":** some USB cables only charge. Try another one, and check that the console is on.
-- **You wrote it to permanent memory by mistake:** ModRetro publishes [its own chip file and the command to write it back](https://github.com/ModRetro/oss-chromatic-console-fpga). A
-  separate chip handles that connection, so it should work whatever is installed. Nobody here has had to try it.
+- **You wrote it to permanent memory by mistake:** ModRetro publishes [its own chip file and the command to write it back](https://github.com/ModRetro/oss-chromatic-console-fpga). We have not tested recovery after a permanent write.
 
 ## What was checked, and what we don't know
 
 Claude, an AI, checked the finished file twice, the second time in a review kept apart from the work that built it. It is the [first file that glowed](../chip/README.md#how-the-file-was-built) with another game inside: only the start contents of the game's memory differ, no setting and no wire. No engineer has reviewed it, and nothing was measured on
 the console's pins.
 
-**In the finished file, or in a simulation of the finished chip.** That simulation was made with the first file. It covers only the start, up to 0.15 seconds, before the game inside begins. The running game was
-simulated from the source: one whole loop, in fast motion and at its own pace, 3,782 pictures, 0 with a wrong pixel. Then it was watched on the console.
+**Two different simulations.** The finished-chip simulation used the first working file and covered up to 0.15 seconds of startup, before the game began. For the 30-second demo, [four overlapping runs from source](../chip/sim/runs/README.md) covered startup, accelerated play and sections at normal speed. All 3,782 checked pictures matched the reference model. The owner also watched the demo on the console.
 
 - It can drive 82 pins. In ModRetro's own published source (v18.14) each of them goes the same way, an output there too or two-way in both. None of them belongs to the flash memory. This compares directions, not drive strength.
 - The demo logic keeps cartridge power and shifter enable off after reset, whatever the game inside does: in the finished layout both lines are fixed at 0. That doesn't make the slot dead: we don't know how an older board powers it, and some pins are held low, not floating. So the cartridge has to be out.

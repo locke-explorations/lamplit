@@ -2,8 +2,8 @@
 
 Give your Game Boy Color game real light. You say which colors shine and which block light. A console with the light
 part does the rest: the light spreads, mixes and casts soft shadows, for one lamp or a hundred. It costs your game
-about 300 bytes of ROM, no working memory and next to no processor time. On every other Game Boy Color, the same
-cartridge plays as it always did.
+about 300 bytes of ROM, no working memory and next to no processor time. On an ordinary Game Boy Color, the game
+is designed to keep its usual appearance. We have no test result on Nintendo hardware.
 
 You don't need a special console to start. [The light editor](https://locke-explorations.github.io/lamplit/kit/editor.html), `editor.html` in this folder, has the light part inside and shows what it would draw.
 On a real console, the light part is a change to the chip of the ModRetro Chromatic. It has run on
@@ -21,13 +21,14 @@ Your game has to be marked as a Game Boy Color game: `-Wm-yC` for GBDK's `lcc`, 
 
 ## Your first lamp
 
-1. **Open [the light editor](https://locke-explorations.github.io/lamplit/kit/editor.html), then open your game's `.gbc` file in it.** Play to a scene with a lamp and freeze the picture.
+1. **Open [the light editor](https://locke-explorations.github.io/lamplit/kit/editor.html), then open your game's `.gbc` file in it.** With reduced motion turned on, choose **Play on** to start. If you start with the keyboard, press **Escape** on that button to send keys to the game. Find a lamp and choose **Freeze the picture**.
    Everything is dark, because nothing shines yet.
 2. **Click the lamp.** If other things are outlined too, they share its color: choose "Only this object". Then choose "Gives light".
 3. **Click a wall and choose "Blocks light".** Now the walls cast shadows. The wall's other colors come along by themselves.
 4. **Click your text box or status bar, if you have one, and choose "Always plain".** It keeps its own colors, day and night.
-   If the outline shows that it shares colors with the scene, drag a box around it instead, and choose "Only this area" first.
-   **More lamps further on?** Press "Play on", walk there, freeze again and mark those too. One table holds the whole scene.
+   If the outline includes other objects, drag a box around the text and choose **Only this area** when available.
+   With the keyboard, choose **Select area** while the picture is frozen. Move with the arrow keys. Hold Shift to move eight pixels at a time. Press Enter at each corner. Escape cancels the box. Use the arrow keys to choose a scope when one is offered.
+   **More lamps further on?** Choose **Play on**. If you used the keyboard, press **Escape** before walking. Freeze again and mark the other lamps. One table holds the whole scene.
 5. **Choose GBDK or RGBDS and press "Save my_light".** Move the saved file next to your source files.
 6. **Copy the code there too:** `light.c` and `light.h` for GBDK, `light.asm` and `light.inc` for RGBDS.
 7. **Add the lines the editor shows you.** It has three boxes, one for each place they go. The first two look like this.

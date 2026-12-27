@@ -1,7 +1,8 @@
-# Glow scenes for any Game Boy Color
+# Glow scenes for any Game Boy Color?
 
-You hang lamps in a drawing, and the player can switch, dim and mix them while the game runs. It's made for an ordinary Game Boy Color, with no modified console and no
-extra chip. A computer works the light out ahead of time, and the cartridge shows it with ordinary tiles and colors.
+The maker targets ordinary Game Boy Color hardware. We have tested its cartridges in emulators and simulation. We still need results from a Nintendo Game Boy Color.
+
+Hang lamps in a drawing and let the player switch, dim and mix them. A computer works out the light ahead of time. The cartridge displays it with ordinary tiles and colors.
 
 It builds on **hi-color**, a trick Game Boy developers have used since about 1999. The picture stands still: this is for title screens, rooms and story scenes, not for
 scrolling maps.
@@ -11,10 +12,12 @@ scrolling maps.
 ## Make a cartridge, nothing to install
 
 1. [Open the scene maker](https://locke-explorations.github.io/lamplit/maker.html) in a browser. It's one page, `maker.html` in this project, and a downloaded copy works offline on a computer.
-2. Press **Make the cartridge**. The example scene is already loaded, so you get a working cartridge before you change anything. It takes about 10 seconds on a PC.
-3. Now your own: **Open a picture**, tap it to hang up to 4 lamps, drag them, set how dark the night is, and mark what stops light. If there is water in it, press **Tap the water**, tap it, and it gets real waves.
+2. Press **Make the cartridge** to try the example. When the build finishes, the scene starts playing. With reduced motion on, you get a still picture under **On the console**. Choose **Play it** to start the scene. On narrow screens, use **Go to preview** to see the result and **Go to save options** to return.
+3. To make your own scene, choose **Open a picture**. Tap to hang up to four lamps and drag them into place. Set the darkness and mark what stops the light. Choose **Tap the water** and tap a pond to add waves. After an edit, press **Make the cartridge** again.
 4. **Play it** runs the cartridge in the page. **Save the cartridge** gives you a `.gbc` file for an emulator or a rewritable cartridge.
-   Writing it to a cartridge replaces the game on it, and may erase its save.
+   Writing it to a cartridge replaces the game on it and may erase its save.
+
+**Draw with a keyboard.** Press Enter on **Draw a wall**. Use the arrow keys to move the square. Press Enter to lower the brush, draw with the arrows and press Enter again to lift it. With **Tap the water**, press Enter once on the pond. Escape returns to the tool and keeps the edit. Use **Undo** to take it back.
 
 In the cartridge: left and right walk, A lights or puts out the nearest lamp, B all of them. In a scene without a walker, hold left or right to get to another lamp.
 
