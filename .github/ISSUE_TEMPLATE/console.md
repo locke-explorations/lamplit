@@ -1,12 +1,16 @@
 ---
-name: I tried it on a console
+name: Console, emulator or browser test
 about: Whether it worked or not. Both help
 ---
 
-**Console:** (ModRetro Chromatic, Game Boy Color, Game Boy Advance, Analogue Pocket, ...)
+This report is public. Follow the safety instructions in the guide. Leave out serial numbers, personal photos, save files and private paths.
 
-**What I ran:** (the demo for the Chromatic, or the name of the cartridge file)
+**Console or emulator** (model, version and operating system if relevant)
 
-**How:** (for the Chromatic demo: Mac, Linux or Windows. For a cartridge: which rewritable cartridge)
+**What I ran** (release or commit, file name and optional checksum)
 
-**What I saw:** (a photo or a video helps a lot)
+**How I ran it** (for example the built-in demo, a rewritable cartridge or a browser)
+
+**What I expected**
+
+**What I saw** (optional cropped photo with no identifying details)
