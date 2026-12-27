@@ -9,7 +9,7 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
 <noscript><style>
 body{overflow-wrap:anywhere}
-main>ol,#look,#messages,.needs-script{display:none}
+#messages,.needs-script{display:none}
 main>noscript{display:block}
 </style></noscript>
 <style>
@@ -31,6 +31,7 @@ summary{cursor:pointer}[hidden]{display:none!important}
 <p>The test does not load the demo or program the console. A match tells us that detection worked on this setup. We have tested the page with simulated devices.</p>
 
 <noscript>This test needs JavaScript and a browser with WebUSB. You can still <a href="https://github.com/locke-explorations/lamplit/blob/main/chromatic/README.md">read the Chromatic guide</a>.</noscript>
+<div id="setup" hidden>
 <ol>
 <li>Use Chrome or Edge on a computer.</li>
 <li>Switch the console off and take the cartridge out. This test doesn't touch cartridges, it's only to be safe.</li>
@@ -38,6 +39,7 @@ summary{cursor:pointer}[hidden]{display:none!important}
 <li>Press the button below. Choose your console only if you recognize it. You can cancel the browser prompt.</li>
 </ol>
 <p><button id="look" disabled>Look for my Chromatic</button></p>
+</div>
 <div id="said" role="status"></div>
 <div id="after" hidden>
 <h2>Your local report</h2>
@@ -131,7 +133,10 @@ async function look() {
     else $('look').disabled = false;
   }
 }
-if (navigator.usb) { $('look').onclick = look; $('look').disabled = false; }
+if (typeof navigator.usb?.requestDevice === 'function') {
+  $('look').onclick = look; $('look').disabled = false;
+  $('setup').hidden = false;
+}
 else { $('look').disabled = true; say("This browser can't talk to USB devices.", window.isSecureContext ? 'You can stop here. Some desktop versions of Chrome and Edge offer WebUSB.' : 'The page has to come from an address that starts with https.'); }
 $('copy').onclick = async () => { try { await navigator.clipboard.writeText($('report').textContent); $('copied').textContent = 'Copied.'; } catch { getSelection().selectAllChildren($('report')); $('copied').textContent = 'Selected. Copy it with your keyboard.'; } };
 </script>

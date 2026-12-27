@@ -11,7 +11,8 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  # A manual check must not cancel a push check on the same commit.
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -21,8 +22,13 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # The download check verifies an older revision named in the guide.
+          fetch-depth: 0
       - name: Checksums, links, copies, license lines, scripts
         run: python3 tools/check_repo.py
+      - name: Starter ZIP and Chromatic package checks with test data
+        run: python3 tools/test_packaging.py
       - name: Every file has a license
         run: pipx run reuse==6.3.0 lint
       - name: The words in the Chromatic script and its guide agree
@@ -51,6 +57,8 @@ jobs:
         run: node baked/page/test.js
       - name: Fingers on the player's buttons
         run: node emulator/web/test.js
+      - name: Keyboard and pointer controls in the light editor
+        run: node kit/editor/test.js
       - name: The page that looks for a Chromatic, with a pretend one
         run: node chromatic/test/usb_page.js
 
