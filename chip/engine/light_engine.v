@@ -265,7 +265,7 @@ module light_pixel(
   // one small memory holds the two sets of 64 material bytes, the cell sums and the finished row of cells
   reg [7:0] amb[0:2]; reg ctl,two; reg mw; reg [6:0] mwa; reg [7:0] mwd; wire mtake; wire rmisc=reg_we&&reg_a[7:6]==2'b11;
   always @(posedge clk) begin if(reg_we&&(reg_a[7]^reg_a[6])) begin mw<=1; mwa<=reg_a[6:0]; mwd<=reg_d; end else if(mtake||rst) mw<=0; if(rst) {two,ctl}<=0; else if(rmisc&&reg_a[5:0]==6'd3) {two,ctl}<=reg_d[1:0];
-    if(rmisc&&reg_a[5:0]==6'd0) amb[0]<=reg_d; if(rmisc&&reg_a[5:0]==6'd1) amb[1]<=reg_d; if(rmisc&&reg_a[5:0]==6'd2) amb[2]<=reg_d; end
+    if(rst) begin amb[0]<=0; amb[1]<=0; amb[2]<=0; end else begin if(rmisc&&reg_a[5:0]==6'd0) amb[0]<=reg_d; if(rmisc&&reg_a[5:0]==6'd1) amb[1]<=reg_d; if(rmisc&&reg_a[5:0]==6'd2) amb[2]<=reg_d; end end
   assign on=ctl;
   reg [7:0] x,y; reg [18:0] ph; reg [14:0] c; reg [6:0] tag; reg [7:0] m; reg plain; reg [7:0] nx,ny; // ph: one-hot step of this pixel. plain: mark 0F, own colors, no light given, blocked or received
   // rows of light: which of three slots holds the row above, this row, the row below

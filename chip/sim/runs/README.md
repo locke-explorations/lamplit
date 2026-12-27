@@ -1,7 +1,9 @@
 # The simulated runs
 
 Recorded on 24 December 2026 with [`run.sh`](../run.sh): the Game Boy core of ChromatiX 81ce565 with `../../patch/` applied, simulated in Verilator.
-This is simulation, with a memory chip that always answers. The patch is the one the file that glowed on a real Chromatic was built from.
+This is simulation, with a memory chip that always answers. The patch is the one the file that glowed on a real Chromatic was built from, [as it was in Lamplit 1.0](https://github.com/locke-explorations/lamplit/tree/v1.0/chip/patch).
+
+**The source has changed since, for the next chip file.** The first two cartridges were run again with the changed source on 25 December 2026: the first 324 of the 326 recorded pictures and the first 254 of 256, every one the same as the recorded one, bit for bit. The other runs weren't repeated yet.
 
 | Cartridge | Checked against the exact model, `../../engine/uc.h` | Compared with the emulator |
 |---|---|---|
@@ -53,7 +55,7 @@ dae3148775cab149b46e922595bdeff2304326a3a870da57ddbb92a82e8b3e3b  scenes/test-ga
 1fedc46e4546bb660638984f365fa416d1e07ef9a4068c4e052b161f2973b263  kit/example/rgbds/garden.gbc
 01a19efc2617bc70315b3cec025f7246ae3cffbef9af7af7962177d953cdef33  scenes/lakeside/lakeside.gbc
 f849cfd4b83b364f251543c2d855f703b5b245847909376afd3e4f3e10b1bf45  scenes/lakeside-day/lakeside.gbc
-aa6bdcae2554ecc0086148c88b3d91d4eabc7dcf84995782ec466b7933106bd0  chromatix-81ce565-light.patch
+aa6bdcae2554ecc0086148c88b3d91d4eabc7dcf84995782ec466b7933106bd0  chromatix-81ce565-light.patch, as in Lamplit 1.0
 3bc35d343454d8bda09435879609e2c06c9a7df59b0eedcf73f199f0e55a8445  chip_glow.bin
 19ff36372bab93cefe395fffa951aa3eaa767fccebd16d5d4ac68a9fec31da37  chip_garden.bin
 ```
