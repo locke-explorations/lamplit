@@ -83,16 +83,36 @@ def new_files(patch): # the files a patch brings along, whole
         if '\nnew file mode ' not in part.split('\n@@')[0]: continue
         out[re.match(r'a/\S+ b/(\S+)', part)[1]] = [l[1:] for l in part.split('\n') if l.startswith('+') and not l.startswith('+++ ')]
     return out
-def pinned(): # the Chromatic download names one commit and one checksum, so that nobody gets a file that wasn't checked
-    f = 'chromatic/README.md'; zip_ = 'chromatic/lamplit-chromatic.zip'; links = re.findall(re.escape(HUB) + r'raw/([^/\s)]+)/' + re.escape(zip_), text(f)); n = 0
-    if not links: bad(f'{f}: no download link')
-    if f'`{sha(zip_)}`' not in text(f): bad(f'{f}: the checksum in it is not the one of {zip_}. After a new check, put the new commit into the link and the new checksum below it')
-    for c in links:
-        n += 1
-        if not re.fullmatch('[0-9a-f]{40}|v[0-9.]+', c): bad(f'{f}: the download has to name one commit or one release, not "{c}"'); continue
-        old = subprocess.run(['git', 'show', f'{c}:{zip_}'], cwd=top, capture_output=True) # GitHub's own checks have only the newest commit, there this part is left out
-        if old.returncode == 0 and hashlib.sha256(old.stdout).hexdigest() != sha(zip_): bad(f'{f}: the download link gives another file than {zip_}')
-    return f'{n} pinned download'
+def pinned(): # Treat the published Chromatic ZIP as a single commit-pinned download.
+    f = 'chromatic/README.md'
+    zip_ = 'chromatic/lamplit-chromatic.zip'
+    guide = text(f)
+    wanted = sha(zip_)
+    if f'`{wanted}`' not in guide:
+        bad(f'{f}: put the checked SHA-256 of {zip_} in the guide')
+    # The guide uses a direct Markdown download link. Check the whole destination.
+    links = re.findall(r'\[([^\]\n]*)\]\(([^)\n]*)\)', guide)
+    downloads = [url for label, url in links if 'lamplit-chromatic.zip' in (label + ' ' + url).lower()]
+    if len(downloads) != 1:
+        bad(f'{f}: expected one direct link to {zip_}')
+        return '0 pinned downloads'
+    pin = re.fullmatch(re.escape(HUB + 'raw/') + r'([0-9a-f]{40})/' + re.escape(zip_), downloads[0])
+    if not pin:
+        bad(f'{f}: use the full commit ID and exact path for the download')
+        return '0 pinned downloads'
+    commit = pin[1]
+    kind = subprocess.run(['git', 'cat-file', '-t', commit], cwd=top, capture_output=True)
+    if kind.returncode != 0 or kind.stdout != b'commit\n':
+        bad(f'{f}: expected a commit at {commit}. Check the available Git history.')
+        return '0 pinned downloads'
+    old = subprocess.run(['git', 'cat-file', 'blob', f'{commit}:{zip_}'], cwd=top, capture_output=True)
+    if old.returncode != 0:
+        bad(f'{f}: cannot read {zip_} at {commit}')
+        return '0 pinned downloads'
+    if hashlib.sha256(old.stdout).hexdigest() != wanted:
+        bad(f'{f}: the download link gives another file than {zip_}')
+        return '0 pinned downloads'
+    return '1 pinned download'
 
 def patches():
     head = lambda lines: [l for l in lines if not re.match(r'(//|/\*|#) ?(SPDX-License-Identifier|Copyright \(C\) 2026 locke)', l)]; n = 0
@@ -101,9 +121,18 @@ def patches():
         for name in names.split():
             n += 1; same = head(inside.get(name, [])) == head(text(folder + name).splitlines())
             if not same: bad(f'{patch}: {name} in it is not {folder}{name}')
-    said = next(l for l in text('chip/sim/runs/README.md').splitlines() if 'patch' in l and re.search(r'\b[0-9a-f]{64}\b', l))
-    if not said.endswith('as in Lamplit 1.0') and said.split()[0] != sha('chip/patch/chromatix-81ce565-light.patch'): bad('chip/patch: not the patch that the runs in chip/sim/runs were made with')
+    # The records cover the v1.0 patch at de05e793c9ecd0f46717f0accc92e4f6b3c04ebe.
+    # The current patch has its own source comparisons above.
+    check_recorded_patch(text('chip/sim/runs/README.md'))
     return f'{n} files inside patches'
+
+def check_recorded_patch(notes):
+    digest = 'aa6bdcae2554ecc0086148c88b3d91d4eabc7dcf84995782ec466b7933106bd0'
+    record = digest + '  chromatix-81ce565-light.patch, as in Lamplit 1.0'
+    blocks = re.findall(r'^SHA-256:[ \t]*\n\n```\n([^`]+)\n```$', notes, re.M)
+    rows = [line for block in blocks for line in block.splitlines() if '.patch' in line.lower()]
+    if len(blocks) != 1 or rows != [record]:
+        bad('chip/sim/runs: expected the one recorded patch and SHA-256 for Lamplit 1.0')
 
 def packed():
     names = {}; n = 0
