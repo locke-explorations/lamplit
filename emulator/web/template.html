@@ -110,7 +110,7 @@ body:fullscreen #stage{min-width:0;width:min(100%,111.11cqh)}
     <button id="cut" role="slider" aria-label="How much of the picture without the light to show" aria-valuemin="0" aria-valuemax="100" aria-valuenow="50" aria-valuetext="50% without the light"></button>
     <span id="startup" role="status"></span>
   </div>
-  <p id="say" role="status">Starting…</p>
+  <p id="say" role="status"><span id="message">Starting…</span><span id="pending"></span></p>
   <div id="pad" aria-label="Touch controls">
     <div id="cross"><button data-k="4" aria-label="Up">▲</button><button data-k="2" aria-label="Left">◀</button><button data-k="1" aria-label="Right">▶</button><button data-k="8" aria-label="Down">▼</button></div>
     <div id="right"><div id="ab"><button data-k="32">B</button><button data-k="16">A</button></div>
@@ -165,22 +165,59 @@ small.onchange = place; place()
 const unpack = async text => new Uint8Array(await new Response(new Blob([bytes(text)]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer())
 /* the larger scenes are files of their own in play/, and each of them calls scene(). A page that was downloaded without that folder gets them from the web */
 const ready = createLightCore().then(c => { core = c })
-const parts = {}
-self.scene = (id, data) => { parts[id] = data }
-const script = src => new Promise((done, failed) => { const s = document.createElement('script'); s.src = src; s.onload = done; s.onerror = failed; document.head.append(s) })
-const bring = g => script(`play/${g.id}.js`).catch(e => { if (location.protocol != 'file:') throw e; return script(`https://locke-explorations.github.io/lamplit/play/${g.id}.js`) })
+const parts = {}, latest = {}
+// A slow script can still run after a retry. Only the newest one may fill the cache.
+self.scene = (id, data) => { if (document.currentScript === latest[id]) parts[id] = data }
+async function bring({id}, n) {
+  // A distinct URL keeps the browser from joining a retry to a stalled transfer.
+  const path = `play/${id}.js` + (latest[id] ? `?retry=${n}` : '')
+  const script = src => new Promise((done, failed) => {
+    const s = document.createElement('script')
+    latest[id] = s
+    s.src = src; s.onload = done; s.onerror = failed; document.head.append(s)
+  })
+  try { await script(path) } catch (e) {
+    if (location.protocol != 'file:' || e.target !== latest[id]) throw e
+    await script(`https://locke-explorations.github.io/lamplit/${path}`)
+  }
+}
 let choices = 0, asked = 0 // every choice gets a number, and asked is the newest one that can be played: a scene, or a file once it turned out to be a game
 function syncPicker() {
   const pick = $('pick')
   if (game) pick.querySelector('option[value=""]')?.remove() // The prompt is only needed until the first scene starts.
   pick.value = !game ? '' : game.own ? 'own' : find(game.id)
 }
+// Keep recovery separate from other notices and leave an open picker alone.
+let dismiss, decoding
+function waitForScene(i) {
+  const g = GAMES[i], pending = $('pending'), retry = document.createElement('button')
+  say('')
+  pending.textContent = `Getting ${g.name}, ${g.mb} MB…`
+  retry.textContent = 'Retry'
+  retry.setAttribute('aria-label', `Retry ${g.name}`)
+  retry.onclick = e => { afterClick(e); choose(i) }
+  const reminder = setTimeout(() => {
+    const active = game ? `${game.own ? 'Your game' : game.name} is still open. ` : ''
+    pending.replaceChildren(`Still getting ${g.name}. ${active}You can wait or choose another scene. `, retry)
+  }, 30000)
+  dismiss = () => {
+    clearTimeout(reminder)
+    if (document.activeElement === retry) {
+      const control = small.matches ? $('pick') : $('g-' + i)
+      control.focus()
+    }
+    pending.replaceChildren()
+    dismiss = null
+  }
+}
 async function open(i) {
+  dismiss?.()
   const g = GAMES[i], n = asked = ++choices
   if (!g.rom && !parts[g.id]) {
-    say(`Getting ${g.name}, ${g.mb} MB…`)
+    waitForScene(i)
     try {
-      await bring(g)
+      await bring(g, n)
+      if (n != asked) return
       if (!parts[g.id]) throw new Error('Scene did not register')
     } catch {
       if (n == asked) {
@@ -188,14 +225,19 @@ async function open(i) {
         say(`${g.name} didn’t arrive. Pick it again to retry or choose another scene.`)
       }
       return
-    }
+    } finally { if (n == asked) dismiss?.() }
   }
-  const {rom, table, state} = g.rom ? g : parts[g.id], game = await unpack(rom)
-  if (n == asked) start({...g, rom: game, table: table && bytes(table), state: state && bytes(state)})
+  const {rom, table, state} = g.rom ? g : parts[g.id]
+  decoding = n
+  try {
+    const data = await unpack(rom)
+    if (n == asked) start({...g, rom: data, table: table && bytes(table), state: state && bytes(state)})
+  } finally { if (n == decoding) decoding = null }
 }
 /* every scene has its own address, such as play.html#turning-island, to link to it */
 const find = id => GAMES.findIndex(g => g.id == id), named = () => { const i = find(location.hash.slice(1)); return i < 0 ? find('lakeside-night') : i } // without a name: one of the small ones inside this file
-function choose(i) { try { history.replaceState(null, '', '#' + GAMES[i].id) } catch {} return open(i) }
+function link(g) { try { history.replaceState(null, '', g.own ? location.href.split('#')[0] : '#' + g.id) } catch {} }
+function choose(i) { link(GAMES[i]); return open(i) }
 addEventListener('hashchange', () => open(named()))
 // A pointer click gives keys back to the game. Keyboard users stay on the control.
 function afterClick(e) { if (e.detail > 0) e.currentTarget.blur() }
@@ -219,6 +261,7 @@ function applyMotionPreference(g) {
 }
 reduceMotion.onchange = () => { if (reduceMotion.matches && lit && !paused) applyMotionPreference(game) }
 function start(g) {
+  dismiss?.()
   silence()
   painted = false; relit = false
   // Both canvases must belong to the new scene, even if Pause comes before its first frame.
@@ -244,7 +287,7 @@ function start(g) {
   if ($('full')) $('full').disabled = false
   colors(); say(paused && g.own ? playHint : g.say || '')
 }
-const say = text => { $('say').innerHTML = ''; if (typeof text == 'string') $('say').textContent = text; else $('say').append(...text) }
+const say = text => { $('message').textContent = text + (text && $('pending').textContent ? ' ' : '') }
 
 async function take(files) {
   const n = ++choices
@@ -473,7 +516,13 @@ $('pause').onclick = e => {
   if (paused && !painted) $('startup').textContent = 'Startup paused'
   if (!paused && document.fullscreenElement) stage.focus({preventScroll:true})
 }
-$('again').onclick = e => { if (game) start(game); afterClick(e) }
+$('again').onclick = e => {
+  if (game) {
+    if (dismiss || decoding === asked) { asked = ++choices; link(game) } // Restart keeps the game on screen.
+    start(game)
+  }
+  afterClick(e)
+}
 $('sound').onclick = async e => {
   const btn = $('sound'), on = btn.getAttribute('aria-pressed') != 'true', req = ++soundReq
   afterClick(e)

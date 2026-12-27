@@ -61,6 +61,26 @@ const tests = {
     await p.click('#make'); await p.waitForTimeout(700); is(await p.isDisabled('#make'), 'the button works twice'); await tap(p, 20, 60); await p.waitForFunction(() => document.getElementById('bar').hidden, null, { timeout: 5000 });
     is(!await p.evaluate(() => maker.made), 'the old cartridge counts as the new one'); is(/changed/.test(await say(p)), 'nobody is told'); is(await p.isEnabled('#make'), 'the button stays off'); await p.click('#undo'); return 'stops and says so';
   },
+  async 'Undo before a build without a worker'(p, is) {
+    const first = await scene(p);
+    await p.locator('.spot').first().press('ArrowRight');
+    is(await scene(p) !== first, 'the lamp did not move');
+    await p.evaluate(() => {
+      // Hold the fallback delay until Undo, however long the key takes.
+      const { Worker, setTimeout } = self;
+      self.Worker = undefined;
+      self.setTimeout = resume => { self.Worker = Worker; self.setTimeout = setTimeout; self.resumeBuild = resume; };
+      document.getElementById('make').click();
+    });
+    await p.waitForFunction(() => self.resumeBuild && !document.getElementById('bar').hidden, null, { timeout: 5000 });
+    await p.keyboard.press('Control+z');
+    await p.evaluate(() => self.resumeBuild());
+    await p.waitForFunction(() => document.getElementById('bar').hidden, null, { timeout: 5000 });
+    is(await scene(p) === first, 'Undo lost the earlier scene');
+    is(await p.evaluate(() => !maker.made && !maker.gb && document.getElementById('done').hidden), 'the old cartridge can be saved or played');
+    is(await p.isEnabled('#make') && /changed/.test(await say(p)), 'no way to try again or no explanation');
+    return 'only the restored scene remains';
+  },
   async 'lanterns: cartridge, undo after it, .zip and back'(p, is) {
     await make(p); const a = sha(await rom(p)), was = await scene(p); fs.writeFileSync(path.join(out, 'lanterns.gbc'), await rom(p)); await p.click('#t-console'); await p.click('#t-play'); await p.click('[data-w=on]'); is(!await p.evaluate(() => maker.made), 'kept a cartridge that is out of date'); await p.click('#undo'); is(sha(await rom(p)) === a, 'Undo gives the cartridge back'); await p.click('#t-play');
     const file = await save(p, '#files'); for (const f of [file, repack(file)]) { await p.click('#example2'); await p.waitForFunction(() => maker.state.lake > 40); await p.setInputFiles('#art', f); await p.waitForFunction(() => !(maker.state.lake > 40), null, { timeout: 5000 }).catch(() => {}); is(await scene(p) === was, `${path.basename(f)} opens as another scene`); }
@@ -229,12 +249,17 @@ const tests = {
   },
 };
 (async () => {
+  const names = Object.keys(tests).filter(n => !process.env.ONLY || n.includes(process.env.ONLY));
+  if (process.env.ONLY && !names.length) {
+    console.error('No Maker tests match ONLY. Check the spelling and capitalization.');
+    process.exit(1);
+  }
   const b = await playwright[kind].launch({ args: kind === 'chromium' ? ['--no-sandbox'] : [] }); let bad = 0;
   const one = async name => {
     const c = await b.newContext({ acceptDownloads: true, viewport: { width: 1200, height: 900 } }), faults = []; await c.route(/^https?:/, r => r.abort()); const p = await c.newPage(); p.on('pageerror', e => faults.push('error in the page: ' + e.message));
     let note = ''; try { await p.goto('file://' + page0); await p.waitForFunction(() => self.maker?.state); note = await tests[name](p, (ok, what) => { if (!ok) faults.push(what); }); } catch (e) { faults.push(e.message.split('\n')[0]); }
     if (faults.length) bad++; console.log(`${faults.length ? 'WRONG' : 'ok   '} ${name}: ${faults.length ? faults.join('; ') : note}`); await c.close();
   };
-  const names = Object.keys(tests).filter(n => !process.env.ONLY || n.includes(process.env.ONLY)), run = async () => { while (names.length) await one(names.shift()); };
+  const run = async () => { while (names.length) await one(names.shift()); };
   await Promise.all(Array.from({ length: 3 }, run)); await b.close(); console.log(bad ? `${bad} WRONG` : 'all right'); process.exit(bad ? 1 : 0);
 })();

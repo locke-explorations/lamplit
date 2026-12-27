@@ -46,6 +46,7 @@ button,.file{min-height:44px;padding:8px 16px;border:1px solid var(--line);borde
 button:hover,.file:hover{border-color:var(--ink)}
 button.main,.file.main{background:var(--hat);border-color:var(--hat);color:var(--hatink)}
 button:disabled{opacity:.45;cursor:default}
+#undo[aria-disabled=true]{color:var(--soft);cursor:default}
 :focus-visible,.file:focus-within{outline:3px solid var(--ink);outline-offset:2px}
 .file input{position:absolute;opacity:0;width:1px;height:1px}
 .pick{display:inline-flex;border:1px solid var(--line);border-radius:6px;overflow:hidden}
@@ -230,7 +231,15 @@ const seen = new Map()                        // what the game had there when yo
 const edit = (at, v) => { edits.set(at, v); seen.set(at, gb.getTable()[at]) }
 /* a color is its label: palette*4 + color, +32 for a sprite, +64 in the second set. Its place in the table: */
 const place = label => label & SPLIT ? label & 63 : 64 + label
-const remember = () => { dirty = true; past.push([new Map(edits), new Map(splits), selected, clicked && {...clicked}]); if (past.length > 200) past.shift(); $('undo').disabled = false }
+// Keep a final keyboard Undo focused until the user moves on. Otherwise Space starts the game.
+function updateUndo(keyboard = false) {
+  const button = $('undo'), stay = !past.length && keyboard && document.activeElement === button
+  button.disabled = !past.length && !stay
+  if (stay) button.setAttribute('aria-disabled', 'true')
+  else button.removeAttribute('aria-disabled')
+}
+$('undo').onblur = () => updateUndo()
+const remember = () => { dirty = true; past.push([new Map(edits), new Map(splits), selected, clicked && {...clicked}]); if (past.length > 200) past.shift(); updateUndo() }
 
 /* ---- which tile or sprite made a pixel */
 function scene() {
@@ -610,9 +619,9 @@ Object.assign($('glow'), drag(v => put(v << 4 | table()[place(selected)] & 15)))
 Object.assign($('block'), drag(v => put(table()[place(selected)] & 240 | v)));
 ['r', 'g', 'b'].forEach((id, i) => Object.assign($(id), drag(v => edit(128 + i, v))))
 $('moods').onclick = e => { const m = e.target.dataset.m; if (!gb || !m) return; remember(); quiet(); m.split(',').forEach((v, i) => edit(128 + i, +v)); refresh() }
-$('undo').onclick = () => {
+$('undo').onclick = e => {
   const p = past.pop(); if (!p) return
-  const same = frozen && clicked && p[3] && clicked.key == p[3].key; [edits, splits] = p; $('undo').disabled = !past.length; dirty = edits.size > 0 || splits.size > 0; hush = 0
+  const same = frozen && clicked && p[3] && clicked.key == p[3].key; [edits, splits] = p; updateUndo(e.detail === 0); dirty = edits.size > 0 || splits.size > 0; hush = 0
   if (same) [, , selected, clicked] = p
   look()
   if (!same && clicked) { if (selected & SPLIT && !isSplit(clicked) && !(clicked.attribute & 16)) selected &= ~SPLIT; clicked.marks = rowOf(selected) }
@@ -786,7 +795,11 @@ for (const b of $('pad').querySelectorAll('button')) {
     if (pointers.delete(e.pointerId) && gb) gb.setKeys(mask())
   }
 }
-addEventListener('pointerup', () => setTimeout(() => { const a = document.activeElement; if (a && a.type != 'text' && !cursor) a.blur() }))
+addEventListener('pointerup', () => {
+  // Give keys back to the game after a click, but leave newer keyboard focus alone.
+  const a = document.activeElement
+  setTimeout(() => { if (a && a === document.activeElement && a.type != 'text' && !cursor) a.blur() })
+})
 let last = 0, owed = 0, shown = ''
 function run(now) {
   requestAnimationFrame(run)
@@ -813,7 +826,7 @@ function open(bytes, name, keep) {
   gb = core({light: true}); gb.load(bytes, 1); base = null; marksWere = ''; again = false; seen.clear(); color = !!(bytes[0x143] & 0x80)
   rom = ''; for (let i = 0; i < bytes.length; i += 8192) rom += String.fromCharCode(...bytes.subarray(i, i + 8192))
   clearKeys(); $('saved').textContent = ''
-  if (!keep) { edits = new Map(); splits = new Map(); past = []; dirty = false; $('undo').disabled = true }
+  if (!keep) { edits = new Map(); splits = new Map(); past = []; dirty = false; updateUndo() }
   for (let i = 0; i < 260; i++) { gb.frame(); follow() } // past the start-up logo
   if (reducedMotion.matches) startStill()
   else freeze(false)

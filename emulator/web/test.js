@@ -142,7 +142,7 @@ const path = require('path'), { chromium, devices } = require(process.env.PLAYWR
   await keys.click('#pause')
   const darkTable = Buffer.alloc(68)
   darkTable[67] = 1
-  await keys.evaluate(() => { document.getElementById('say').textContent = '' })
+  await keys.evaluate(() => { document.getElementById('message').textContent = '' })
   await keys.setInputFiles('#file', { name: 'dark.table', mimeType: 'application/octet-stream', buffer: darkTable })
   await keys.waitForFunction(() => document.getElementById('say').textContent === 'Light table loaded.')
   await keys.waitForFunction(prev => {
@@ -168,6 +168,109 @@ const path = require('path'), { chromium, devices } = require(process.env.PLAYWR
   }))
   say(bakedResult.calls === 0 && !bakedResult.said.includes('Light table loaded.') && bakedResult.said.includes('ordinary cartridge'), 'loading a .table on a baked scene explains it is an ordinary cartridge')
   await desktop.close()
+  // Freeze animation callbacks so both choices happen before Lakeside's first draw.
+  const startup = await b.newContext({reducedMotion: 'no-preference'})
+  await startup.route(/^https?:/, route => route.abort())
+  const boot = await startup.newPage()
+  boot.on('pageerror', e => say(false, 'startup test: ' + e.message))
+  await boot.clock.install({time: 1000})
+  await boot.clock.pauseAt(61000)
+  await boot.goto(p.url().split('#')[0] + '#garden')
+  await boot.waitForFunction(() => !!window.player?.lit)
+  const colors = () => boot.evaluate(() => ['lit', 'plain'].map(id => {
+    const pixels = document.getElementById(id).getContext('2d').getImageData(0, 0, 160, 144).data
+    return pixels.some(v => v) ? new Set(new Uint32Array(pixels.buffer)).size : 0
+  }))
+  await boot.clock.runFor(1000)
+  say((await colors()).every(n => n > 1), 'Garden paints both views before the switch')
+  const garden = await boot.evaluateHandle(() => window.player.lit)
+  await boot.evaluate(() => { location.hash = 'lakeside-night' })
+  await boot.waitForFunction(prev => window.player.lit !== prev, garden)
+  await garden.dispose()
+  await boot.evaluate(() => {
+    const gb = window.player.lit, frame = gb.frame.bind(gb)
+    window.bootFrames = 0
+    gb.frame = () => { window.bootFrames++; return frame() }
+  })
+  const pause = boot.locator('#pause')
+  await pause.press('Enter')
+  await boot.clock.runFor(250)
+  say((await colors()).every(n => n === 0), 'a new scene clears both old pictures before its first frame')
+  say(await boot.evaluate(() => !window.bootFrames && document.getElementById('startup')?.textContent === 'Startup paused'), 'manual startup pause explains the empty screen and holds the emulator')
+  await pause.press('Space')
+  await boot.emulateMedia({reducedMotion: 'reduce'})
+  await boot.waitForFunction(() => document.getElementById('pause').textContent === 'Play')
+  await boot.clock.runFor(250)
+  const stopped = await boot.evaluate(() => window.bootFrames)
+  say(stopped > 0 && (await colors()).every(n => n > 1), 'enabling reduced motion before the first draw finishes a still picture')
+  await boot.emulateMedia({reducedMotion: 'no-preference'})
+  await boot.clock.runFor(250)
+  say(await pause.textContent() === 'Play' && await boot.evaluate(n => window.bootFrames === n, stopped), 'clearing the preference waits for Play')
+  // Hold the decoded bytes for Garden. Restart should keep Lakeside even when those bytes arrive.
+  await boot.evaluate(() => {
+    const read = Response.prototype.arrayBuffer
+    Response.prototype.arrayBuffer = async function () {
+      Response.prototype.arrayBuffer = read
+      const bytes = await read.call(this)
+      await new Promise(resolve => { window.finishDecode = resolve })
+      return bytes
+    }
+    location.hash = 'garden'
+  })
+  await boot.waitForFunction(() => !!window.finishDecode)
+  await boot.locator('#again').press('Enter')
+  const restarted = await boot.evaluateHandle(() => player.lit)
+  await boot.evaluate(() => window.finishDecode())
+  say(await boot.evaluate(gb => player.lit === gb && location.hash === '#lakeside-night', restarted), 'Restart wins over a scene still decoding')
+  await restarted.dispose()
+
+  // Serve the local page without its play/ folder. Garden stands in for both replies.
+  const site = 'https://player.invalid/'
+  await boot.route(site + 'play.html', r => r.fulfill({path: require('url').fileURLToPath(p.url())}))
+  let release, attempts = 0
+  const hold = new Promise(resolve => { release = resolve })
+  await boot.route(site + 'play/lakeside-walk.js*', async r => {
+    const n = ++attempts
+    if (n === 1) {
+      await boot.evaluate(() => { window.waitingForWalk = true })
+      await hold
+    }
+    await r.fulfill({contentType: 'application/javascript', body: `
+      scene('lakeside-walk', {get rom() { window.used = ${n}; return GAMES.find(g => g.id === 'garden').rom }})
+      window.received = ${n}
+    `})
+  })
+  await boot.setViewportSize({width: 390, height: 850})
+  await boot.goto(site + 'play.html#garden')
+  await boot.waitForFunction(() => !!window.player?.lit)
+  const active = id => boot.waitForFunction(id =>
+    document.getElementById('g-' + GAMES.findIndex(g => g.id === id)).ariaPressed === 'true', id)
+  const pick = boot.locator('#pick')
+  await pick.press('Home')
+  await boot.waitForFunction(() => window.waitingForWalk)
+  await boot.clock.fastForward(30000)
+  const retry = boot.getByRole('button', {name: 'Retry The lakeside walk'})
+  const offered = await retry.count() === 1
+  say(offered && attempts === 1, 'a slow scene offers Retry without starting another download')
+  if (offered) {
+    await retry.press('Enter')
+    await active('lakeside-walk')
+    say(await pick.evaluate(el => document.activeElement === el), 'keyboard Retry restores focus to the picker')
+  }
+  const current = await boot.evaluateHandle(() => player.lit)
+  release()
+  await boot.waitForFunction(() => window.received === 1)
+  if (offered) {
+    say(await boot.evaluate(gb => player.lit === gb && window.used === 2, current), 'a late first reply leaves the retry running')
+    await pick.press('g')
+    await active('garden')
+    await boot.evaluate(() => { window.used = 0 })
+    await pick.press('Home')
+    await active('lakeside-walk')
+    say(attempts === 2 && await boot.evaluate(() => window.used === 2), 'reopening the scene uses the cached retry')
+  }
+  await current.dispose()
+  await startup.close()
   // Audio silencing on pause, scene switch, and Sound off, plus graceful Web Audio failure handling.
   const baseUrl = p.url().split('#')[0]
   const audioCtx = await b.newContext({ viewport: { width: 1280, height: 800 } })
@@ -248,7 +351,7 @@ const path = require('path'), { chromium, devices } = require(process.env.PLAYWR
   await blockedPage.waitForFunction(() => document.getElementById('say').textContent.includes('Sound'))
   say(await blockedPage.getAttribute('#sound', 'aria-pressed') === 'false', 'AudioContext throw keeps Sound unpressed without page error')
   await blockedPage.evaluate(() => {
-    document.getElementById('say').textContent = ''
+    document.getElementById('message').textContent = ''
     window.AudioContext = class {
       constructor() { this.state = 'suspended' }
       resume() { return Promise.reject(new Error('autoplay blocked')) }

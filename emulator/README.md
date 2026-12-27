@@ -4,6 +4,7 @@
 
 - **`../play.html`** is the player. [Open it in your browser](https://locke-explorations.github.io/lamplit/play.html). The default scene and three others are built in. Keep [`../play/`](../play) beside it for the other eight.
   The player loads each extra scene the first time you select it or open a link to it. If you opened the player from disk (`file:`) and the local script fails to load, the player tries to get that scene from the project website.
+  If a download takes more than 30 seconds, you can keep waiting, choose another scene or press **Retry**. Leave full screen to reach the button. A retry starts another request, so both downloads may use data. **Restart** keeps the scene on screen even if another one arrives later.
   **Open a game** reads your own `.gb` or `.gbc` file and optional `.table` in the browser without requesting a scene script.
 - **`core/`**: [the light as a library](core/README.md), for web pages (`lightcore.js`) and for other emulators (`light.c`, plain C99).
 - **`sameboy-1.0.5-light.patch`**: the change to SameBoy. Apply it to commit `ea667ad79aa28409f034b1fd6da7304e1844750d` with `git apply`.
