@@ -43,7 +43,7 @@ Both are there on Game Boy Color models only, whether the game runs in color mod
 | Bits | Name | Meaning |
 |---|---|---|
 | 7 to 4 | Glow | 0 gives no light. From 1 to 15, two steps double the light |
-| 3 to 0 | Cover | 0 lets all light through, 15 almost none. A quarter of a cell lets `round(128 × ((16 − cover) / 16)^2.4)` of 128 through |
+| 3 to 0 | Cover | 0 lets all light through, 14 lets 1 of 128 through, and 15 lets none through (only when glow > 0, since `$0F` is plain). A quarter of a cell lets `round(128 × ((16 − cover) / 16)^2.4)` of 128 through |
 | `$0F` | Plain | A special case. The color shows as it is, and neither gives, blocks nor receives light. For text and menus |
 
 A color that glows is always shown at full brightness or above, whatever light falls on it.
@@ -76,9 +76,9 @@ A cartridge for both consoles that uses the second set has to take that into acc
 All numbers are integers. 1024 stands for full light. The exact roundings are in `light.c`; this is the outline.
 
 1. **Cells.** 2×2 pixels make a cell, 80×72 of them. Each pixel adds its color, made linear (`round(255 × (c / 31)^2.2)`), times its glow. The four values for how much light passes are averaged.
-2. **Soften** the cells a little: a 3×3 filter with the weights 1, 2, 1.
+2. **Soften** the emitted light of the cells a little: a 3×3 filter with the weights 1, 2, 1. Cover is kept as it is.
 3. **Gather light from four sides** with [Holographic Radiance Cascades](https://arxiv.org/abs/2505.02041), six levels, for red, green and blue. Light travels in straight lines, gets weaker through cover, and doesn't bounce. Outside the screen it's dark.
-4. **Soften** the result the same way.
+4. **Soften** the sum of the four sides the same way and divide by 4.
 5. **Put it on the picture.** For each pixel, light from the four nearest cells (weights 9, 3, 3, 1 of 16), plus ambient × 4, plus 1024 if the pixel itself glows. That goes through a brightness curve (exponent 1 / 2.2) and is multiplied with the pixel's color.
    A fixed 2×2 pattern spreads the rounding.
 
@@ -128,7 +128,7 @@ One light picture, every second frame, takes about 4 ms in `light.c` on one core
 
 ## 9. Adding it to an FPGA core
 
-- `light_tap.v` takes pixels, labels and table writes from the Game Boy's clock to the light's. `light_engine.v` does the rest and hands back 18-bit pixels about 16 of its clocks later.
+- `light_tap.v` takes pixels, labels and table writes from the Game Boy's clock to the light's. `light_engine.v` does the rest and hands back 18-bit pixels 19 of its clocks later (22 to 23 through `light_tap.v`).
 - On the Chromatic both clocks come from one PLL, 16.8 and 67.1 MHz, and the crossing counts on a pixel staying put for 16 fast clocks. With other clocks, check that first.
 - It needs room for its working data outside the chip's block memory: on the Chromatic that is the PSRAM, over a 16-bit port with bursts. [`light_checks.sv`](chip/engine/light_checks.sv) shows which promises the design counts on, and stops a simulation that breaks one.
 - [Size counts](chip/fit/README.md) of several versions. The multipliers are Gowin's (`MULTALU27X18`, `MULT12X12`). Without `LT_DSP` it uses plain Verilog `*`.

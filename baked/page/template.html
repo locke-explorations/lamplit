@@ -163,7 +163,7 @@ const fit = img => {
   return x.getImageData(0, 0, W, H).data
 }
 const rgb = d => { const o = new Uint8Array(N * 3); for (let i = 0; i < N; i++) { o[i * 3] = d[i * 4]; o[i * 3 + 1] = d[i * 4 + 1]; o[i * 3 + 2] = d[i * 4 + 2] } return o }
-const load = async src => fit(await createImageBitmap(src instanceof Blob ? src : new Blob([src], {type: 'image/png'})))
+const load = async src => { const img = await createImageBitmap(src instanceof Blob ? src : new Blob([src], {type: 'image/png'})); try { return fit(img) } finally { img.close?.() } }
 function walls() { // what's drawn, and what's dark enough
   const o = new Uint8Array(N), e = S.edge / 100 * 0.6
   for (let i = 0; i < N; i++) { const l = (S.art[i * 3] * 0.3 + S.art[i * 3 + 1] * 0.55 + S.art[i * 3 + 2] * 0.15) / 255; o[i] = S.drawn[i] >= 0 ? S.drawn[i] : e ? clamp((e - l) * 8, 0, 1) * 200 : 0 }
@@ -195,22 +195,23 @@ function draw() {
   to.putImageData(o, 0, 0)
 }
 /* ---- undo. Call remember() before a change. name: changes with the same name are one step until the next press */
-const past = []; let step = '', changes = 0, saved = 0 // saved: how many changes the last .zip has in it
+const past = []; let step = '', version = 0, nextVersion = 1, savedVersion = 0 // savedVersion: the scene version the last .zip has in it
 function remember(name) {
-  if (name && name === step) return; step = name; changes++
-  past.push({made, chosen, S: {...S, wall: null, drawn: S.drawn.slice(), dry: S.dry?.slice(), want: {...S.want}, lamps: S.lamps.map(l => ({...l, field: null, ring: null, spots: spots(l)}))}})
+  if (name && name === step) return; step = name
+  past.push({version, made, chosen, S: {...S, wall: null, drawn: S.drawn.slice(), dry: S.dry?.slice(), want: {...S.want}, lamps: S.lamps.map(l => ({...l, field: null, ring: null, spots: spots(l)}))}})
+  version = nextVersion++
   if (past.length > 100) past.shift(); $('undo').disabled = false
 }
 function undo() {
   pen = false
-  const p = past.pop(); if (!p) return; $('undo').disabled = !past.length; step = ''; drawing = false; changes++
+  const p = past.pop(); if (!p) return; $('undo').disabled = !past.length; step = ''; drawing = false; version = p.version
   show(p.S, p.chosen); if (p.made) finished(p.made)
   if (!point.hidden) cursor()
 }
 $('undo').onclick = undo
 for (const e of ['pointerdown', 'keydown']) addEventListener(e, e => { if (!e.repeat) step = '' }, true)
 addEventListener('keydown', e => { if (e.code === 'KeyZ' && (e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && !e.target.matches('input[type=text]')) { e.preventDefault(); undo() } })
-addEventListener('beforeunload', e => { if (changes !== saved) e.preventDefault() })
+addEventListener('beforeunload', e => { if (version !== savedVersion) e.preventDefault() })
 /* ---- lamps */
 function lamps() {
   document.querySelectorAll('.spot').forEach(e => e.remove())
@@ -219,7 +220,7 @@ function lamps() {
   S.lamps.forEach((l, i) => {
     const li = $('lamps').children[i], set = (w, v) => { li.querySelector(`[data-w=${w}]`).value = v }; set('color', l.color); set('power', l.power); set('size', l.spots[0].r) // never as text above: a scene can come from anyone
     const b = document.createElement('button'); b.className = 'spot' + (i === chosen ? ' chosen' : ''); b.setAttribute('aria-label', `Lamp ${i + 1}, move with the arrow keys`); stage.append(b); l.ring = b; put(l)
-    b.onpointerdown = e => { e.stopPropagation(); if (tool) return; b.setPointerCapture(e.pointerId); if (chosen !== i) { chosen = i; mark() } }
+    b.onpointerdown = e => { if (tool) return; e.stopPropagation(); b.setPointerCapture(e.pointerId); if (chosen !== i) { chosen = i; mark() } }
     b.onpointermove = e => { if (b.hasPointerCapture(e.pointerId)) { const [x, y] = at(e); move(l, x, y) } }
     b.onkeydown = e => { const d = {ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1]}[e.code]; if (d) { e.preventDefault(); move(l, l.spots[0].x + d[0], l.spots[0].y + d[1]) } }
     b.onfocus = () => { if (chosen !== i) { chosen = i; mark() } }
@@ -269,6 +270,7 @@ stage.onpointerdown = e => {
   hang(...at(e).map(Math.floor))
 }
 function hang(x, y) {
+  x = clamp(x, 0, W - 1); y = clamp(y, 0, H - 1)
   const i = LAMP.findIndex(c => !S.lamps.some(l => l.color === c)), k = i < 0 ? 0 : i
   remember(); S.lamps.push({name: NAMES[k], color: LAMP[k], power: S.lamps.at(-1)?.power ?? 80, on: true, spots: [{x, y, r: 3}]}); chosen = S.lamps.length - 1; lamps(); dirty()
 }
@@ -336,7 +338,7 @@ $('example').onclick = () => example(); $('example2').onclick = () => example(EX
 // A scene file can come from anyone. This takes out only what a scene is made of, every value checked, and throws if one is of the wrong kind.
 function tidy(j) {
   const no = () => { throw new Error('not a scene') }, list = (v, most) => Array.isArray(v) && v.length && v.length <= most ? v : no()
-  const num = (v, from, to) => typeof v === 'number' ? clamp(v, from, to) : no(), color = v => typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v) ? v : no()
+  const num = (v, from, to) => Number.isFinite(v) ? clamp(v, from, to) : no(), color = v => typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v) ? v : no()
   const spot = s => ({x: num(s.x, -W, 2 * W), y: num(s.y, -H, 2 * H), r: num(s.r, 1, 40), ...(s.power !== undefined && {power: num(s.power, 0, 10)}), ...(s.bulb === false && {bulb: false}), ...(s.through === true && {through: true})})
   const lake = j.lake ? {from: num(j.lake.from, 48, 120), lines: num(j.lake.lines, 16, 32), own: num(j.lake.own ?? 0, 0, 1)} : null; if (lake) LakeRom.check(lake, 0, 2)
   return {dark: num(j.maker.dark, 0, 100), haze: Math.round(num(j.haze, 0, 0.2) * 500), ground: Math.round(num(j.ground, 0, H)), lake: lake?.from, deep: lake?.lines, own: (lake?.own ?? 0) * 100,
@@ -351,16 +353,25 @@ async function inflate(data) {
 }
 async function reopen(f) { // the .zip from the button below, also after it was unpacked and packed again
   if (f.size > MOST) throw new Error('too big')
-  const d = new Uint8Array(await f.arrayBuffer()), v = new DataView(d.buffer), had = {}; let end = d.length - 22
-  while (v.getUint32(end, true) !== 0x06054B50) end-- // the list of files is at the end
+  const d = new Uint8Array(await f.arrayBuffer()), v = new DataView(d.buffer), had = {}, stop = Math.max(0, d.length - 65557); let end = d.length - 22
+  while (end >= stop && v.getUint32(end, true) !== 0x06054B50) end-- // the list of files is at the end
+  if (end < stop) throw new Error('not a zip')
   for (let at = v.getUint32(end + 16, true), left = v.getUint16(end + 10, true); left--;) {
-    const packed = v.getUint16(at + 10, true), size = v.getUint32(at + 20, true), n = v.getUint16(at + 28, true), head = v.getUint32(at + 42, true), name = new TextDecoder().decode(d.subarray(at + 46, at + 46 + n)), file = name.split('/').pop()
+    if (at + 46 > d.length || v.getUint32(at, true) !== 0x02014B50) throw new Error('bad zip')
+    const packed = v.getUint16(at + 10, true), size = v.getUint32(at + 20, true), n = v.getUint16(at + 28, true), extra = v.getUint16(at + 30, true), comment = v.getUint16(at + 32, true), head = v.getUint32(at + 42, true)
+    if (at + 46 + n + extra + comment > d.length) throw new Error('bad zip')
+    const name = new TextDecoder().decode(d.subarray(at + 46, at + 46 + n)), file = name.split('/').pop()
     if (['scene.json', 'art.png', 'walls.png', 'front.png'].includes(file) && !name.startsWith('__MACOSX')) {
-      const from = head + 30 + v.getUint16(head + 26, true) + v.getUint16(head + 28, true), data = d.subarray(from, from + size)
+      if (packed !== 0 && packed !== 8) throw new Error('bad zip')
+      if (head + 30 > d.length || v.getUint32(head, true) !== 0x04034B50) throw new Error('bad zip')
+      const from = head + 30 + v.getUint16(head + 26, true) + v.getUint16(head + 28, true)
+      if (from + size > d.length) throw new Error('bad zip')
+      const data = d.subarray(from, from + size)
       had[file] ??= packed ? await inflate(data) : data
     }
-    at += 46 + n + v.getUint16(at + 30, true) + v.getUint16(at + 32, true)
+    at += 46 + n + extra + comment
   }
+  if (!had['scene.json'] || !had['art.png'] || !had['walls.png']) throw new Error('not a scene')
   const known = tidy(JSON.parse(new TextDecoder().decode(had['scene.json']))), w = rgb(await load(had['walls.png']))
   start({...known, art: rgb(await load(had['art.png'])), drawn: Int16Array.from({length: N}, (_, i) => w[i * 3]), edge: 0, dry: had['front.png'] && await first(had['front.png'])})
 }
@@ -382,8 +393,9 @@ function bake(job, program, tell, id) { // runs in a worker, or here if the brow
 }
 async function work(job, program, tell, id) { // gives null if the scene changed meanwhile
   const run = () => new Promise((yes, no) => {
-    const w = new Worker(URL.createObjectURL(new Blob([$('maker').textContent, `;${bake};onmessage = e => { const r = bake(e.data.job, e.data.program, f => postMessage({f}), e.data.id); postMessage({r}) }`], {type: 'text/javascript'})))
-    const end = (f, v) => { w.terminate(); halt = null; f(v) }; if (!id) halt = () => end(yes, null)
+    const url = URL.createObjectURL(new Blob([$('maker').textContent, `;${bake};onmessage = e => { const r = bake(e.data.job, e.data.program, f => postMessage({f}), e.data.id); postMessage({r}) }`], {type: 'text/javascript'}))
+    let w; try { w = new Worker(url) } catch (e) { URL.revokeObjectURL(url); return no(e) }
+    const end = (f, v) => { w.terminate(); URL.revokeObjectURL(url); halt = null; f(v) }; if (!id) halt = () => end(yes, null)
     w.onmessage = e => { if (e.data.r) end(yes, e.data.r); else tell(e.data.f) }; w.onerror = e => end(no, e); w.postMessage({job, program, id})
   })
   try { return await run() } catch {
@@ -397,7 +409,7 @@ async function work(job, program, tell, id) { // gives null if the scene changed
 }
 const rate = err => err < 2.5 ? 'The console comes very close to your scene.' : err < 4 ? 'The console comes close. Compare the two pictures.' : "It's a bit rough. Fewer lamps close together, or fewer different colors in one spot, help."
 function finished(m) {
-  m.changes ??= changes; made = m; $('t-console').disabled = $('t-play').disabled = false; $('done').hidden = false; $('studio').hidden = !!m.job.lake; $('nostudio').hidden = !m.job.lake
+  m.version ??= version; made = m; $('t-console').disabled = $('t-play').disabled = false; $('done').hidden = false; $('studio').hidden = !!m.job.lake; $('nostudio').hidden = !m.job.lake
   $('cost').textContent = `${m.baked.colors.length} states of light in ${Math.round((6120 + m.baked.colors.length * 2336) / 1024)} KB. ${rate(m.err)}`
 }
 const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)')
@@ -411,26 +423,27 @@ reduceMotion.addEventListener('change', () => {
   if (reduceMotion.matches && made && view === 'play') stillPreview()
 })
 $('make').onclick = async () => {
-  const startedStill = reduceMotion.matches
-  shore(); const job = scene(), program = bytes(job.lake ? WATER : PROGRAM), bar = $('bar'), tell = f => { bar.value = f }; busy = $('make').disabled = true; bar.hidden = false; bar.value = 0; say('Finding the best tiles and colors. This takes 10 seconds to a minute.')
+  if (busy || !S.lamps.length) return
+  const startedStill = reduceMotion.matches, built = version
+  shore(); const job = scene(), program = bytes(job.lake ? WATER : PROGRAM), bar = $('bar'), tell = f => { bar.value = f }; busy = $('make').disabled = $('plugin').disabled = true; bar.hidden = false; bar.value = 0; say('Finding the best tiles and colors. This takes 10 seconds to a minute.')
   try {
     const r = await work(job, program, tell)
     if (r) {
-      finished({...r, job})
+      finished({...r, job, version: built})
       if (startedStill || reduceMotion.matches) stillPreview()
       else look('play')
     } else say('The scene changed, so its cartridge stopped half way. Press the button again when you are done.')
   } catch (e) { say('That went wrong: ' + (e.message || e)) }
-  bar.hidden = true; busy = false; $('make').disabled = !S.lamps.length
+  finally { bar.hidden = true; busy = $('plugin').disabled = false; $('make').disabled = !S.lamps.length }
 }
 /* ---- looking and playing */
 let turn = 0 // counts the views, so that only the newest Play goes on
 async function look(v) {
-  padTap = held = touched = 0
+  clearKeys(); if (v !== 'scene') hideCursor()
   const mine = ++turn; view = v; stage.className = v === 'scene' ? '' : v; document.body.classList.toggle('playing', v === 'play'); for (const k of ['scene', 'console', 'play']) $('t-' + k).setAttribute('aria-pressed', k === v)
   if (v === 'scene') { draw(); say(hint()) }
   if (v === 'console') { const M = made.job.levels.length, g = LakeRom.show(Glow, made.baked, S.lamps.reduce((a, l, i) => a + (l.on ? M - 1 : 0) * Math.pow(M, i), 0)), o = new ImageData(W, H); for (let i = 0; i < N; i++) { o.data.set([g[i * 3], g[i * 3 + 1], g[i * 3 + 2], 255], i * 4) } to.putImageData(o, 0, 0); say('The same light with the tiles and colors a Game Boy Color has.') }
-  if (v === 'play') { const touch = matchMedia('(pointer:coarse)').matches, one = S.lamps.length < 2; say('Your cartridge, running. ' + (touch ? '' : 'Press Escape on a button to return to the game. ') + (made.job.ground ? (touch ? 'A switches the nearest lamp, B all of them.' : 'Arrow keys walk, X switches the nearest lamp, Z all of them.') : one ? (touch ? 'A switches the lamp.' : 'X switches the lamp.') : (touch ? 'Hold an arrow to get to another lamp, A switches it, B switches all.' : 'Hold left or right to get to another lamp, X switches it, Z switches all.')) + (made.job.lake ? ' Down skips a stone.' : '')); core ??= await createLightCore(); if (mine !== turn) return; gb?.free(); gb = core({light: false}); gb.load(made.rom, 1); last = 0; requestAnimationFrame(t => loop(t, mine)) }
+  if (v === 'play') { const touch = matchMedia('(pointer:coarse)').matches, one = S.lamps.length < 2; say('Your cartridge, running. ' + (touch ? '' : 'Press Escape on a button to return to the game. ') + (made.job.ground ? (touch ? 'A switches the nearest lamp, B all of them.' : 'Arrow keys walk, X switches the nearest lamp, Z all of them.') : one ? (touch ? 'A switches the lamp.' : 'X switches the lamp.') : (touch ? 'Hold an arrow to get to another lamp, A switches it, B switches all.' : 'Hold left or right to get to another lamp, X switches it, Z switches all.')) + (made.job.lake ? ' Down skips a stone.' : '')); core ??= await createLightCore(); if (mine !== turn) return; gb?.free(); gb = core({light: false}); gb.load(made.rom, 1); last = owed = 0; requestAnimationFrame(t => loop(t, mine)) }
 }
 for (const k of ['scene', 'console', 'play']) $('t-' + k).onclick = e => { if (e.detail > 0) e.currentTarget.blur(); look(k) }
 let last = 0, owed = 0
@@ -438,20 +451,34 @@ function loop(now, mine) {
   if (mine !== turn) return; requestAnimationFrame(t => loop(t, mine)); owed = Math.min(owed + (last ? (now - last) / 1000 * 59.7275 : 1), 4); last = now
   if (owed < 1) return; while (owed >= 1) { owed--; gb.setKeys(held | touched | padTap); padTap = 0; gb.frame(); gb.sound() } to.putImageData(new ImageData(gb.lit(), W, H), 0, 0)
 }
-const KEYS = {ArrowRight: 1, ArrowLeft: 2, ArrowDown: 8, KeyX: 16, KeyZ: 32, KeyY: 32}
+const KEYS = {ArrowRight: 1, ArrowLeft: 2, ArrowDown: 8, KeyX: 16, KeyZ: 32, KeyY: 32}, INTERACTIVE = 'a[href],button,select,input,textarea,summary', down = new Set, fingers = new Map // fingers: each finger that came down on the pad, and the button it is over now
+function press() {
+  touched = [...fingers.values()].reduce((a, b) => a | b, 0)
+  for (const b of document.querySelectorAll('[data-k]')) b.setAttribute('aria-pressed', !!(touched & b.dataset.k))
+}
+function clearKeys() { padTap = held = 0; down.clear(); fingers.clear(); press() }
 addEventListener('keydown', e => {
   if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey || view !== 'play') return
-  if (e.code === 'Escape' && e.target.closest?.('button,input[type=range],input[type=checkbox]')) stage.focus()
-  if (e.target.closest?.('button,input,textarea,select,summary,a[href]') && e.target !== $('t-play')) return
-  if (KEYS[e.code]) { held |= KEYS[e.code]; e.preventDefault() }
+  if (e.code === 'Escape' && e.target.closest?.(INTERACTIVE)) { stage.focus(); return }
+  if (e.target.closest?.(INTERACTIVE) && e.target !== $('t-play')) return
+  const k = KEYS[e.code]
+  if (k) { e.preventDefault(); if (!e.repeat) { down.add(e.code); held |= k } }
 })
-addEventListener('keyup', e => { held &= ~(KEYS[e.code] || 0) })
-addEventListener('blur', () => { padTap = held = touched = 0 })
+addEventListener('keyup', e => {
+  if (down.delete(e.code)) held = [...down].reduce((bits, code) => bits | KEYS[code], 0)
+})
+addEventListener('blur', () => { drawing = false; clearKeys() })
 $('pad').addEventListener('click', e => {
   const key = e.target.closest('button[data-k]')
   if (key && e.detail === 0 && !e.pointerType && view === 'play') padTap |= Number(key.dataset.k)
 })
-for (const t of ['pointerdown', 'pointerup', 'pointercancel', 'pointerleave']) document.querySelectorAll('[data-k]').forEach(b => b.addEventListener(t, () => { touched = t === 'pointerdown' ? touched | b.dataset.k : touched & ~b.dataset.k }))
+for (const type of ['pointerdown', 'pointermove', 'pointerup', 'pointercancel']) (type === 'pointerdown' ? $('pad') : self).addEventListener(type, e => { // a finger may slide off the pad and let go anywhere
+  if (type === 'pointerdown') { if (view !== 'play') return; try { e.target.releasePointerCapture?.(e.pointerId) } catch {} }
+  else if (!fingers.has(e.pointerId)) return
+  if (type === 'pointerup' || type === 'pointercancel') fingers.delete(e.pointerId)
+  else fingers.set(e.pointerId, +document.elementFromPoint(e.clientX, e.clientY)?.dataset?.k || 0)
+  press()
+})
 
 /* ---- saving */
 $('to-preview').onclick = () => stage.focus()
@@ -460,7 +487,7 @@ const give = async (name, data) => { // gives true if it was saved
   const packed = /\.zip$/.test(name), d = await self.claude?.use?.('downloads') // inside Claude, where only some kinds of files can be saved
   if (d) { try { await d.save({filename: packed ? name : 'glow-cartridge.zip', data: packed ? data : zip([[name, data]])}); return true } catch (e) { if (e.code !== 'declined') say("The file can't be saved here. Open this page in a browser and try again.") } return }
   const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([data])); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 60000); return true }
-$('save').onclick = async () => { if (await give('glow.gbc', made.rom) && changes !== saved) say('To change this scene another day, save the .zip beside it too. The cartridge can\'t be opened here again.') }
+$('save').onclick = async () => { if (made && await give('glow.gbc', made.rom) && version !== savedVersion) say('To change this scene another day, save the .zip beside it too. The cartridge can\'t be opened here again.') }
 const png = async px => { const c = new OffscreenCanvas(W, H), d = new ImageData(W, H); for (let i = 0; i < N; i++) d.data.set([...px(i), 255], i * 4); c.getContext('2d').putImageData(d, 0, 0); return new Uint8Array(await (await c.convertToBlob({type: 'image/png'})).arrayBuffer()) }
 const CRC = Uint32Array.from({length: 256}, (_, n) => { for (let k = 0; k < 8; k++) n = n & 1 ? 0xEDB88320 ^ n >>> 1 : n >>> 1; return n >>> 0 })
 function zip(list) { // no packing, just one file
@@ -480,10 +507,11 @@ const own = async job => {
   return [['scene.json', JSON.stringify(json, null, 2)], ['art.png', await png(i => job.art.subarray(i * 3, i * 3 + 3))], ['walls.png', await png(i => [job.walls[i], job.walls[i], job.walls[i]])], ...(job.lake && banks ? [['front.png', await png(i => { const v = job.lake.front[i] > 127 ? 255 : 0; return [v, v, v] })]] : [])]
 }
 $('files').onclick = async () => {
-  const {baked, job, rom, changes: now} = made
+  if (!made) return
+  const {baked, job, rom, version: now} = made
   const looks = new Uint8Array(await new Blob(baked.colors.map((_, i) => Glow.colors(baked, i))).arrayBuffer())
   if (await give('glow.zip', zip([['scene.gbc', rom], ['scene.tiles', Glow.tiles(baked)], ['scene.looks', looks], ['scene.inc', Rom.include('scene', baked, Rom.note(baked.colors.length, job)) + (job.lake ? LakeRom.include('scene', baked) : '')], ...(job.lake ? [['scene.lake', LakeRom.data(baked)], ['scene_water.asm', LakeRom.water(baked)], ['lake.asm', LAKE]] : []), ['glow.asm', PLAYER], ...await own(job),
-    ['README.txt', 'scene.gbc     the cartridge\nscene.tiles   tiles and attributes, 6120 bytes\nscene.looks   the colors, 2336 bytes for each state of the lamps\nscene.inc     INCLUDE this in a game written with RGBDS, after glow.asm\nglow.asm      shows the scene in your game, its first lines explain how (MIT license)\n' + (job.lake ? 'lake.asm, scene_water.asm, scene.lake   the water, the first lines of lake.asm explain how (MIT license)\n' : '') + 'scene.json, art.png, walls.png   your scene, for make.js: node make.js scene.json\nLICENSE.txt   your picture stays yours, the rest is free to use (MIT), also in games you sell\n\nThe program in scene.gbc was built by build-demo.sh from exactly these files:\n' + SOURCE + '\n'], ['LICENSE.txt', Licenses.scene]]))) saved = now
+    ['README.txt', 'scene.gbc     the cartridge\nscene.tiles   tiles and attributes, 6120 bytes\nscene.looks   the colors, 2336 bytes for each state of the lamps\nscene.inc     INCLUDE this in a game written with RGBDS, after glow.asm\nglow.asm      shows the scene in your game, its first lines explain how (MIT license)\n' + (job.lake ? 'lake.asm, scene_water.asm, scene.lake   the water, the first lines of lake.asm explain how (MIT license)\n' : '') + 'scene.json, art.png, walls.png   your scene, for make.js: node make.js scene.json\nLICENSE.txt   your picture stays yours, the rest is free to use (MIT), also in games you sell\n\nThe program in scene.gbc was built by build-demo.sh from exactly these files:\n' + SOURCE + '\n'], ['LICENSE.txt', Licenses.scene]]))) savedVersion = now
 }
 const GUIDE = (id, job) => `Your glowing scene for GB Studio 4.3 (tried with 4.3.3)
 
@@ -522,15 +550,16 @@ The plugin is free to use, also in games you sell (MIT license). LICENSE in each
 has the words. Your picture stays yours.
 `
 $('plugin').onclick = async () => {
-  const {job, changes: now} = made, id = $('called').value.trim().replace(/[^A-Za-z0-9]+/g, '_').slice(0, 16).replace(/^_+|_+$/g, '') || 'Glow', bar = $('bar'); $('called').value = id
+  if (busy || !made) return
+  const {job, version: now} = made, id = $('called').value.trim().replace(/[^A-Za-z0-9]+/g, '_').slice(0, 16).replace(/^_+|_+$/g, '') || 'Glow', bar = $('bar'); $('called').value = id
   busy = $('plugin').disabled = $('make').disabled = true; bar.hidden = false; bar.value = 0; say('Baking it for GB Studio, which gets half of the color changes, so that the rest of the game has time to run.')
   try {
     const r = await work(job, null, f => { bar.value = f }, id), list = []
     for (const f in STUDIO) list.push(['plugins/' + f, STUDIO[f]])
     for (const f in r.files) list.push(['plugins/' + f, /\.png$/.test(f) ? await png(i => r.files[f].subarray(i * 3, i * 3 + 3)) : r.files[f]])
-    if (await give(`gb-studio-${id.toLowerCase()}.zip`, zip([['README.txt', GUIDE(id, job)], ...list, ...await own(job)]))) saved = now; say(`Your plugin is ready, ${Math.round((6120 + r.looks * 1184) / 1024)} KB of the game. ${r.err < 4 ? '' : rate(r.err) + ' '}Open README.txt in the .zip for the clicks.`)
+    if (await give(`gb-studio-${id.toLowerCase()}.zip`, zip([['README.txt', GUIDE(id, job)], ...list, ...await own(job)]))) { savedVersion = now; say(`Your plugin is ready, ${Math.round((6120 + r.looks * 1184) / 1024)} KB of the game. ${r.err < 4 ? '' : rate(r.err) + ' '}Open README.txt in the .zip for the clicks.`) }
   } catch (e) { say('That went wrong: ' + (e.message || e)) }
-  bar.hidden = true; busy = $('plugin').disabled = false; $('make').disabled = !S.lamps.length
+  finally { bar.hidden = true; busy = $('plugin').disabled = false; $('make').disabled = !S.lamps.length }
 }
 const text64 = b => { let t = ''; for (let i = 0; i < b.length; i += 4096) t += String.fromCharCode(...b.subarray(i, i + 4096)); return btoa(t) }
 self.claude?.hot?.snapshot?.(() => S && {...S, wall: null, dry: S.dry && text64(S.dry), art: text64(S.art), drawn: text64(Uint8Array.from(S.drawn, v => v < 0 ? 1 : v & 254)), lamps: S.lamps.map(l => ({name: l.name, color: l.color, power: l.power, on: l.on, spots: l.spots}))})

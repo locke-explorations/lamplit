@@ -46,7 +46,7 @@ function light(scene) {
       for (let n = 0; n < N; n++) { const y = Math.floor(n / W); for (let q = 0; q < 3; q++) { let v = air[y * 3 + q] + glow[n]; let h = 0; for (let l = 0; l < fields.length; l++) { const z = levels[l] * fields[l][n] * tint[l][q]; v += z; h += z; } o[n * 3 + q] = Math.min(1, shown(art[n * 3 + q] * Math.min(5, v) + haze * h)); } }
       return o;
     },
-    at(levels, x, y) { const n = y * W + x; return [0, 1, 2].map(q => { let v = air[y * 3 + q]; for (let l = 0; l < fields.length; l++) v += levels[l] * fields[l][n] * tint[l][q]; return v; }); }
+    at(levels, x, y) { const ix = Math.max(0, Math.min(W - 1, Math.round(x))), iy = Math.max(0, Math.min(H - 1, Math.round(y))), n = iy * W + ix; return [0, 1, 2].map(q => { let v = air[iy * 3 + q]; for (let l = 0; l < fields.length; l++) v += levels[l] * fields[l][n] * tint[l][q]; return v; }); }
   };
 }
 // every mix of lamp levels, first lamp fastest: mixes(3, 4) are 64

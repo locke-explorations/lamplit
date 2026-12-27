@@ -114,6 +114,119 @@ const tests = {
   async 'fits a phone'(p, is) {
     const r = []; for (const w of [320, 360, 390, 430, 820]) { await p.setViewportSize({ width: w, height: 800 }); const m = await p.evaluate(() => ({ wide: document.documentElement.scrollWidth, tall: document.querySelector('.left .row').offsetHeight })); is(m.wide <= w, `wider than ${w}`); r.push(`${w}: ${m.tall}`); } return 'height of the buttons, ' + r.join(', ');
   },
+  async 'touch pad slides cleanly and keyboard keys stay independent'(p, is) {
+    await p.evaluate(() => { while (document.querySelectorAll('[data-w=drop]').length > 1) document.querySelector('[data-w=drop]').click(); });
+    await make(p); await p.waitForFunction(() => maker.gb);
+    for (const sel of ['footer a[href]', '#called', 'summary']) {
+      await p.locator(sel).first().focus(); await p.keyboard.press('Escape');
+      is(await p.evaluate(() => document.activeElement.id) === 'stage', `Escape from ${sel} didn't return to stage`);
+    }
+    await p.evaluate(() => { window._masks = []; const gb = maker.gb, set = gb.setKeys.bind(gb); gb.setKeys = k => { window._masks.push(k); set(k); }; });
+    const frames = async () => { const n = await p.evaluate(() => window._masks.length + 3); await p.waitForFunction(c => window._masks.length >= c, n, { timeout: 10000 }); };
+    await frames();
+    await p.keyboard.down('KeyZ'); await p.keyboard.down('KeyY'); await frames();
+    is(await p.evaluate(() => (window._masks.at(-1) & 32) === 32), 'Z+Y did not press B');
+    await p.keyboard.up('KeyZ'); await frames();
+    is(await p.evaluate(() => (window._masks.at(-1) & 32) === 32), 'releasing Z cleared B while Y was held');
+    await p.keyboard.up('KeyY'); await frames();
+    is(await p.evaluate(() => (window._masks.at(-1) & 32) === 0), 'releasing Y did not release B');
+    if (kind === 'chromium') {
+      const tc = await p.context().browser().newContext({ ...playwright.devices['Pixel 7'] });
+      try {
+        await tc.route(/^https?:/, r => r.abort());
+        const tp = await tc.newPage(), cdp = await tc.newCDPSession(tp), touch = (type, ...fingers) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: fingers });
+        tp.on('pageerror', e => is(false, 'touch pageerror: ' + e.message));
+        await tp.goto('file://' + page0); await tp.waitForFunction(() => self.maker?.state);
+        await tp.evaluate(() => { while (document.querySelectorAll('[data-w=drop]').length > 1) document.querySelector('[data-w=drop]').click(); });
+        await make(tp); await tp.waitForSelector('#pad', { state: 'visible' });
+        await tp.evaluate(() => window.scrollTo(0, 0));
+        const pressed = () => tp.evaluate(() => new Promise(f => requestAnimationFrame(() => f([...document.querySelectorAll('#pad [data-k][aria-pressed=true]')].map(e => e.dataset.k).join()))));
+        const mid = async (s, id = 1) => { const r = await tp.locator(s).first().boundingBox(); return { x: r.x + r.width / 2, y: r.y + r.height / 2, id }; };
+        const right = await mid('#pad [data-k="1"]'), left = await mid('#pad [data-k="2"]'), a = await mid('#pad [data-k="16"]', 2), pic = await mid('#stage');
+        await touch('touchStart', right); is(await pressed() === '1', 'touch on Right did not set aria-pressed');
+        await touch('touchMove', left); is(await pressed() === '2', 'slide to Left did not update aria-pressed');
+        await touch('touchMove', pic); is(await pressed() === '', 'slide off pad left button pressed');
+        await touch('touchEnd'); is(await pressed() === '', 'lift off pad left button pressed');
+        await touch('touchStart', right); await touch('touchStart', right, a); is(await pressed() === '1,16', 'two-finger hold missed a button');
+        await touch('touchMove', pic, a); await touch('touchMove', a); is(await pressed() === '16', 'lifting one finger cleared the other');
+        await touch('touchEnd'); is(await pressed() === '', 'lifting both left a button pressed');
+        await touch('touchStart', right); await tp.evaluate(() => dispatchEvent(new Event('blur'))); is(await pressed() === '', 'blur did not clear touch pad'); await touch('touchEnd');
+        await touch('touchStart', right); await tp.evaluate(() => maker.look('scene')); is(await pressed() === '', 'look(scene) did not clear touch pad'); await touch('touchEnd');
+      } finally { await tc.close(); }
+    }
+    return 'slide-off, multi-touch, Z+Y and Escape';
+  },
+  async 'undo back to clean state does not ask before closing'(p, is) {
+    const asks = () => p.evaluate(() => { const e = new Event('beforeunload', { cancelable: true }); dispatchEvent(e); return e.defaultPrevented; });
+    is(!await asks(), 'asks on a fresh page');
+    await tap(p, 20, 60); is(await asks(), 'does not ask after an edit');
+    await p.click('#undo'); is(!await asks(), 'still asks after undoing back to start');
+    await tap(p, 30, 60); is(await asks(), 'does not ask after a new edit following undo');
+    await p.evaluate(() => { while (document.querySelectorAll('[data-w=drop]').length > 1) document.querySelector('[data-w=drop]').click(); });
+    await make(p); await save(p, '#files'); is(!await asks(), 'asks right after saving .zip');
+    await p.click('#t-scene');
+    await tap(p, 40, 60); is(await asks(), 'does not ask after edit past saved state');
+    await p.click('#undo'); is(!await asks(), 'still asks after undoing back to saved state');
+    await tap(p, 50, 60); is(await asks(), 'does not ask after a fresh edit past saved state');
+    await p.click('#undo');
+    let asked = 0; p.on('dialog', d => { asked++; d.dismiss(); });
+    await p.close({ runBeforeUnload: true }).catch(() => {}); await new Promise(r => setTimeout(r, 400));
+    is(asked === 0 && p.isClosed(), 'real close prompted after undoing back to saved state');
+    return 'clean at start and after save';
+  },
+  async 're-making disables the plugin button and keeps failed saves clear'(p, is) {
+    await p.evaluate(() => { document.querySelector('[data-w=drop]').click(); });
+    await make(p);
+    is(await p.isEnabled('#plugin') && await p.isEnabled('#make'), 'buttons not ready after first make');
+    await p.click('#make');
+    is(await p.isDisabled('#make'), '#make stayed enabled during re-make');
+    is(await p.isDisabled('#plugin'), '#plugin stayed enabled during re-make');
+    const busySay = await p.evaluate(() => { document.getElementById('plugin').onclick(); return document.getElementById('say').textContent; });
+    is(/Finding the best tiles/.test(busySay), '#plugin ran while #make was busy');
+    await p.waitForFunction(() => document.getElementById('bar').hidden, null, { timeout: 240000 });
+    is(await p.isEnabled('#plugin') && await p.isEnabled('#make'), 'buttons did not re-enable after re-make');
+    await p.evaluate(() => { self.claude = { use: async () => ({ save: async () => { throw new Error('disk full'); } }) }; });
+    await p.click('#plugin');
+    await p.waitForFunction(() => document.getElementById('bar').hidden, null, { timeout: 240000 });
+    is(/can't be saved here/.test(await say(p)), 'failed plugin save overwrote the error message');
+    is(await p.evaluate(() => { const e = new Event('beforeunload', { cancelable: true }); dispatchEvent(e); return e.defaultPrevented; }), 'failed plugin save marked the scene saved');
+    is(await p.isEnabled('#plugin'), '#plugin stayed disabled after failed save');
+    return 'locked during make, error kept on save failure';
+  },
+  async 'low ground walker colors and off-screen lamp positions'(p, is) {
+    await p.evaluate(() => { document.querySelector('[data-w=drop]').click(); });
+    await slide(p, 'ground', [4]);
+    await p.evaluate(() => { maker.state.lamps[0].spots[0].x = -40; maker.state.lamps[1].spots[0].x = 250; });
+    await make(p);
+    const r = await rom(p);
+    is(r[0x3002] === 4, `ground byte was ${r[0x3002]}, expected 4`);
+    is(r[0x3004] === 0 && r[0x3005] === 159, `lamp X bytes were ${r[0x3004]}, ${r[0x3005]} instead of 0, 159`);
+    const walker = r.subarray(0x4000 + 6120, 0x4000 + 6120 + 16 * 120);
+    let black = 0;
+    for (let i = 0; i < walker.length; i += 6) if (!walker[i] && !walker[i + 1] && !walker[i + 2] && !walker[i + 3] && !walker[i + 4] && !walker[i + 5]) black++;
+    is(black === 0, `${black} of ${walker.length / 6} walker palettes were solid black`);
+    return `ground 4: ${walker.length / 6} lit palettes, lamps clamped to 0 and 159`;
+  },
+  async 'corrupt and unsupported zips are refused'(p, is) {
+    const at0 = f => fs.readFileSync(path.join(__dirname, '../lanterns', f));
+    const json = { maker: { dark: 44, sky: [{ y: 0, color: '#6070a0' }] }, haze: 0.05, ground: 128, on: [true], lamps: [{ name: 'amber', color: '#ffa440', power: 0.75, spots: [{ x: 60, y: 32, r: 3 }] }] };
+    const good = [['scene.json', Buffer.from(JSON.stringify(json))], ['art.png', at0('art.png')], ['walls.png', at0('walls.png')]];
+    const base = pack(good), eocd = base.length - 22, cd = base.readUInt32LE(eocd + 16);
+    const badMethod = Buffer.from(base); badMethod.writeUInt16LE(12, cd + 10); badMethod.writeUInt16LE(12, 8);
+    const badCdSig = Buffer.from(base); badCdSig.writeUInt32LE(0x02014B51, cd);
+    const badLocalSig = Buffer.from(base); badLocalSig.writeUInt32LE(0x04034B51, 0);
+    const badSlice = Buffer.from(base); badSlice.writeUInt32LE(0x7FFFFFFF, cd + 20);
+    const farEocd = Buffer.concat([base, Buffer.alloc(70000)]);
+    const was = await scene(p);
+    for (const [label, buf] of [['unsupported method 12', badMethod], ['bad CD signature', badCdSig], ['bad local signature', badLocalSig], ['out-of-bounds slice', badSlice], ['EOCD past 65557 bytes', farEocd]]) {
+      await p.evaluate(() => { document.getElementById('say').textContent = ''; });
+      await p.setInputFiles('#art', { name: 'bad.zip', mimeType: 'application/zip', buffer: buf });
+      await p.waitForFunction(() => document.getElementById('say').textContent, null, { timeout: 10000 });
+      is(/isn't a scene/.test(await say(p)), `${label} was not refused`);
+      is(await scene(p) === was, `${label} modified the scene`);
+    }
+    return '5 malformed zips refused';
+  },
 };
 (async () => {
   const b = await playwright[kind].launch({ args: kind === 'chromium' ? ['--no-sandbox'] : [] }); let bad = 0;

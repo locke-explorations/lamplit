@@ -18,14 +18,19 @@ def checksums():
     n = 0
     for f in FILES:
         folder = f.rpartition('/')[0]
-        if f.endswith('SHA256SUMS'):
+        if f == 'SHA256SUMS' or f.endswith('/SHA256SUMS'):
             for line in text(f).splitlines():
-                want, name = line.split(maxsplit=1); n += 1; it = f'{folder}/{name.lstrip("*")}'
+                line = line.strip()
+                if not line: continue
+                parts = line.split(maxsplit=1)
+                if len(parts) != 2: bad(f'{f}: malformed line {line!r}'); continue
+                want, name = parts; n += 1; clean = name.lstrip('*'); it = f'{folder}/{clean}' if folder else clean
                 if it not in KNOWN: bad(f'{f}: {name} is missing')
                 elif sha(it) != want: bad(f'{it}: not the file that {f} names')
         elif f.endswith('/tested.sha256'): # one checksum: the cartridge named like its folder
             it = f'{folder}/{folder.rpartition("/")[2]}.gbc'; n += 1
-            if sha(it) != text(f).strip(): bad(f'{it}: not the cartridge that was tested, see {f}')
+            if it not in KNOWN: bad(f'{f}: {it} is missing')
+            elif sha(it) != text(f).strip(): bad(f'{it}: not the cartridge that was tested, see {f}')
     return f'{n} checksums'
 
 SITE = 'https://locke-explorations.github.io/lamplit/'; HUB = 'https://github.com/locke-explorations/lamplit/'
@@ -72,9 +77,11 @@ def copies():
     groups = [s.split() for s in SAME]; plugin = 'baked/player/gbstudio/lamplit/'
     groups += [[f, f.replace('/lamplit/', '/example/plugins/lamplit/', 1)] for f in FILES if f.startswith(plugin)]
     for first, *rest in groups:
+        if first not in KNOWN: bad(f'{first} is missing'); continue
+        want = data(first)
         for f in rest:
             if f not in KNOWN: bad(f'{f} is missing, a copy of {first}')
-            elif data(f) != data(first): bad(f'{f} has to be the same as {first}')
+            elif data(f) != want: bad(f'{f} has to be the same as {first}')
     return f'{sum(len(g) - 1 for g in groups)} copies'
 
 def new_files(patch): # the files a patch brings along, whole
@@ -83,16 +90,25 @@ def new_files(patch): # the files a patch brings along, whole
         if '\nnew file mode ' not in part.split('\n@@')[0]: continue
         out[re.match(r'a/\S+ b/(\S+)', part)[1]] = [l[1:] for l in part.split('\n') if l.startswith('+') and not l.startswith('+++ ')]
     return out
-def pinned(): # the Chromatic download names one commit and one checksum, so that nobody gets a file that wasn't checked
-    f = 'chromatic/README.md'; zip_ = 'chromatic/lamplit-chromatic.zip'; links = re.findall(re.escape(HUB) + r'raw/([^/\s)]+)/' + re.escape(zip_), text(f)); n = 0
-    if not links: bad(f'{f}: no download link')
-    if f'`{sha(zip_)}`' not in text(f): bad(f'{f}: the checksum in it is not the one of {zip_}. After a new check, put the new commit into the link and the new checksum below it')
-    for c in links:
-        n += 1
-        if not re.fullmatch('[0-9a-f]{40}|v[0-9.]+', c): bad(f'{f}: the download has to name one commit or one release, not "{c}"'); continue
-        old = subprocess.run(['git', 'show', f'{c}:{zip_}'], cwd=top, capture_output=True) # GitHub's own checks have only the newest commit, there this part is left out
-        if old.returncode == 0 and hashlib.sha256(old.stdout).hexdigest() != sha(zip_): bad(f'{f}: the download link gives another file than {zip_}')
-    return f'{n} pinned download'
+PINNED = (
+    ('chromatic/README.md', 'chromatic/lamplit-chromatic.zip', True),
+    ('README.md', 'baked/player/gbstudio/lamplit-gb-studio-starter-1.1.0.zip', False),
+    ('baked/player/gbstudio/README.md', 'baked/player/gbstudio/lamplit-gb-studio-starter-1.1.0.zip', False),
+)
+def pinned(): # downloads name one commit and (for Chromatic) one checksum, so that nobody gets a file that wasn't checked
+    n = 0
+    for f, zip_, need_sum in PINNED:
+        if zip_ not in KNOWN: bad(f'{f}: {zip_} is missing'); continue
+        body, want = text(f), sha(zip_)
+        links = re.findall(re.escape(HUB) + r'raw/([^/\s)]+)/' + re.escape(zip_), body)
+        if not links: bad(f'{f}: no download link for {zip_}')
+        if need_sum and f'`{want}`' not in body: bad(f'{f}: the checksum in it is not the one of {zip_}. After a new check, put the new commit into the link and the new checksum below it')
+        for c in links:
+            n += 1
+            if not re.fullmatch('[0-9a-f]{40}|v[0-9.]+', c): bad(f'{f}: the download has to name one commit or one release, not "{c}"'); continue
+            old = subprocess.run(['git', 'show', f'{c}:{zip_}'], cwd=top, capture_output=True) # GitHub's own checks have only the newest commit, there this part is left out
+            if old.returncode == 0 and hashlib.sha256(old.stdout).hexdigest() != want: bad(f'{f}: the download link gives another file than {zip_}')
+    return f'{n} pinned downloads'
 
 def patches():
     head = lambda lines: [l for l in lines if not re.match(r'(//|/\*|#) ?(SPDX-License-Identifier|Copyright \(C\) 2026 locke)', l)]; n = 0
@@ -109,16 +125,26 @@ def packed():
     names = {}; n = 0
     for f in FILES: names.setdefault(sha(f), f)
     for z in ('scenes/lamplit-cartridges.zip', 'chromatic/lamplit-chromatic.zip'):
-        for i in zipfile.ZipFile(top / z).infolist():
-            if i.filename.endswith('.txt'): continue
-            n += 1
-            if hashlib.sha256(zipfile.ZipFile(top / z).read(i)).hexdigest() not in names: bad(f'{z}: {i.filename} in it is none of the files here. Pack it again')
-    games = json.JSONDecoder().raw_decode(text('play.html').partition('const GAMES = ')[2])[0]
+        with zipfile.ZipFile(top / z) as zf:
+            for i in zf.infolist():
+                if i.is_dir() or i.filename.endswith('.txt'): continue
+                n += 1
+                if hashlib.sha256(zf.read(i)).hexdigest() not in names: bad(f'{z}: {i.filename} in it is none of the files here. Pack it again')
+    play = text('play.html')
+    _, sep, tail = play.partition('const GAMES = ')
+    if not sep: bad('play.html: missing const GAMES'); games, games_raw = [], ''
+    else: games, end = json.JSONDecoder().raw_decode(tail); games_raw = tail[:end]
     for g in games: # each scene in the player is a cartridge from this repository. uCity isn't ours and has no file here
         rom = g.get('rom') or json.loads(re.search(r"scene\('[\w-]+', (.*)\)\s*$", text(f'play/{g["id"]}.js'), re.S)[1])['rom']; n += 1
         if g['id'] != 'ucity' and hashlib.sha256(gzip.decompress(base64.b64decode(rom))).hexdigest() not in names: bad(f'player: {g["name"]} in it is none of the cartridges here. Run emulator/web/make_page.py')
     core = text('emulator/core/lightcore.js')
-    if core not in text('play.html'): bad('play.html: the emulator in it is not emulator/core/lightcore.js')
+    if core not in play: bad('play.html: the emulator in it is not emulator/core/lightcore.js')
+    elif sep:
+        expected = (text('emulator/web/template.html')
+                    .replace('/*LIGHTCORE*/', core)
+                    .replace('/*GAMES*/', 'const GAMES = ' + games_raw)
+                    .replace('<script>', '<!--\n' + text('emulator/web/NOTICES.txt') + '-->\n<script>', 1))
+        if play != expected: bad('play.html: does not match emulator/web/template.html (with lightcore.js, GAMES and NOTICES.txt)')
     return f'{n} files inside the zips and the player'
 
 CODE = re.compile(r'(\.(py|js|c|h|cpp|s|asm|inc|v|sv|vh|vlt|sh|ys|sdc)|/Makefile)$'); MIT = ('kit/', 'music/', 'baked/', 'emulator/'); NOT_MIT = ('baked/sunset/', 'baked/sunset-water/', 'emulator/tests/')
@@ -136,11 +162,15 @@ def licenses():
     return f'{n} license lines'
 
 def scripts():
-    modes = {l.split('\t')[1]: l[:6] for l in subprocess.run(['git', 'ls-files', '-s'], cwd=top, capture_output=True, check=True, text=True).stdout.splitlines()}; n = 0
+    raw = subprocess.run(['git', 'ls-files', '-s', '-z'], cwd=top, capture_output=True, check=True).stdout.decode()
+    modes = {l.split('\t', 1)[1]: l[:6] for l in raw.split('\0') if l}; n = 0
     for f in FILES:
         if not f.endswith('.sh'): continue
         n += 1
-        if modes.get(f, '100755') != '100755': bad(f'{f}: not executable. git update-index --chmod=+x {f}')
+        if f in modes:
+            if modes[f] != '100755': bad(f'{f}: not executable. git update-index --chmod=+x {f}')
+        elif not ((top / f).stat().st_mode & 0o111):
+            bad(f'{f}: not executable. chmod +x {f}')
         if not data(f).startswith(b'#!'): bad(f'{f}: the first line has to say which shell runs it')
         if b'\r' in data(f): bad(f'{f}: Windows line ends')
     return f'{n} scripts'

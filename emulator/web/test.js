@@ -86,6 +86,177 @@ const path = require('path'), { chromium, devices } = require(process.env.PLAYWR
   await keys.keyboard.up('x')
   await frames()
   say(await focusId() !== 'again' && await keys.evaluate(() => masks.some(k => k & 16) && masks.at(-1) === 0), 'X reaches the game and releases after a pointer restart')
+  // Picker guard: selecting 'own' or '' must neither throw nor switch scenes.
+  const litBeforePick = await keys.evaluateHandle(() => window.player.lit)
+  await keys.evaluate(() => {
+    const pick = document.getElementById('pick')
+    pick.value = 'own'
+    pick.dispatchEvent(new Event('change'))
+    const blank = document.createElement('option')
+    blank.value = ''
+    pick.prepend(blank)
+    pick.value = ''
+    pick.dispatchEvent(new Event('change'))
+    blank.remove()
+  })
+  say(await keys.evaluate(prev => window.player.lit === prev, litBeforePick), 'scene picker ignores own and empty values')
+  await litBeforePick.dispose()
+  // Wrong-size and oversized files are rejected cleanly without reading oversized buffers.
+  await keys.setInputFiles('#file', { name: 'notes.txt', mimeType: 'text/plain', buffer: Buffer.alloc(100) })
+  say(await keys.textContent('#say') === 'notes.txt is not a Game Boy game or a light table.', 'wrong-size file shows plain rejection message')
+  const oversized = await keys.evaluate(async () => {
+    let read = false
+    await window.player.take([{
+      name: 'huge.bin',
+      size: 500 * 1024 * 1024,
+      arrayBuffer() { read = true; throw new Error('must not read oversized file') },
+    }])
+    return { read, said: document.getElementById('say').textContent }
+  })
+  say(!oversized.read && oversized.said === 'huge.bin is not a Game Boy game or a light table.', 'oversized file is rejected before reading its bytes')
+  // Loading a .table on a live-light scene while paused and while playing updates the canvas right away.
+  await keys.click('#pause')
+  say(await keys.textContent('#pause') === 'Go on', 'live scene pauses before loading a light table')
+  const pixelHex = () => keys.evaluate(() => {
+    const d = document.getElementById('lit').getContext('2d').getImageData(0, 0, 160, 144).data
+    let h = 2166136261
+    for (let i = 0; i < d.length; i++) h = Math.imul(h ^ d[i], 16777619)
+    return h >>> 0
+  })
+  const beforeTable = await pixelHex()
+  const warmTable = Buffer.alloc(68)
+  warmTable[64] = 255; warmTable[65] = 64; warmTable[66] = 32; warmTable[67] = 1
+  await keys.setInputFiles('#file', { name: 'warm.table', mimeType: 'application/octet-stream', buffer: warmTable })
+  await keys.waitForFunction(() => document.getElementById('say').textContent === 'Light table loaded.')
+  const afterWarm = await pixelHex()
+  const matchesRelight = await keys.evaluate(() => {
+    const got = document.getElementById('lit').getContext('2d').getImageData(0, 0, 160, 144).data
+    const want = window.player.lit.relight()
+    return got.length === want.length && got.every((v, i) => v === want[i])
+  })
+  say(afterWarm !== beforeTable && matchesRelight, 'loading a .table while paused relights and redraws the canvas')
+  await keys.selectOption('#colors', 'chromatic')
+  const afterChromatic = await pixelHex()
+  say(afterChromatic !== afterWarm && afterChromatic !== beforeTable, 'changing colors while paused keeps the newly loaded light table')
+  await keys.selectOption('#colors', 'raw')
+  await keys.click('#pause')
+  const darkTable = Buffer.alloc(68)
+  darkTable[67] = 1
+  await keys.evaluate(() => { document.getElementById('say').textContent = '' })
+  await keys.setInputFiles('#file', { name: 'dark.table', mimeType: 'application/octet-stream', buffer: darkTable })
+  await keys.waitForFunction(() => document.getElementById('say').textContent === 'Light table loaded.')
+  await keys.waitForFunction(prev => {
+    const d = document.getElementById('lit').getContext('2d').getImageData(0, 0, 160, 144).data
+    let h = 2166136261
+    for (let i = 0; i < d.length; i++) h = Math.imul(h ^ d[i], 16777619)
+    return (h >>> 0) !== prev
+  }, afterWarm)
+  say(await keys.textContent('#say') === 'Light table loaded.', 'loading a .table while playing updates the canvas')
+  // Loading a .table on a baked (ordinary cartridge) scene explains honestly and does not call setTable.
+  await keys.locator('#games button', { hasText: 'Lanterns by a pond' }).click()
+  await keys.waitForFunction(() => document.body.classList.contains('baked') && window.player.lit === window.player.plain)
+  await keys.evaluate(() => {
+    window.bakedSetTableCalls = 0
+    const orig = window.player.lit.setTable.bind(window.player.lit)
+    window.player.lit.setTable = t => { window.bakedSetTableCalls++; return orig(t) }
+  })
+  await keys.setInputFiles('#file', { name: 'warm.table', mimeType: 'application/octet-stream', buffer: warmTable })
+  await keys.waitForFunction(() => document.getElementById('say').textContent.includes('ordinary cartridge'))
+  const bakedResult = await keys.evaluate(() => ({
+    calls: window.bakedSetTableCalls,
+    said: document.getElementById('say').textContent,
+  }))
+  say(bakedResult.calls === 0 && !bakedResult.said.includes('Light table loaded.') && bakedResult.said.includes('ordinary cartridge'), 'loading a .table on a baked scene explains it is an ordinary cartridge')
   await desktop.close()
+  // Audio silencing on pause, scene switch, and Sound off, plus graceful Web Audio failure handling.
+  const baseUrl = p.url().split('#')[0]
+  const audioCtx = await b.newContext({ viewport: { width: 1280, height: 800 } })
+  await audioCtx.route(/^https?:/, r => r.abort())
+  await audioCtx.addInitScript(() => {
+    window.__audio = { contexts: [], sources: [], resumeCalls: 0, suspendCalls: 0 }
+    window.AudioContext = class MockAudioContext {
+      constructor(opts) {
+        this.opts = opts
+        this.state = 'suspended'
+        this.currentTime = 0
+        this.destination = {}
+        window.__audio.contexts.push(this)
+      }
+      resume() { window.__audio.resumeCalls++; this.state = 'running'; return Promise.resolve() }
+      suspend() { window.__audio.suspendCalls++; this.state = 'suspended'; return Promise.resolve() }
+      createBuffer(ch, len, rate) {
+        const data = Array.from({ length: ch }, () => new Float32Array(len))
+        return { numberOfChannels: ch, length: len, sampleRate: rate, getChannelData: i => data[i] }
+      }
+      createBufferSource() {
+        const node = {
+          started: false, stopped: false, onended: null,
+          connect() {},
+          start() { this.started = true },
+          stop() { this.stopped = true; this.onended?.() },
+        }
+        window.__audio.sources.push(node)
+        return node
+      }
+    }
+    delete window.webkitAudioContext
+  })
+  const soundPage = await audioCtx.newPage()
+  soundPage.on('pageerror', e => say(false, 'audio test: ' + e.message))
+  await soundPage.goto(baseUrl + '#lakeside-day')
+  await soundPage.waitForSelector('#games button[aria-pressed=true]')
+  await soundPage.click('#sound')
+  await soundPage.waitForFunction(() => document.getElementById('sound').getAttribute('aria-pressed') === 'true')
+  await soundPage.waitForFunction(() => window.__audio.sources.some(s => s.started && !s.stopped))
+  await soundPage.click('#pause')
+  say(await soundPage.evaluate(() => window.__audio.sources.length > 0 && window.__audio.sources.every(s => s.stopped)), 'pausing stops active audio sources')
+  await soundPage.click('#pause')
+  await soundPage.waitForFunction(() => window.__audio.sources.some(s => s.started && !s.stopped))
+  const oldSceneLit = await soundPage.evaluateHandle(() => window.player.lit)
+  await soundPage.evaluate(() => { window.__beforeSwitch = window.__audio.sources.filter(s => s.started && !s.stopped) })
+  await soundPage.locator('#games button', { hasText: 'Garden at night' }).click()
+  await soundPage.waitForFunction(prev => window.player.lit !== prev, oldSceneLit)
+  await oldSceneLit.dispose()
+  say(await soundPage.evaluate(() => window.__beforeSwitch.length > 0 && window.__beforeSwitch.every(s => s.stopped)), 'switching scenes stops previous scene audio sources')
+  await soundPage.waitForFunction(() => window.__audio.sources.some(s => s.started && !s.stopped))
+  await soundPage.evaluate(() => { window.__beforeMute = window.__audio.sources.filter(s => s.started && !s.stopped) })
+  await soundPage.click('#sound')
+  await soundPage.waitForFunction(() => document.getElementById('sound').getAttribute('aria-pressed') === 'false')
+  const muteCheck = await soundPage.evaluate(async () => {
+    const countAtMute = window.__audio.sources.length
+    for (let i = 0; i < 4; i++) await new Promise(r => requestAnimationFrame(r))
+    return {
+      stoppedAll: window.__beforeMute.length > 0 && window.__beforeMute.every(s => s.stopped),
+      suspended: window.__audio.contexts[0]?.state === 'suspended',
+      noNewSources: window.__audio.sources.length === countAtMute,
+    }
+  })
+  say(muteCheck.stoppedAll && muteCheck.suspended && muteCheck.noNewSources, 'turning Sound off stops active sources, suspends AudioContext, and schedules no new audio')
+  await audioCtx.close()
+  // Web Audio constructor throw & rejected resume() must fail gracefully without flipping aria-pressed.
+  const blockedCtx = await b.newContext({ viewport: { width: 1280, height: 800 } })
+  await blockedCtx.route(/^https?:/, r => r.abort())
+  await blockedCtx.addInitScript(() => {
+    window.AudioContext = function () { throw new Error('AudioContext blocked') }
+    delete window.webkitAudioContext
+  })
+  const blockedPage = await blockedCtx.newPage()
+  blockedPage.on('pageerror', e => say(false, 'blocked audio test: ' + e.message))
+  await blockedPage.goto(baseUrl + '#lakeside-day')
+  await blockedPage.waitForSelector('#games button[aria-pressed=true]')
+  await blockedPage.click('#sound')
+  await blockedPage.waitForFunction(() => document.getElementById('say').textContent.includes('Sound'))
+  say(await blockedPage.getAttribute('#sound', 'aria-pressed') === 'false', 'AudioContext throw keeps Sound unpressed without page error')
+  await blockedPage.evaluate(() => {
+    document.getElementById('say').textContent = ''
+    window.AudioContext = class {
+      constructor() { this.state = 'suspended' }
+      resume() { return Promise.reject(new Error('autoplay blocked')) }
+    }
+  })
+  await blockedPage.click('#sound')
+  await blockedPage.waitForFunction(() => document.getElementById('say').textContent.includes('Sound'))
+  say(await blockedPage.getAttribute('#sound', 'aria-pressed') === 'false', 'rejected AudioContext.resume keeps Sound unpressed without page error')
+  await blockedCtx.close()
   await b.close(); console.log(bad ? `${bad} WRONG` : 'all right'); process.exit(bad ? 1 : 0);
 })();

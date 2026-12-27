@@ -1,0 +1,603 @@
+// SPDX-License-Identifier: MIT
+// Copyright (C) 2026 locke-explorations
+// test_cli.js: unit and integration tests for baked/png.js, baked/make.js, and baked/check.js.
+'use strict';
+
+const assert = require('assert');
+const { spawnSync } = require('child_process');
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const zlib = require('zlib');
+
+const Png = require('./png.js');
+const Glow = require('./glow.js');
+
+const BAKED_DIR = __dirname;
+const MAKE_JS = path.join(BAKED_DIR, 'make.js');
+const CHECK_JS = path.join(BAKED_DIR, 'check.js');
+const PNG_SIG = Buffer.from([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A]);
+
+let passed = 0;
+function test(name, fn) {
+  try {
+    fn();
+    passed++;
+    console.log(`  ok  ${name}`);
+  } catch (e) {
+    console.error(`  FAIL  ${name}`);
+    console.error(e);
+    process.exitCode = 1;
+  }
+}
+
+// CRC-32 helper for crafting spec-valid PNG test fixtures
+const crcTable = Uint32Array.from({ length: 256 }, (_, n) => {
+  for (let k = 0; k < 8; k++) n = n & 1 ? 0xEDB88320 ^ (n >>> 1) : (n >>> 1);
+  return n >>> 0;
+});
+function crc32(buf) {
+  let c = 0xFFFFFFFF;
+  for (const b of buf) c = crcTable[(c ^ b) & 255] ^ (c >>> 8);
+  return (c ^ 0xFFFFFFFF) >>> 0;
+}
+function chunk(type, data) {
+  const d = Buffer.isBuffer(data) ? data : Buffer.from(data);
+  const out = Buffer.alloc(12 + d.length);
+  out.writeUInt32BE(d.length, 0);
+  out.write(type, 4, 'latin1');
+  d.copy(out, 8);
+  out.writeUInt32BE(crc32(out.subarray(4, 8 + d.length)), 8 + d.length);
+  return out;
+}
+function ihdr(w, h, depth, colorType, { comp = 0, filt = 0, lace = 0 } = {}) {
+  const d = Buffer.alloc(13);
+  d.writeUInt32BE(w, 0);
+  d.writeUInt32BE(h, 4);
+  d[8] = depth;
+  d[9] = colorType;
+  d[10] = comp;
+  d[11] = filt;
+  d[12] = lace;
+  return chunk('IHDR', d);
+}
+function buildPng({ width, height, depth = 8, colorType = 2, comp = 0, filt = 0, lace = 0, plte = null, trns = null, raw = null, idatChunks = null, omitIHDR = false, omitIDAT = false }) {
+  const parts = [PNG_SIG];
+  if (!omitIHDR) parts.push(ihdr(width, height, depth, colorType, { comp, filt, lace }));
+  if (plte) parts.push(chunk('PLTE', plte));
+  if (trns) parts.push(chunk('tRNS', trns));
+  if (!omitIDAT) {
+    if (idatChunks) {
+      for (const c of idatChunks) parts.push(chunk('IDAT', c));
+    } else {
+      parts.push(chunk('IDAT', zlib.deflateSync(raw)));
+    }
+  }
+  parts.push(chunk('IEND', Buffer.alloc(0)));
+  return Buffer.concat(parts);
+}
+
+function paeth(a, b, c) {
+  const p = a + b - c;
+  const pa = Math.abs(p - a), pb = Math.abs(p - b), pc = Math.abs(p - c);
+  return pa <= pb && pa <= pc ? a : pb <= pc ? b : c;
+}
+function encodeFilteredRows(px, w, h, bpp, filters) {
+  const row = px.length / h;
+  const out = Buffer.alloc((row + 1) * h);
+  for (let y = 0; y < h; y++) {
+    const f = filters[y % filters.length];
+    out[y * (row + 1)] = f;
+    for (let i = 0; i < row; i++) {
+      const x = px[y * row + i];
+      const a = i >= bpp ? px[y * row + i - bpp] : 0;
+      const b = y > 0 ? px[(y - 1) * row + i] : 0;
+      const c = i >= bpp && y > 0 ? px[(y - 1) * row + i - bpp] : 0;
+      let pred = 0;
+      if (f === 1) pred = a;
+      else if (f === 2) pred = b;
+      else if (f === 3) pred = (a + b) >> 1;
+      else if (f === 4) pred = paeth(a, b, c);
+      out[y * (row + 1) + 1 + i] = (x - pred) & 255;
+    }
+  }
+  return out;
+}
+
+function runNode(script, cliArgs) {
+  return spawnSync(process.execPath, [script, ...cliArgs], { encoding: 'utf8' });
+}
+
+function assertCleanFail(res, pattern) {
+  assert.strictEqual(res.status, 1, `expected exit 1, got ${res.status}\nstdout: ${res.stdout}\nstderr: ${res.stderr}`);
+  assert.ok(!/TypeError|RangeError|ReferenceError|^\s+at\s+/m.test(res.stderr), `expected plain error without stack trace, got:\n${res.stderr}`);
+  if (pattern) assert.match(res.stderr, pattern);
+}
+
+function makeSolidRgb(r, g, b, w = 160, h = 144) {
+  const rgb = new Uint8Array(w * h * 3);
+  for (let i = 0; i < w * h; i++) {
+    rgb[i * 3] = r;
+    rgb[i * 3 + 1] = g;
+    rgb[i * 3 + 2] = b;
+  }
+  return rgb;
+}
+
+console.log('png.js:');
+
+test('write/read RGB 8-bit round-trip (Uint8Array, Buffer, subarray, Array)', () => {
+  const w = 5, h = 4;
+  const rgb = new Uint8Array(w * h * 3);
+  for (let i = 0; i < rgb.length; i++) rgb[i] = (i * 37 + 13) & 255;
+
+  const buf = Png.write(w, h, rgb);
+  assert.ok(PNG_SIG.equals(buf.subarray(0, 8)));
+  const out = Png.read(buf);
+  assert.strictEqual(out.width, w);
+  assert.strictEqual(out.height, h);
+  assert.deepStrictEqual(out.rgb, rgb);
+  assert.deepStrictEqual(out.alpha, new Uint8Array(w * h).fill(255));
+
+  // Subarray with non-zero byteOffset
+  const padded = new Uint8Array(rgb.length + 17);
+  padded.set(rgb, 11);
+  const sub = padded.subarray(11, 11 + rgb.length);
+  const fromSub = Png.read(Png.write(w, h, sub));
+  assert.deepStrictEqual(fromSub.rgb, rgb);
+
+  // Plain JS array and Uint8Array input to read()
+  const fromArr = Png.read(new Uint8Array(Png.write(w, h, Array.from(rgb))));
+  assert.deepStrictEqual(fromArr.rgb, rgb);
+});
+
+test('read 16-bit RGB and 8/16-bit RGBA', () => {
+  // 16-bit RGB 2x1
+  const rawRgb16 = Buffer.from([
+    0, // filter 0
+    0x12, 0x34, 0x56, 0x78, 0x9A, 0xBC,
+    0xFE, 0xDC, 0x00, 0xFF, 0x80, 0x01,
+  ]);
+  const rgb16 = Png.read(buildPng({ width: 2, height: 1, depth: 16, colorType: 2, raw: rawRgb16 }));
+  assert.deepStrictEqual(Array.from(rgb16.rgb), [0x12, 0x56, 0x9A, 0xFE, 0x00, 0x80]);
+  assert.deepStrictEqual(Array.from(rgb16.alpha), [255, 255]);
+
+  // 8-bit RGBA 2x1
+  const rawRgba8 = Buffer.from([0, 10, 20, 30, 40, 50, 60, 70, 0]);
+  const rgba8 = Png.read(buildPng({ width: 2, height: 1, depth: 8, colorType: 6, raw: rawRgba8 }));
+  assert.deepStrictEqual(Array.from(rgba8.rgb), [10, 20, 30, 50, 60, 70]);
+  assert.deepStrictEqual(Array.from(rgba8.alpha), [40, 0]);
+
+  // 16-bit RGBA 2x1
+  const rawRgba16 = Buffer.from([
+    0,
+    0xAA, 0x00, 0xBB, 0x00, 0xCC, 0x00, 0xDD, 0x00,
+    0x11, 0xFF, 0x22, 0xFF, 0x33, 0xFF, 0x44, 0xFF,
+  ]);
+  const rgba16 = Png.read(buildPng({ width: 2, height: 1, depth: 16, colorType: 6, raw: rawRgba16 }));
+  assert.deepStrictEqual(Array.from(rgba16.rgb), [0xAA, 0xBB, 0xCC, 0x11, 0x22, 0x33]);
+  assert.deepStrictEqual(Array.from(rgba16.alpha), [0xDD, 0x44]);
+});
+
+test('read grayscale (1, 2, 4, 8, 16-bit) and grayscale+alpha (8, 16-bit)', () => {
+  // 1-bit grayscale 3x2 (non-byte-aligned width)
+  const g1 = Png.read(buildPng({
+    width: 3, height: 2, depth: 1, colorType: 0,
+    raw: Buffer.from([0, 0b10100000, 0, 0b01000000]),
+  }));
+  assert.deepStrictEqual(Array.from(g1.rgb), [
+    255, 255, 255, 0, 0, 0, 255, 255, 255,
+    0, 0, 0, 255, 255, 255, 0, 0, 0,
+  ]);
+
+  // 2-bit grayscale 4x1 (values 0, 1, 2, 3 -> 0, 85, 170, 255)
+  const g2 = Png.read(buildPng({
+    width: 4, height: 1, depth: 2, colorType: 0,
+    raw: Buffer.from([0, 0b00011011]),
+  }));
+  assert.deepStrictEqual(Array.from(g2.rgb), [0, 0, 0, 85, 85, 85, 170, 170, 170, 255, 255, 255]);
+
+  // 4-bit grayscale 3x1 (values 0, 7, 15 -> 0, 119, 255)
+  const g4 = Png.read(buildPng({
+    width: 3, height: 1, depth: 4, colorType: 0,
+    raw: Buffer.from([0, 0x07, 0xF0]),
+  }));
+  assert.deepStrictEqual(Array.from(g4.rgb), [0, 0, 0, 119, 119, 119, 255, 255, 255]);
+
+  // 8-bit grayscale with tRNS
+  const g8 = Png.read(buildPng({
+    width: 2, height: 1, depth: 8, colorType: 0,
+    trns: Buffer.from([0x00, 0x40]),
+    raw: Buffer.from([0, 0x40, 0x80]),
+  }));
+  assert.deepStrictEqual(Array.from(g8.rgb), [0x40, 0x40, 0x40, 0x80, 0x80, 0x80]);
+  assert.deepStrictEqual(Array.from(g8.alpha), [0, 255]);
+
+  // 16-bit grayscale
+  const g16 = Png.read(buildPng({
+    width: 2, height: 1, depth: 16, colorType: 0,
+    raw: Buffer.from([0, 0x20, 0x99, 0xE0, 0x11]),
+  }));
+  assert.deepStrictEqual(Array.from(g16.rgb), [0x20, 0x20, 0x20, 0xE0, 0xE0, 0xE0]);
+
+  // 8-bit grayscale + alpha
+  const ga8 = Png.read(buildPng({
+    width: 2, height: 1, depth: 8, colorType: 4,
+    raw: Buffer.from([0, 50, 128, 200, 255]),
+  }));
+  assert.deepStrictEqual(Array.from(ga8.rgb), [50, 50, 50, 200, 200, 200]);
+  assert.deepStrictEqual(Array.from(ga8.alpha), [128, 255]);
+
+  // 16-bit grayscale + alpha
+  const ga16 = Png.read(buildPng({
+    width: 1, height: 1, depth: 16, colorType: 4,
+    raw: Buffer.from([0, 0x77, 0x00, 0x33, 0xFF]),
+  }));
+  assert.deepStrictEqual(Array.from(ga16.rgb), [0x77, 0x77, 0x77]);
+  assert.deepStrictEqual(Array.from(ga16.alpha), [0x33]);
+});
+
+test('read indexed PNG (depths 1, 2, 4, 8) with tRNS', () => {
+  const plte = Buffer.from([
+    255, 0, 0,
+    0, 255, 0,
+    0, 0, 255,
+    255, 255, 0,
+  ]);
+  const trns = Buffer.from([0, 128]);
+
+  // 8-bit indexed
+  const idx8 = Png.read(buildPng({
+    width: 4, height: 1, depth: 8, colorType: 3, plte, trns,
+    raw: Buffer.from([0, 0, 1, 2, 3]),
+  }));
+  assert.deepStrictEqual(Array.from(idx8.rgb), [255, 0, 0, 0, 255, 0, 0, 0, 255, 255, 255, 0]);
+  assert.deepStrictEqual(Array.from(idx8.alpha), [0, 128, 255, 255]);
+
+  // 2-bit indexed (width=3, non-byte-aligned)
+  const idx2 = Png.read(buildPng({
+    width: 3, height: 1, depth: 2, colorType: 3, plte, trns,
+    raw: Buffer.from([0, 0b11100100]), // indices 3, 2, 1
+  }));
+  assert.deepStrictEqual(Array.from(idx2.rgb), [255, 255, 0, 0, 0, 255, 0, 255, 0]);
+  assert.deepStrictEqual(Array.from(idx2.alpha), [255, 255, 128]);
+
+  // 4-bit indexed
+  const idx4 = Png.read(buildPng({
+    width: 2, height: 1, depth: 4, colorType: 3, plte,
+    raw: Buffer.from([0, 0x20]), // indices 2, 0
+  }));
+  assert.deepStrictEqual(Array.from(idx4.rgb), [0, 0, 255, 255, 0, 0]);
+
+  // 1-bit indexed
+  const idx1 = Png.read(buildPng({
+    width: 2, height: 1, depth: 1, colorType: 3, plte: plte.subarray(0, 6),
+    raw: Buffer.from([0, 0b01000000]), // indices 0, 1
+  }));
+  assert.deepStrictEqual(Array.from(idx1.rgb), [255, 0, 0, 0, 255, 0]);
+});
+
+test('read PNG with all 5 filter types (None, Sub, Up, Average, Paeth) and split IDAT chunks', () => {
+  const w = 7, h = 5;
+  const px = Buffer.alloc(w * h * 3);
+  for (let i = 0; i < px.length; i++) px[i] = (i * 53 + (i >> 2) * 19) & 255;
+
+  // Test each filter individually and mixed across all 5 rows
+  for (const filters of [[0], [1], [2], [3], [4], [0, 1, 2, 3, 4], [4, 3, 2, 1, 0]]) {
+    const raw = encodeFilteredRows(px, w, h, 3, filters);
+    const compressed = zlib.deflateSync(raw);
+    const mid = compressed.length >> 1;
+    const png = buildPng({
+      width: w, height: h, depth: 8, colorType: 2,
+      idatChunks: [compressed.subarray(0, mid), Buffer.alloc(0), compressed.subarray(mid)],
+    });
+    const decoded = Png.read(png);
+    assert.deepStrictEqual(Buffer.from(decoded.rgb), px, `filter sequence ${filters}`);
+  }
+});
+
+test('read real repository PNGs', () => {
+  const art = Png.read(fs.readFileSync(path.join(BAKED_DIR, 'lanterns/art.png')));
+  assert.strictEqual(art.width, 160);
+  assert.strictEqual(art.height, 144);
+  const walls = Png.read(fs.readFileSync(path.join(BAKED_DIR, 'lanterns/walls.png')));
+  assert.strictEqual(walls.width, 160);
+  assert.strictEqual(walls.height, 144);
+});
+
+test('reject empty, tiny, bad-signature, truncated, and malformed PNGs', () => {
+  // Empty and tiny buffers -> 'not a PNG file' (not RangeError)
+  assert.throws(() => Png.read(Buffer.alloc(0)), { message: 'not a PNG file' });
+  assert.throws(() => Png.read(Buffer.from([0x89, 0x50, 0x4E, 0x47])), { message: 'not a PNG file' });
+  // First 4 bytes valid, last 4 bytes wrong -> must still fail!
+  assert.throws(() => Png.read(Buffer.from([0x89, 0x50, 0x4E, 0x47, 0, 0, 0, 0])), { message: 'not a PNG file' });
+  assert.throws(() => Png.read(Buffer.from('not a png at all')), { message: 'not a PNG file' });
+
+  // Truncated chunk header (only 5 bytes after signature)
+  assert.throws(() => Png.read(Buffer.concat([PNG_SIG, Buffer.alloc(5)])), /truncated PNG/);
+
+  // Truncated chunk data (claims 100 bytes, only 4 present)
+  const shortChunk = Buffer.alloc(12);
+  shortChunk.writeUInt32BE(100, 0);
+  shortChunk.write('IHDR', 4, 'latin1');
+  assert.throws(() => Png.read(Buffer.concat([PNG_SIG, shortChunk])), /truncated PNG/);
+
+  // Overflowing chunk length (0xFFFFFFFF)
+  const overflowChunk = Buffer.alloc(16);
+  overflowChunk.writeUInt32BE(0xFFFFFFFF, 0);
+  overflowChunk.write('IHDR', 4, 'latin1');
+  assert.throws(() => Png.read(Buffer.concat([PNG_SIG, overflowChunk])), /truncated PNG/);
+
+  // Bad IHDR length
+  assert.throws(() => Png.read(Buffer.concat([PNG_SIG, chunk('IHDR', Buffer.alloc(5)), chunk('IEND', Buffer.alloc(0))])), /bad PNG header/);
+
+  // Missing IHDR
+  assert.throws(() => Png.read(buildPng({ width: 1, height: 1, omitIHDR: true, raw: Buffer.from([0, 0, 0, 0]) })), /missing PNG header/);
+
+  // Zero dimensions
+  assert.throws(() => Png.read(buildPng({ width: 0, height: 1, raw: Buffer.alloc(0) })), /bad PNG dimensions/);
+  assert.throws(() => Png.read(buildPng({ width: 1, height: 0, raw: Buffer.alloc(0) })), /bad PNG dimensions/);
+
+  // Interlaced PNG
+  assert.throws(() => Png.read(buildPng({ width: 1, height: 1, lace: 1, raw: Buffer.from([0, 0, 0, 0]) })), /without interlacing/);
+
+  // Invalid compression / filter method
+  assert.throws(() => Png.read(buildPng({ width: 1, height: 1, comp: 1, raw: Buffer.from([0, 0, 0, 0]) })), /unsupported PNG format/);
+  assert.throws(() => Png.read(buildPng({ width: 1, height: 1, filt: 1, raw: Buffer.from([0, 0, 0, 0]) })), /unsupported PNG format/);
+
+  // Invalid color type and invalid bit depth for color type
+  assert.throws(() => Png.read(buildPng({ width: 1, height: 1, colorType: 5, raw: Buffer.from([0, 0]) })), /unsupported PNG color type/);
+  assert.throws(() => Png.read(buildPng({ width: 1, height: 1, colorType: 2, depth: 4, raw: Buffer.from([0, 0, 0]) })), /unsupported PNG bit depth/);
+  assert.throws(() => Png.read(buildPng({ width: 1, height: 1, colorType: 3, depth: 16, plte: Buffer.from([0, 0, 0]), raw: Buffer.from([0, 0, 0]) })), /unsupported PNG bit depth/);
+  assert.throws(() => Png.read(buildPng({ width: 1, height: 1, colorType: 6, depth: 4, raw: Buffer.from([0, 0, 0]) })), /unsupported PNG bit depth/);
+
+  // Missing or malformed PLTE for indexed PNG
+  assert.throws(() => Png.read(buildPng({ width: 1, height: 1, colorType: 3, raw: Buffer.from([0, 0]) })), /missing PNG palette/);
+  assert.throws(() => Png.read(buildPng({ width: 1, height: 1, colorType: 3, plte: Buffer.from([1, 2]), raw: Buffer.from([0, 0]) })), /missing PNG palette/);
+
+  // Out-of-bounds palette index
+  assert.throws(() => Png.read(buildPng({ width: 1, height: 1, colorType: 3, plte: Buffer.from([10, 20, 30]), raw: Buffer.from([0, 2]) })), /palette index out of range/);
+
+  // Missing IDAT
+  assert.throws(() => Png.read(buildPng({ width: 1, height: 1, omitIDAT: true })), /missing PNG image data/);
+
+  // Truncated decompressed IDAT
+  assert.throws(() => Png.read(buildPng({ width: 2, height: 2, colorType: 2, raw: Buffer.from([0, 1, 2, 3]) })), /truncated PNG image data/);
+
+  // Unknown filter byte
+  assert.throws(() => Png.read(buildPng({ width: 1, height: 1, colorType: 2, raw: Buffer.from([5, 0, 0, 0]) })), /unknown PNG filter 5/);
+  assert.throws(() => Png.read(buildPng({ width: 1, height: 1, colorType: 2, raw: Buffer.from([255, 0, 0, 0]) })), /unknown PNG filter 255/);
+
+  // Decompression bomb (1x1 header expects 4 bytes, IDAT inflates to 1 MiB)
+  const bomb = buildPng({ width: 1, height: 1, colorType: 2, raw: Buffer.alloc(1024 * 1024) });
+  assert.throws(() => Png.read(bomb), /larger than its header/);
+
+  // write() input checks
+  assert.throws(() => Png.write(0, 1, Buffer.alloc(0)), /bad PNG dimensions/);
+  assert.throws(() => Png.write(2, 2, Buffer.alloc(3)), /not enough pixel data/);
+});
+
+const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'lamplit-cli-test-'));
+
+try {
+  console.log('make.js:');
+
+  test('--help and -h print usage and exit 0', () => {
+    for (const flag of ['--help', '-h']) {
+      const res = runNode(MAKE_JS, [flag]);
+      assert.strictEqual(res.status, 0);
+      assert.match(res.stdout, /Usage:/);
+      assert.match(res.stdout, /--time/);
+      assert.match(res.stdout, /--lake/);
+      assert.match(res.stdout, /--gbstudio/);
+    }
+  });
+
+  test('no arguments and unknown flags fail cleanly', () => {
+    assertCleanFail(runNode(MAKE_JS, []), /make\.js/);
+    assertCleanFail(runNode(MAKE_JS, ['--bogus', 'foo.png']), /unknown option: --bogus/);
+    assertCleanFail(runNode(MAKE_JS, ['-x', 'foo.png']), /unknown option: -x/);
+    assertCleanFail(runNode(MAKE_JS, ['foo.png', '--unknown']), /unknown option: --unknown/);
+  });
+
+  test('--time rejects missing, non-numeric, negative, fractional, and >255 values', () => {
+    for (const bad of [
+      ['--time'],
+      ['a.png', '--time'],
+      ['--time', 'abc', 'a.png'],
+      ['--time', '-1', 'a.png'],
+      ['--time', '256', 'a.png'],
+      ['--time', '1.5', 'a.png'],
+      ['--time', '--half', 'a.png'],
+      ['--time=', 'a.png'],
+      ['--time=999', 'a.png'],
+    ]) {
+      assertCleanFail(runNode(MAKE_JS, bad), /--time/);
+    }
+  });
+
+  test('--lake rejects missing or malformed values', () => {
+    for (const bad of [
+      ['--lake'],
+      ['a.png', '--lake'],
+      ['--lake', '--half', 'a.png'],
+      ['--lake', '', 'a.png'],
+      ['--lake', 'abc,32', 'a.png'],
+      ['--lake', '80,abc', 'a.png'],
+      ['--lake', '80,', 'a.png'],
+      ['--lake', '80,0', 'a.png'],
+      ['--lake', '80,20', 'a.png'],
+      ['--lake', '40,32', 'a.png'],
+      ['--lake', '120,32', 'a.png'],
+      ['--lake', '80,32,', 'a.png'],
+      ['--lake', '80,32,front.png,extra', 'a.png'],
+      ['--lake=', 'a.png'],
+    ]) {
+      assertCleanFail(runNode(MAKE_JS, bad), /--lake|a lake/);
+    }
+  });
+
+  test('malformed scene.json files fail cleanly without TypeError', () => {
+    const cases = [
+      ['syntax.json', '{ "art": "art.png", }', /typing mistake/],
+      ['null.json', 'null', /JSON object/],
+      ['array.json', '[]', /JSON object/],
+      ['no-art.json', '{}', /needs "art"/],
+      ['num-art.json', '{"art":123}', /needs "art"/],
+      ['bad-lamps.json', '{"art":"art.png","lamps":"nope"}', /"lamps".*list/],
+      ['null-lamp.json', '{"art":"art.png","lamps":[null]}', /lamp 1.*object/],
+      ['bad-spots.json', '{"art":"art.png","lamps":[{"color":"#ffaa00","spots":"bad"}]}', /needs "spots"/],
+      ['null-spot.json', '{"art":"art.png","lamps":[{"color":"#ffaa00","spots":[null]}]}', /spots of lamp 1/],
+      ['bad-on.json', '{"art":"art.png","on":"yes"}', /"on".*true or false/],
+      ['num-on.json', '{"art":"art.png","on":[1,0]}', /"on".*true or false/],
+      ['null-lake.json', '{"art":"art.png","lake":null}', /"lake".*object/],
+      ['str-lake.json', '{"art":"art.png","lake":"yes"}', /"lake".*object/],
+      ['bad-lake-from.json', '{"art":"art.png","lake":{"from":"bad"}}', /"lake\.from".*number/],
+      ['bad-name.json', '{"art":"art.png","name":42}', /"name".*text/],
+      ['bad-bake.json', '{"art":"art.png","bake":"fast"}', /"bake".*object/],
+      ['bad-bake-every.json', '{"art":"art.png","bake":{"every":8}}', /"bake\.every".*2 or 4/],
+    ];
+    for (const [fname, content, pattern] of cases) {
+      const p = path.join(tmpRoot, fname);
+      fs.writeFileSync(p, content);
+      assertCleanFail(runNode(MAKE_JS, [p]), pattern);
+    }
+  });
+
+  test('tiny / non-PNG / wrong-size files fail cleanly in make.js', () => {
+    const emptyPng = path.join(tmpRoot, 'empty.png');
+    fs.writeFileSync(emptyPng, Buffer.alloc(0));
+    assertCleanFail(runNode(MAKE_JS, [emptyPng]), /isn't a PNG/);
+
+    const smallPng = path.join(tmpRoot, 'small.png');
+    fs.writeFileSync(smallPng, Png.write(8, 8, makeSolidRgb(10, 20, 30, 8, 8)));
+    assertCleanFail(runNode(MAKE_JS, [smallPng]), /8x8, it has to be 160x144/);
+  });
+
+  test('end-to-end scene.json build (--half --gbdk --gbstudio with blank/symbol scene name) + check.js verification', () => {
+    const sceneDir = path.join(tmpRoot, 'e2e-scene');
+    const outDir = path.join(tmpRoot, 'e2e-out');
+    fs.mkdirSync(sceneDir, { recursive: true });
+    fs.writeFileSync(path.join(sceneDir, 'art.png'), Png.write(160, 144, makeSolidRgb(60, 80, 120)));
+    fs.writeFileSync(path.join(sceneDir, 'scene.json'), JSON.stringify({
+      name: '   !!!   ',
+      art: 'art.png',
+      ambient: '#304050',
+      ground: 128,
+      on: [true],
+      levels: [0, 1],
+      bake: { tries: 1, rounds: 10, touch: 2 },
+      lamps: [
+        { name: 'warm', color: '#ffa440', power: 0.8, spots: [{ x: 80, y: 60, r: 4 }] },
+      ],
+    }));
+
+    const res = runNode(MAKE_JS, [path.join(sceneDir, 'scene.json'), outDir, '--half', '--gbdk', '--gbstudio']);
+    assert.strictEqual(res.status, 0, `make.js failed:\nstdout: ${res.stdout}\nstderr: ${res.stderr}`);
+
+    // Core outputs
+    const rom = fs.readFileSync(path.join(outDir, 'scene.gbc'));
+    assert.ok(rom.length >= 0x8000 && (rom.length & (rom.length - 1)) === 0);
+    assert.strictEqual(fs.statSync(path.join(outDir, 'scene.tiles')).size, 6120);
+    assert.strictEqual(fs.statSync(path.join(outDir, 'scene.looks')).size, Glow.steps(4) * 32 * 2);
+    assert.strictEqual(fs.statSync(path.join(outDir, 'scene.walker')).size, 2 * 120);
+    const inc = fs.readFileSync(path.join(outDir, 'scene.inc'), 'utf8');
+    assert.match(inc, /ASSERT GLOW_P == 4/);
+
+    // Preview PNG is readable
+    const preview = Png.read(fs.readFileSync(path.join(outDir, 'preview.png')));
+    assert.strictEqual(preview.height, 292);
+    assert.strictEqual(preview.width, 2 * 164);
+
+    // GBDK outputs
+    assert.ok(fs.existsSync(path.join(outDir, 'scene.h')));
+    assert.ok(fs.existsSync(path.join(outDir, 'scene_tiles.s')));
+    assert.ok(fs.existsSync(path.join(outDir, 'scene_look.s')));
+
+    // GB Studio sanitized fallback ID ("   !!!   " -> "Glow" -> lamplit_glow)
+    const eventJs = fs.readFileSync(path.join(outDir, 'plugins/lamplit_glow/events/event_lamplit_glow.js'), 'utf8');
+    assert.match(eventJs, /EVENT_LAMPLIT_GLOW/);
+    assert.ok(fs.existsSync(path.join(outDir, 'plugins/lamplit/plugin.json')));
+    assert.ok(fs.existsSync(path.join(outDir, 'plugins/lamplit_glow/plugin.json')));
+    const bgPng = Png.read(fs.readFileSync(path.join(outDir, 'plugins/lamplit_glow/backgrounds/glow.png')));
+    assert.strictEqual(bgPng.width, 160);
+    assert.strictEqual(bgPng.height, 144);
+
+    // Run check.js on the freshly built output directory (short 60-frame smoke run)
+    const chk = runNode(CHECK_JS, [outDir, '60']);
+    assert.strictEqual(chk.status, 0, `check.js failed:\nstdout: ${chk.stdout}\nstderr: ${chk.stderr}`);
+    assert.match(chk.stdout, /No wrong picture\./);
+  });
+
+  test('end-to-end PNG list build with --time and --half', () => {
+    const picDir = path.join(tmpRoot, 'e2e-pics');
+    const outDir = path.join(tmpRoot, 'e2e-pics-out');
+    fs.mkdirSync(picDir, { recursive: true });
+    const f1 = path.join(picDir, 'frame1.png');
+    const f2 = path.join(picDir, 'frame2.png');
+    fs.writeFileSync(f1, Png.write(160, 144, makeSolidRgb(30, 40, 60)));
+    fs.writeFileSync(f2, Png.write(160, 144, makeSolidRgb(180, 140, 80)));
+
+    const res = runNode(MAKE_JS, [f1, f2, outDir, '--time', '8', '--half']);
+    assert.strictEqual(res.status, 0, `make.js failed:\nstdout: ${res.stdout}\nstderr: ${res.stderr}`);
+
+    const rom = fs.readFileSync(path.join(outDir, 'frame1.gbc'));
+    assert.strictEqual(rom[0x3001], 2);
+    assert.strictEqual(rom[0x3003], 8);
+    assert.strictEqual(fs.statSync(path.join(outDir, 'frame1.tiles')).size, 6120);
+    assert.strictEqual(fs.statSync(path.join(outDir, 'frame1.looks')).size, Glow.steps(4) * 32 * 2);
+  });
+
+  console.log('check.js:');
+
+  test('check.js --help exits 0', () => {
+    const res = runNode(CHECK_JS, ['--help']);
+    assert.strictEqual(res.status, 0);
+    assert.match(res.stdout, /Usage:/);
+  });
+
+  test('check.js missing directory, file-as-dir, missing files, bad GLOW_P, bad refreshes fail cleanly', () => {
+    assertCleanFail(runNode(CHECK_JS, [path.join(tmpRoot, 'does-not-exist')]), /can't find/);
+
+    const aFile = path.join(tmpRoot, 'plain.txt');
+    fs.writeFileSync(aFile, 'hi');
+    assertCleanFail(runNode(CHECK_JS, [aFile]), /not a folder/);
+
+    const d = path.join(tmpRoot, 'partial-out');
+    fs.mkdirSync(d, { recursive: true });
+
+    // Empty dir -> missing .tiles
+    assertCleanFail(runNode(CHECK_JS, [d]), /can't find a \.tiles file/);
+
+    // Add .tiles -> missing .looks
+    fs.writeFileSync(path.join(d, 's.tiles'), Buffer.alloc(6120));
+    assertCleanFail(runNode(CHECK_JS, [d]), /can't find a \.looks file/);
+
+    // Add .looks -> missing .inc
+    fs.writeFileSync(path.join(d, 's.looks'), Buffer.alloc(Glow.steps(2) * 32));
+    assertCleanFail(runNode(CHECK_JS, [d]), /can't find a \.inc file/);
+
+    // Add .inc without GLOW_P -> missing .gbc first
+    fs.writeFileSync(path.join(d, 's.inc'), '; no glow_p here\n');
+    assertCleanFail(runNode(CHECK_JS, [d]), /can't find a \.gbc file/);
+
+    // Add .gbc -> missing GLOW_P in .inc
+    fs.writeFileSync(path.join(d, 's.gbc'), Buffer.alloc(0x8000));
+    assertCleanFail(runNode(CHECK_JS, [d]), /can't find GLOW_P/);
+
+    // Add valid GLOW_P but wrong .looks length
+    fs.writeFileSync(path.join(d, 's.inc'), 'ASSERT GLOW_P == 2\n');
+    fs.writeFileSync(path.join(d, 's.looks'), Buffer.alloc(17));
+    assertCleanFail(runNode(CHECK_JS, [d]), /not a whole number of looks/);
+
+    // Bad refreshes
+    assertCleanFail(runNode(CHECK_JS, [d, '0']), /positive whole number/);
+    assertCleanFail(runNode(CHECK_JS, [d, 'abc']), /positive whole number/);
+  });
+} finally {
+  fs.rmSync(tmpRoot, { recursive: true, force: true });
+}
+
+if (!process.exitCode) {
+  console.log(`\nAll ${passed} tests passed.`);
+}

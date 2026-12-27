@@ -1,0 +1,499 @@
+// SPDX-License-Identifier: MIT
+// Copyright (C) 2026 locke-explorations
+// test_editor.js: tests kit/editor.html in a real browser via Playwright.
+//   PLAYWRIGHT=/path/to/playwright node kit/editor/test_editor.js [kit/editor.html]
+'use strict';
+
+const path = require('path');
+const { chromium } = require(process.env.PLAYWRIGHT || 'playwright');
+
+const pagePath = path.resolve(process.argv[2] || path.join(__dirname, '../editor.html'));
+
+async function clickStage(page, gx, gy) {
+  const box = await page.locator('#stage').boundingBox();
+  await page.mouse.click(box.x + (gx + 0.5) / 160 * box.width, box.y + (gy + 0.5) / 144 * box.height);
+}
+
+// Find a screen pixel matching a predicate on the current frozen frame by scanning tile centers,
+// or by inspecting #pic / desk state after clicking candidate positions.
+// Even better: in the garden example (kit/example/gbdk/main.c), the lamp is 2x2 tiles at (9,7)-(10,8)
+// -> pixels x=72..87, y=56..71; walls (bg palette 2 first set) border the garden.
+// We probe a few pixels directly via clickStage when needed, or inspect the rendered canvas.
+const tests = {
+  async 'garden example loads, renders, and freezes/unfreezes'(page, assert) {
+    const info = await page.evaluate(() => {
+      const ctx = document.getElementById('pic').getContext('2d');
+      const data = ctx.getImageData(0, 0, 160, 144).data;
+      let nonZero = 0;
+      for (let i = 0; i < data.length; i += 4) {
+        if (data[i] || data[i + 1] || data[i + 2]) nonZero++;
+      }
+      return {
+        nonZero,
+        whose: document.getElementById('whose').textContent,
+        dirty: window.desk.state().dirty,
+        freezeText: document.getElementById('freeze').textContent,
+        areaHidden: document.getElementById('area').hidden,
+      };
+    });
+    assert(info.nonZero > 1000, `canvas appears blank (${info.nonZero} lit pixels)`);
+    assert(info.whose.includes('brings its own light table'), `unexpected #whose: ${info.whose}`);
+    assert(info.dirty === false, 'garden starts dirty');
+    assert(info.freezeText === 'Freeze the picture', `unexpected freeze label: ${info.freezeText}`);
+    assert(info.areaHidden === true, '#area should be hidden while playing');
+
+    await page.click('#freeze');
+    assert(await page.textContent('#freeze') === 'Play on', 'freeze did not switch to Play on');
+    assert(await page.evaluate(() => document.getElementById('stage').classList.contains('frozen')), '#stage missing frozen class');
+    assert(await page.evaluate(() => !document.getElementById('area').hidden), '#area stayed hidden when frozen');
+
+    await page.click('#freeze');
+    assert(await page.textContent('#freeze') === 'Freeze the picture', 'unfreeze did not restore button label');
+    assert(await page.evaluate(() => !document.getElementById('stage').classList.contains('frozen')), '#stage kept frozen class');
+    assert(await page.evaluate(() => document.getElementById('area').hidden), '#area stayed visible after unfreeze');
+    return `${info.nonZero} non-black pixels`;
+  },
+
+  async 'click lamp and mark glow, block, and plain'(page, assert) {
+    await page.click('#freeze');
+    // Scan the 2x2 lamp region (tiles 9..10, 7..8 -> x=72..87, y=56..71) to hit a glowing pixel (color 1 or 2 of bg palette 2 second set).
+    let foundLamp = false;
+    for (const [x, y] of [[79, 63], [80, 62], [78, 60], [81, 64], [76, 60], [82, 62]]) {
+      await clickStage(page, x, y);
+      const checked = await page.evaluate(() => document.querySelector('#kind input:checked')?.value);
+      const sel = await page.evaluate(() => window.desk.state().selected);
+      if (checked === 'glow' && sel != null && (sel & 64)) {
+        foundLamp = true;
+        break;
+      }
+    }
+    assert(foundLamp, 'could not click glowing lamp pixel in garden example');
+    assert(await page.evaluate(() => !document.getElementById('one').hidden), '#one panel stayed hidden');
+    assert(await page.evaluate(() => !document.getElementById('glowrow').hidden), '#glowrow hidden for glowing lamp');
+    assert((await page.evaluate(() => window.desk.state().how)).includes('To switch this lamp'), 'missing switch-lamp instructions');
+
+    // Mark as block
+    await page.locator('#kind input[value="block"]').check({ force: true });
+    let state = await page.evaluate(() => {
+      const s = window.desk.state();
+      const at = (s.selected & 64) ? (s.selected & 63) : (64 + s.selected);
+      return {
+        mark: s.table[at],
+        dirty: s.dirty,
+        glowHidden: document.getElementById('glowrow').hidden,
+        blockHidden: document.getElementById('blockrow').hidden,
+      };
+    });
+    assert(state.mark > 0 && state.mark < 15, `expected block mark 1..14, got 0x${state.mark.toString(16)}`);
+    assert(state.dirty === true, 'marking block did not set dirty');
+    assert(state.glowHidden === true && state.blockHidden === false, 'wrong sliders for block');
+
+    // Mark as plain
+    await page.locator('#kind input[value="plain"]').check({ force: true });
+    state = await page.evaluate(() => {
+      const s = window.desk.state();
+      const at = (s.selected & 64) ? (s.selected & 63) : (64 + s.selected);
+      return {
+        mark: s.table[at],
+        glowHidden: document.getElementById('glowrow').hidden,
+        blockHidden: document.getElementById('blockrow').hidden,
+      };
+    });
+    assert(state.mark === 15, `expected PLAIN (0x0F), got 0x${state.mark.toString(16)}`);
+    assert(state.glowHidden === true && state.blockHidden === true, 'sliders still visible for plain');
+
+    // Mark back as glow
+    await page.locator('#kind input[value="glow"]').check({ force: true });
+    state = await page.evaluate(() => {
+      const s = window.desk.state();
+      const at = (s.selected & 64) ? (s.selected & 63) : (64 + s.selected);
+      return {
+        mark: s.table[at],
+        glowHidden: document.getElementById('glowrow').hidden,
+      };
+    });
+    assert((state.mark >> 4) > 0, `expected glow high nibble > 0, got 0x${state.mark.toString(16)}`);
+    assert(state.glowHidden === false, '#glowrow hidden after marking glow');
+    return 'glow -> block -> plain -> glow';
+  },
+
+  async 'split off ("Only this") and undo preserves dirty when splits remain'(page, assert) {
+    await page.click('#freeze');
+    // Find a wall pixel using bg palette 2 first set (palette 2 already has second-set marks from the lamp,
+    // so splitting a wall tile leaves edits.size === 0 while splits.size > 0 — the exact undo dirty bug case!).
+    let splitReady = false;
+    for (let y = 12; y < 120 && !splitReady; y += 8) {
+      for (let x = 4; x < 156 && !splitReady; x += 8) {
+        await clickStage(page, x, y);
+        const ok = await page.evaluate(() => {
+          const s = window.desk.state();
+          const splitVisible = !document.getElementById('split').hidden && !document.getElementById('which').hidden;
+          // Prefer bg palette 2 first set (selected in 8..11) so clicked.joined === true and edits stays empty
+          return splitVisible && s.selected >= 8 && s.selected <= 11;
+        });
+        if (ok) splitReady = true;
+      }
+    }
+    assert(splitReady, 'could not find a splittable bg palette 2 wall tile in garden example');
+
+    // Split off ("Only this")
+    await page.locator('#which input[value="one"]').check({ force: true });
+    let afterSplit = await page.evaluate(() => {
+      const s = window.desk.state();
+      return {
+        editsSize: s.edits.size,
+        splitsSize: s.splits.size,
+        dirty: s.dirty,
+        how: s.how,
+      };
+    });
+    assert(afterSplit.splitsSize > 0, 'splitOff did not record splits');
+    assert(afterSplit.editsSize === 0, `expected 0 edits on joined split to exercise splits-only undo, got ${afterSplit.editsSize}`);
+    assert(afterSplit.dirty === true, 'splitOff did not set dirty');
+    assert(afterSplit.how.includes('LIGHT_SECOND'), 'generated code missing LIGHT_SECOND for split tile');
+
+    // Make one more edit (ambient mood) so edits.size > 0 && splits.size > 0
+    await page.click('#moods button[data-m="92,52,46"]');
+    const afterMood = await page.evaluate(() => ({
+      editsSize: window.desk.state().edits.size,
+      splitsSize: window.desk.state().splits.size,
+      dirty: window.desk.state().dirty,
+    }));
+    assert(afterMood.editsSize > 0 && afterMood.splitsSize > 0 && afterMood.dirty, 'mood edit failed');
+
+    // Undo once: edits returns to 0, splits is still > 0 -> dirty MUST stay true!
+    await page.click('#undo');
+    const afterUndo1 = await page.evaluate(() => ({
+      editsSize: window.desk.state().edits.size,
+      splitsSize: window.desk.state().splits.size,
+      dirty: window.desk.state().dirty,
+      whose: document.getElementById('whose').textContent,
+      undoDisabled: document.getElementById('undo').disabled,
+    }));
+    assert(afterUndo1.editsSize === 0, `expected edits.size === 0 after first undo, got ${afterUndo1.editsSize}`);
+    assert(afterUndo1.splitsSize > 0, 'splits disappeared after first undo');
+    assert(afterUndo1.dirty === true, 'undo wrongly cleared dirty while splits.size > 0');
+    assert(afterUndo1.whose.includes('aren\u2019t saved yet'), '#whose stopped warning about unsaved split');
+    assert(afterUndo1.undoDisabled === false, '#undo wrongly disabled with split still in history');
+
+    // Undo a second time: both edits and splits are 0 -> dirty becomes false and Undo disables
+    await page.click('#undo');
+    const afterUndo2 = await page.evaluate(() => ({
+      editsSize: window.desk.state().edits.size,
+      splitsSize: window.desk.state().splits.size,
+      dirty: window.desk.state().dirty,
+      undoDisabled: document.getElementById('undo').disabled,
+    }));
+    assert(afterUndo2.editsSize === 0 && afterUndo2.splitsSize === 0, 'second undo did not clear splits');
+    assert(afterUndo2.dirty === false, 'dirty stayed true after undoing all edits and splits');
+    assert(afterUndo2.undoDisabled === true, '#undo stayed enabled when past is empty');
+    return `split ${afterSplit.splitsSize} tile(s), undo kept dirty until split undone`;
+  },
+
+  async 'rapid double-click on Copy button restores original label'(page, assert) {
+    await page.evaluate(() => {
+      window.__copied = [];
+      Object.defineProperty(navigator, 'clipboard', {
+        configurable: true,
+        value: {
+          writeText: async text => {
+            window.__copied.push(text);
+          },
+        },
+      });
+    });
+    assert(await page.textContent('#copy') === 'Copy it', 'initial #copy label was not "Copy it"');
+
+    await page.click('#copy');
+    await page.waitForFunction(() => document.getElementById('copy').textContent === 'Copied', null, { timeout: 2000 });
+    await page.waitForTimeout(150);
+    // Click again while button text is already "Copied"
+    await page.click('#copy');
+    await page.waitForTimeout(50);
+    assert(await page.textContent('#copy') === 'Copied', 'second rapid click did not keep "Copied" feedback');
+
+    // Wait past the 1500ms reset window
+    await page.waitForFunction(() => document.getElementById('copy').textContent === 'Copy it', null, { timeout: 3000 });
+    const count = await page.evaluate(() => window.__copied.length);
+    assert(count === 2, `expected 2 clipboard writes, got ${count}`);
+
+    // Also verify a snippet Copy button in #boxes restores to "Copy" on rapid double-click
+    const boxCopy = page.locator('#boxes button').first();
+    assert(await boxCopy.textContent() === 'Copy', 'initial box copy label was not "Copy"');
+    await boxCopy.click();
+    await page.waitForFunction(() => document.querySelector('#boxes button').textContent === 'Copied', null, { timeout: 2000 });
+    await page.waitForTimeout(150);
+    await boxCopy.click();
+    await page.waitForFunction(() => document.querySelector('#boxes button').textContent === 'Copy', null, { timeout: 3000 });
+    return 'restored "Copy it" and "Copy" after rapid double-clicks';
+  },
+
+  async 'copy failure keeps dirty true and preserves focus and scroll'(page, assert) {
+    // Make an edit so dirty === true
+    await page.click('#moods button[data-m="92,52,46"]');
+    assert(await page.evaluate(() => window.desk.state().dirty) === true, 'edit did not set dirty');
+
+    // Force clipboard API rejection AND execCommand returning false, and spy on fallback textarea
+    await page.evaluate(() => {
+      Object.defineProperty(navigator, 'clipboard', {
+        configurable: true,
+        value: {
+          writeText: () => Promise.reject(new Error('denied')),
+        },
+      });
+      window.__execResult = false;
+      window.__textareaCheck = null;
+      document.execCommand = cmd => {
+        if (cmd === 'copy') {
+          const ta = document.querySelector('textarea');
+          if (ta) {
+            window.__textareaCheck = {
+              readonly: ta.hasAttribute('readonly'),
+              position: ta.style.position,
+              insetBlockStart: ta.style.insetBlockStart,
+              opacity: ta.style.opacity,
+            };
+          }
+          return window.__execResult;
+        }
+        return false;
+      };
+    });
+
+    // Use a shorter viewport so the page actually scrolls, proving fallback copy does not jump scrollY
+    await page.setViewportSize({ width: 1280, height: 500 });
+    // Focus #copy and activate via keyboard so pointerup blur does not run
+    await page.locator('#copy').scrollIntoViewIfNeeded();
+    await page.focus('#copy');
+    const scrollBefore = await page.evaluate(() => window.scrollY);
+    assert(scrollBefore > 0, `expected non-zero scrollY to test scroll preservation, got ${scrollBefore}`);
+    await page.keyboard.press('Enter');
+
+    await page.waitForFunction(() => document.getElementById('copy').textContent === 'Couldn\u2019t copy', null, { timeout: 2000 });
+    const afterFail = await page.evaluate(() => ({
+      dirty: window.desk.state().dirty,
+      whose: document.getElementById('whose').textContent,
+      activeId: document.activeElement?.id,
+      scrollY: window.scrollY,
+      leftoverTextareas: document.querySelectorAll('textarea').length,
+      ta: window.__textareaCheck,
+    }));
+    assert(afterFail.dirty === true, 'failed copy cleared dirty');
+    assert(afterFail.whose.includes('aren\u2019t saved yet'), 'failed copy cleared unsaved notice');
+    assert(afterFail.activeId === 'copy', `focus lost after fallback copy failure: activeElement=${afterFail.activeId}`);
+    assert(Math.abs(afterFail.scrollY - scrollBefore) <= 1, `scroll jumped from ${scrollBefore} to ${afterFail.scrollY}`);
+    assert(afterFail.leftoverTextareas === 0, 'fallback textarea was not removed');
+    assert(afterFail.ta && afterFail.ta.readonly && afterFail.ta.position === 'fixed' && afterFail.ta.opacity === '0', `fallback textarea attributes wrong: ${JSON.stringify(afterFail.ta)}`);
+
+    // Wait for label restore after failure
+    await page.waitForFunction(() => document.getElementById('copy').textContent === 'Copy it', null, { timeout: 3000 });
+
+    // Now let legacy execCommand succeed and confirm dirty becomes false while focus stays on #copy
+    await page.evaluate(() => { window.__execResult = true; });
+    await page.focus('#copy');
+    await page.keyboard.press('Enter');
+    await page.waitForFunction(() => document.getElementById('copy').textContent === 'Copied', null, { timeout: 2000 });
+    const afterOk = await page.evaluate(() => ({
+      dirty: window.desk.state().dirty,
+      activeId: document.activeElement?.id,
+    }));
+    assert(afterOk.dirty === false, 'successful fallback copy did not clear dirty');
+    assert(afterOk.activeId === 'copy', `focus lost after fallback copy success: activeElement=${afterOk.activeId}`);
+    return 'dirty preserved on failure, focus & scroll intact';
+  },
+
+  async 'rejects tiny, oversized, and bad-checksum files safely and handles dragleave'(page, assert) {
+    const beforeTable = await page.evaluate(() => Array.from(window.desk.state().table).join(','));
+
+    // 1. Tiny file via #rom
+    await page.setInputFiles('#rom', { name: 'tiny.gbc', mimeType: 'application/octet-stream', buffer: Buffer.alloc(100, 1) });
+    await page.waitForFunction(() => document.getElementById('say').textContent.includes('tiny.gbc'), null, { timeout: 3000 });
+    assert((await page.textContent('#say')).includes('isn\u2019t a finished Game Boy game'), 'tiny file wrong error');
+
+    // 2. Oversized file (8 MiB + 1 byte) via #rom
+    await page.setInputFiles('#rom', { name: 'huge.gbc', mimeType: 'application/octet-stream', buffer: Buffer.alloc(0x800001, 0) });
+    await page.waitForFunction(() => document.getElementById('say').textContent.includes('huge.gbc'), null, { timeout: 3000 });
+    assert((await page.textContent('#say')).includes('isn\u2019t a finished Game Boy game'), 'oversized file wrong error');
+
+    // 3. Synthetic drop of huge and tiny files verifying arrayBuffer() is NEVER called before size check
+    const dropChecks = await page.evaluate(async () => {
+      let readCalled = 0;
+      const fireDrop = (name, size) => {
+        const fakeFile = {
+          name,
+          size,
+          arrayBuffer() { readCalled++; throw new Error('arrayBuffer must not be called for out-of-range size'); },
+        };
+        const ev = new Event('drop', { cancelable: true });
+        Object.defineProperty(ev, 'dataTransfer', { value: { files: [fakeFile] } });
+        window.dispatchEvent(ev);
+      };
+      fireDrop('gigantic.gbc', 1024 * 1024 * 1024);
+      const hugeMsg = document.getElementById('say').textContent;
+      fireDrop('empty.gbc', 16);
+      const tinyMsg = document.getElementById('say').textContent;
+      return { readCalled, hugeMsg, tinyMsg };
+    });
+    assert(dropChecks.readCalled === 0, `arrayBuffer() was called ${dropChecks.readCalled} time(s) for invalid-size drop`);
+    assert(dropChecks.hugeMsg.includes('gigantic.gbc') && dropChecks.hugeMsg.includes('isn\u2019t a finished Game Boy game'), `bad huge drop msg: ${dropChecks.hugeMsg}`);
+    assert(dropChecks.tinyMsg.includes('empty.gbc') && dropChecks.tinyMsg.includes('isn\u2019t a finished Game Boy game'), `bad tiny drop msg: ${dropChecks.tinyMsg}`);
+
+    // 4. Valid-size 32 KiB file with bad header checksum
+    const badRom = Buffer.alloc(0x8000, 0);
+    badRom[0x14d] = 0x00; // checksum of all-zero 0x134..0x14c is (0 - 25) & 255 = 231, not 0
+    await page.setInputFiles('#rom', { name: 'badsum.gbc', mimeType: 'application/octet-stream', buffer: badRom });
+    await page.waitForFunction(() => document.getElementById('say').textContent.includes('badsum.gbc'), null, { timeout: 3000 });
+    assert((await page.textContent('#say')).includes('isn\u2019t a finished Game Boy game'), 'bad checksum wrong error');
+
+    // Existing loaded game must still be untouched
+    const afterTable = await page.evaluate(() => Array.from(window.desk.state().table).join(','));
+    assert(beforeTable === afterTable, 'rejected file corrupted the loaded game');
+
+    // 5. dragleave flicker check: child-to-child dragleave keeps .drop, leaving window clears .drop
+    const dragRes = await page.evaluate(() => {
+      window.dispatchEvent(new Event('dragover', { cancelable: true }));
+      const afterOver = document.body.classList.contains('drop');
+      const internalLeave = new Event('dragleave');
+      Object.defineProperty(internalLeave, 'relatedTarget', { value: document.getElementById('stage') });
+      window.dispatchEvent(internalLeave);
+      const afterInternal = document.body.classList.contains('drop');
+      const outerLeave = new Event('dragleave');
+      Object.defineProperty(outerLeave, 'relatedTarget', { value: null });
+      window.dispatchEvent(outerLeave);
+      const afterOuter = document.body.classList.contains('drop');
+      return { afterOver, afterInternal, afterOuter };
+    });
+    assert(dragRes.afterOver === true, 'dragover did not add drop class');
+    assert(dragRes.afterInternal === true, 'dragleave with relatedTarget flickered off drop class');
+    assert(dragRes.afterOuter === false, 'dragleave with null relatedTarget did not clear drop class');
+    return 'tiny/huge/bad-checksum rejected before OOM, dragleave stable';
+  },
+
+  async 'reserved C identifiers true and false get _scene suffix'(page, assert) {
+    await page.fill('#label', 'true');
+    let res = await page.evaluate(() => ({
+      text: window.desk.state().text,
+      how: window.desk.state().how,
+      saveLabel: document.getElementById('save').textContent,
+    }));
+    assert(res.text.includes('const light_table_t true_scene = {'), `expected true_scene in C table, got:\n${res.text.slice(0, 300)}`);
+    assert(res.how.includes('#include "true_scene.h"') && res.how.includes('light_set(&true_scene);'), 'true_scene missing from C steps');
+    assert(res.saveLabel === 'Save true_scene.h', `unexpected save label: ${res.saveLabel}`);
+
+    await page.fill('#label', 'false');
+    res = await page.evaluate(() => ({
+      text: window.desk.state().text,
+      saveLabel: document.getElementById('save').textContent,
+    }));
+    assert(res.text.includes('const light_table_t false_scene = {'), 'expected false_scene in C table');
+    assert(res.saveLabel === 'Save false_scene.h', `unexpected save label: ${res.saveLabel}`);
+
+    await page.fill('#label', 'TRUE');
+    const upperText = await page.evaluate(() => window.desk.state().text);
+    assert(upperText.includes('const light_table_t TRUE_scene = {'), 'case-insensitive reserved check missed TRUE');
+
+    // RGBDS assembly check too
+    await page.locator('#kit input[value="rgbds"]').check({ force: true });
+    const asmText = await page.evaluate(() => window.desk.state().text);
+    assert(asmText.includes('TRUE_scene::'), 'RGBDS table missing TRUE_scene::');
+    return 'true -> true_scene, false -> false_scene';
+  },
+
+  async 'keyboard Select area box selection works cleanly'(page, assert) {
+    await page.click('#freeze');
+    await page.focus('#area');
+    await page.keyboard.press('Enter');
+
+    let state = await page.evaluate(() => ({
+      activeId: document.activeElement?.id,
+      describedBy: document.getElementById('stage').getAttribute('aria-describedby'),
+      cursorHidden: document.getElementById('cursor').hidden,
+      position: document.getElementById('position').textContent,
+    }));
+    assert(state.activeId === 'stage', `expected focus on #stage, got ${state.activeId}`);
+    assert(state.describedBy === 'areaHelp', `missing aria-describedby=areaHelp: ${state.describedBy}`);
+    assert(state.cursorHidden === false, 'cursor did not appear');
+    assert(state.position.includes('X 80, Y 72') && state.position.includes('Set the first corner'), `unexpected position: ${state.position}`);
+
+    // Move by 1 px and 8 px (Shift) and cancel with Escape
+    await page.keyboard.press('ArrowLeft');
+    await page.keyboard.press('Shift+ArrowUp');
+    const movedPos = await page.textContent('#position');
+    assert(movedPos.includes('X 79, Y 64'), `expected X 79, Y 64, got ${movedPos}`);
+
+    await page.keyboard.press('Escape');
+    const afterEsc = await page.evaluate(() => ({
+      activeId: document.activeElement?.id,
+      cursorHidden: document.getElementById('cursor').hidden,
+      position: document.getElementById('position').textContent,
+      describedBy: document.getElementById('stage').getAttribute('aria-describedby'),
+    }));
+    assert(afterEsc.activeId === 'area', `Escape did not return focus to #area (got ${afterEsc.activeId})`);
+    assert(afterEsc.cursorHidden === true && afterEsc.position === '' && afterEsc.describedBy === null, 'Escape did not clean up cursor');
+
+    // Re-enter Select area, set first corner, drag box with Shift+Arrow, set second corner
+    await page.keyboard.press('Enter');
+    await page.keyboard.press('Shift+ArrowLeft');
+    await page.keyboard.press('Shift+ArrowUp');
+    await page.keyboard.press('Enter'); // first corner at (72, 64)
+    const anchoredPos = await page.textContent('#position');
+    assert(anchoredPos.includes('Set the second corner'), `anchor not set: ${anchoredPos}`);
+
+    await page.keyboard.press('Shift+ArrowRight');
+    await page.keyboard.press('Shift+ArrowRight');
+    await page.keyboard.press('Shift+ArrowDown');
+    await page.keyboard.press('Shift+ArrowDown');
+    const boxPos = await page.textContent('#position');
+    assert(boxPos.includes('17 by 17 pixels'), `expected 17 by 17 pixels, got ${boxPos}`);
+
+    await page.keyboard.press('Enter'); // confirm box
+    const afterPick = await page.evaluate(() => ({
+      cursorHidden: document.getElementById('cursor').hidden,
+      oneHidden: document.getElementById('one').hidden,
+      selected: window.desk.state().selected,
+      focusedControl: !!document.activeElement?.closest('#which, #kind'),
+    }));
+    assert(afterPick.cursorHidden === true, 'cursor stayed visible after selection');
+    assert(afterPick.oneHidden === false, '#one panel did not open');
+    assert(afterPick.selected !== null, 'selection did not pick a color');
+    assert(afterPick.focusedControl === true, 'focus did not move to #which or #kind radio group');
+    return 'Escape cancel + 17x17 keyboard box selection OK';
+  },
+};
+
+(async () => {
+  const browser = await chromium.launch({ args: ['--no-sandbox'] });
+  let failed = 0;
+
+  for (const [name, fn] of Object.entries(tests)) {
+    const context = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+    await context.route(/^https?:/, r => r.abort());
+    const page = await context.newPage();
+    const faults = [];
+    page.on('pageerror', err => faults.push('pageerror: ' + err.message));
+    let note = '';
+    try {
+      await page.goto('file://' + pagePath);
+      await page.waitForFunction(() => {
+        if (!window.desk) return false;
+        try { return !!window.desk.state().table; } catch { return false; }
+      }, null, { timeout: 15000 });
+      // Wait for at least one rendered frame
+      await page.waitForFunction(() => {
+        const d = document.getElementById('pic').getContext('2d').getImageData(0, 0, 160, 144).data;
+        for (let i = 0; i < d.length; i += 4) if (d[i] || d[i + 1] || d[i + 2]) return true;
+        return false;
+      }, null, { timeout: 15000 });
+      note = await fn(page, (ok, msg) => { if (!ok) faults.push(msg); });
+    } catch (err) {
+      faults.push(err.message.split('\n')[0]);
+    }
+    if (faults.length) failed++;
+    console.log(`${faults.length ? 'WRONG' : 'ok   '} ${name}: ${faults.length ? faults.join('; ') : note}`);
+    await context.close();
+  }
+
+  await browser.close();
+  console.log(failed ? `${failed} WRONG` : 'all right');
+  process.exit(failed ? 1 : 0);
+})();

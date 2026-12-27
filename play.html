@@ -307,7 +307,7 @@ if (typeof module != 'undefined') module.exports = createLightCore
 const $ = id => document.getElementById(id), stage = $('stage')
 const RATE = 4194304 / 70224, bytes = text => Uint8Array.from(atob(text), c => c.charCodeAt(0))
 const litTo = $('lit').getContext('2d'), plainTo = $('plain').getContext('2d')
-let core, lit, plain, game, held = 0, touched = 0, paused = false, view = 'both', audio, soundAt = 0, due = 0, last = 0, since = 0
+let core, lit, plain, game, held = 0, touched = 0, paused = false, view = 'both', audio, soundOn = false, soundReq = 0, soundAt = 0, due = 0, last = 0, since = 0
 
 /* ---- games */
 const nav = $('games')
@@ -315,7 +315,7 @@ const buttons = baked => GAMES.map((g, i) => !g.baked == !baked ? `<button id="g
 nav.innerHTML = '<span class="set"><b>Ordinary cartridges</b>' + buttons(true) + '</span><span class="set"><b>With the light part</b>' + buttons(false) + '</span><span class="set" id="yours"><b>Yours</b><a class="file" href="maker.html">Make a scene</a><label class="file" id="own">Open a game<input type="file" id="file" multiple accept=".gb,.gbc,.table"></label></span>'
 const menu = baked => GAMES.map((g, i) => !g.baked == !baked ? `<option value="${i}">${g.name}</option>` : '').join('') // on a small screen the buttons become one menu
 nav.insertAdjacentHTML('beforeend', `<select id="pick" aria-label="Scenes"><option value="" disabled hidden selected>Choose a scene</option><optgroup label="Ordinary cartridges">${menu(true)}</optgroup><optgroup label="With the light part">${menu(false)}</optgroup><option value="own" hidden>Your game</option></select>`)
-$('pick').onchange = e => choose(+e.target.value)
+$('pick').onchange = e => { const v = e.target.value.trim(), i = v ? Number(v) : NaN; if (Number.isInteger(i) && GAMES[i]) choose(i) }
 const small = matchMedia('(max-width:700px),(pointer:coarse)')
 function placePlay() {
   const next = small.matches || document.fullscreenElement ? $('leave') : $('sound')
@@ -372,9 +372,10 @@ $('file').onchange = e => { take([...e.target.files]); e.target.value = ''; e.ta
 
 const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)')
 const playHint = 'Press Play to start your game.'
-let preview = false, painted = false
+let preview = false, painted = false, relit = false
 function setPaused(stop, label = 'Go on') {
   clearKeys()
+  if (stop) silence()
   preview = false
   paused = stop
   $('startup').textContent = ''
@@ -386,7 +387,8 @@ function applyMotionPreference(g) {
 }
 reduceMotion.onchange = () => { if (reduceMotion.matches && lit && !paused) applyMotionPreference(game) }
 function start(g) {
-  painted = false
+  silence()
+  painted = false; relit = false
   // Both canvases must belong to the new scene, even if Pause comes before its first frame.
   for (const ctx of [litTo, plainTo]) ctx.clearRect(0, 0, 160, 144)
   applyMotionPreference(g)
@@ -399,7 +401,7 @@ function start(g) {
   describeView()
   const seed = Date.now() >>> 0
   for (const gb of new Set([lit, plain])) { gb.load(g.rom, seed); const saved = g.own && recall(g); if (saved) gb.setBattery(saved) }
-  if (g.table) lit.setTable(g.table)
+  if (g.table && !g.baked) lit.setTable(g.table)
   if (g.state) for (const gb of [lit, plain]) gb.loadState(g.state)
   GAMES.forEach((o, i) => $('g-' + i).setAttribute('aria-pressed', o.name == g.name && !g.own))
   $('own').setAttribute('aria-pressed', !!g.own); syncPicker()
@@ -414,9 +416,14 @@ const say = text => { $('say').innerHTML = ''; if (typeof text == 'string') $('s
 
 async function take(files) {
   const n = ++choices
+  for (const f of files) {
+    if (!(f.size == 132 || f.size == 68 || (f.size >= 0x8000 && f.size <= 0x800000)))
+      return say(f.name + ' is not a Game Boy game or a light table.')
+  }
   let rom, table
   for (const f of files) {
-    const b = new Uint8Array(await f.arrayBuffer())
+    let b
+    try { b = new Uint8Array(await f.arrayBuffer()) } catch { return say('Couldn’t read ' + f.name + '.') }
     if (b.length == 132 || b.length == 68) table = b
     else if (b.length >= 0x8000 && b.length <= 0x800000) rom = {name: f.name.replace(/\.gbc?$/i, ''), rom: b, own: true}
     else return say(f.name + ' is not a Game Boy game or a light table.')
@@ -425,7 +432,15 @@ async function take(files) {
     await ready
     if (n > asked) { asked = n; start({...rom, table}) } // not when something else was picked while the file was being read
   }
-  else if (table && lit) { try { lit.setTable(table); game.table = table; say('Light table loaded.') } catch (e) { say(e.message) } }
+  else if (table && n > asked) {
+    if (!lit) return say('Choose a scene with the light part or open your own game first.')
+    if (game?.baked) return say('This scene is an ordinary cartridge and doesn’t use a light table. Choose a scene with the light part or open your own game first.')
+    try {
+      lit.setTable(table); game.table = table
+      if (paused && painted) { relit = true; draw() }
+      say('Light table loaded.')
+    } catch (e) { say(e.message) }
+  }
 }
 addEventListener('dragover', e => { e.preventDefault(); document.body.classList.add('over') })
 addEventListener('dragleave', e => { if (!e.relatedTarget) document.body.classList.remove('over') })
@@ -516,19 +531,25 @@ $('colors').onchange = () => { colors(); if (painted) draw() }
 function draw() {
   if (!lit || preview || (game.own && paused && !since)) return
   const show = p => new ImageData(look == 'raw' ? p : chromatic(p), 160, 144)
-  if (view != 'plain' || game.baked) litTo.putImageData(show(game.mix && before ? before.map((v, i) => (v + after[i] + 1) >> 1) : lit.lit()), 0, 0)
+  if (view != 'plain' || game.baked || relit) litTo.putImageData(show(relit ? lit.relight() : game.mix && before ? before.map((v, i) => (v + after[i] + 1) >> 1) : lit.lit()), 0, 0)
   if (view != 'lit' && !game.baked) plainTo.putImageData(show(plain.lit()), 0, 0)
   painted = true
 }
 const hush = new Set
+function silence() {
+  for (const s of hush) { try { s.stop() } catch {} }
+  hush.clear(); soundAt = 0
+}
 function play(samples) {
-  if (!audio || audio.state != 'running' || !samples.length) return
+  if (!soundOn || !audio || audio.state != 'running' || !samples.length) return
   const n = samples.length / 2, b = audio.createBuffer(2, n, 48000), l = b.getChannelData(0), r = b.getChannelData(1)
   for (let i = 0; i < n; i++) { l[i] = samples[2 * i]; r[i] = samples[2 * i + 1] }
   const now = audio.currentTime
   if (soundAt < now + .01) soundAt = now + .06
   if (soundAt > now + .25) return
-  const s = audio.createBufferSource(); s.buffer = b; s.connect(audio.destination); s.start(soundAt); soundAt += n / 48000
+  const s = audio.createBufferSource(); s.buffer = b; s.connect(audio.destination)
+  hush.add(s); s.onended = () => hush.delete(s)
+  try { s.start(soundAt); soundAt += n / 48000 } catch { hush.delete(s) }
 }
 let before, after // the last two pictures, for a scene in which two pictures take turns
 function step() {
@@ -537,6 +558,7 @@ function step() {
   let shown = 3
   for (const gb of new Set([lit, plain])) { gb.setKeys(keys); const type = gb.frame(); if (gb == lit) shown = type }
   play(lit.sound()); if (plain != lit) plain.sound()
+  if (shown != 3) relit = false
   if (game.mix) { before = after; after = lit.lit() }
   if (++since == 240 && game.own && !lit.isLit()) say('This game doesn’t use the light, so both pictures are the same. Open its .table file to light it.')
   return shown != 3
@@ -620,11 +642,31 @@ $('pause').onclick = e => {
   if (!paused && document.fullscreenElement) stage.focus({preventScroll:true})
 }
 $('again').onclick = e => { if (game) start(game); afterClick(e) }
-$('sound').onclick = e => {
-  audio ??= new AudioContext({sampleRate: 48000, latencyHint: 'interactive'})
-  const on = e.target.getAttribute('aria-pressed') != 'true'
-  on ? audio.resume() : audio.suspend()
-  e.target.setAttribute('aria-pressed', on); afterClick(e)
+$('sound').onclick = async e => {
+  const btn = $('sound'), on = btn.getAttribute('aria-pressed') != 'true', req = ++soundReq
+  afterClick(e)
+  if (!on) {
+    soundOn = false; silence()
+    btn.setAttribute('aria-pressed', false)
+    try { await audio?.suspend() } catch {}
+    return
+  }
+  try {
+    const Audio = self.AudioContext || self.webkitAudioContext
+    if (!Audio) throw new Error('No Web Audio')
+    audio ??= new Audio({sampleRate: 48000, latencyHint: 'interactive'})
+    await audio.resume()
+    if (req != soundReq) return
+    if (audio.state != 'running') throw new Error('Audio not running')
+    soundOn = true
+    btn.setAttribute('aria-pressed', true)
+  } catch {
+    if (req != soundReq) return
+    soundOn = false; silence()
+    if (audio?.state == 'closed') audio = null
+    btn.setAttribute('aria-pressed', false)
+    say('Sound isn’t available here.')
+  }
 }
 if (!document.body.requestFullscreen) $('full').remove(); else $('full').onclick = e => {
   afterClick(e)

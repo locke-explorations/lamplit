@@ -69,16 +69,31 @@ const MESSAGES = [
 const USB = {vendorId: 0x33aa, productId: 0x0120}, CHIP = 0x0001281b, WAIT = 5000; // CHIP: GW5A-25, the Chromatic's
 $('messages').textContent = MESSAGES.map(m => `${m.bytes.map(hex).join(' ').padEnd(22)}${m.what}`).join('\n');
 
-const soon = (promise, step) => { let t; return Promise.race([promise, new Promise((_, no) => { t = setTimeout(() => no(Object.assign(new Error(`no answer after ${WAIT / 1000} seconds`), {name: 'Silence', step})), WAIT); })]).catch(e => { e.step ??= step; throw e; }).finally(() => clearTimeout(t)); };
+const soon = (promise, step, ms = WAIT) => { let t; return Promise.race([promise, new Promise((_, no) => { t = setTimeout(() => no(Object.assign(new Error(`no answer after ${WAIT / 1000} seconds`), {name: 'Silence', step})), ms); })]).catch(e => { if (e && typeof e === 'object') e.step ??= step; throw e; }).finally(() => clearTimeout(t)); };
 async function names(device) { // the two numbers that the chain of chips answers with
-  if (!device.configuration) await soon(device.selectConfiguration(1), 'configure');
+  if (device.configuration?.configurationValue !== 1) await soon(device.selectConfiguration(1), 'configure');
   await soon(device.claimInterface(0), 'claim');
   const got = [];
   for (const m of MESSAGES) {
-    await soon(device.transferOut(2, new Uint8Array(m.bytes)), 'send'); if (!m.read) continue;
-    await soon(device.transferIn(3, 4), 'read'); // openFPGALoader reads these four bytes too, and ignores them
-    const b = [];
-    while (b.length < m.read) { const r = await soon(device.transferIn(1, m.read - b.length), 'read'); if (r.status !== 'ok') throw Object.assign(new Error(`the answer was "${r.status}"`), {name: 'Answer', step: 'read'}); for (let i = 0; i < r.data.byteLength; i++) b.push(r.data.getUint8(i)); }
+    const out = await soon(device.transferOut(2, new Uint8Array(m.bytes)), 'send');
+    if (!out || out.status !== 'ok' || out.bytesWritten !== m.bytes.length) throw Object.assign(new Error(`send ended with "${out?.status}" (${out?.bytesWritten}/${m.bytes.length})`), {name: 'Answer', step: 'send'});
+    if (!m.read) continue;
+    const statusRead = await soon(device.transferIn(3, 4), 'read'); // openFPGALoader reads these four bytes too, and ignores them
+    if (!statusRead || statusRead.status !== 'ok') throw Object.assign(new Error(`the status answer was "${statusRead?.status}"`), {name: 'Answer', step: 'read'});
+    const b = [], end = Date.now() + WAIT;
+    let empty = 0;
+    while (b.length < m.read) {
+      const left = end - Date.now();
+      if (left <= 0) throw Object.assign(new Error(`no answer after ${WAIT / 1000} seconds`), {name: 'Silence', step: 'read'});
+      const r = await soon(device.transferIn(1, m.read - b.length), 'read', Math.max(1, left));
+      if (!r || r.status !== 'ok' || !r.data) throw Object.assign(new Error(`the answer was "${r?.status}"`), {name: 'Answer', step: 'read'});
+      if (r.data.byteLength === 0) {
+        if (++empty >= 8) throw Object.assign(new Error('too many empty USB packets'), {name: 'Answer', step: 'read'});
+        continue;
+      }
+      empty = 0;
+      for (let i = 0; i < r.data.byteLength && b.length < m.read; i++) b.push(r.data.getUint8(i));
+    }
     got.push((b[0] | b[1] << 8 | b[2] << 16 | b[3] << 24) >>> 0);
   }
   return got;
@@ -127,7 +142,7 @@ async function look() {
     // A timeout does not cancel open(). Wait for a late answer and close it before allowing another try.
     if (opening) try { await opening; } catch {}
     try { if (device?.opened) await soon(device.close(), 'close'); } catch {}
-    if (device?.opened) $('said').append(' The browser still has the console open. Close this page before trying again.');
+    if (device?.opened) $('said').append(Object.assign(document.createElement('p'), {textContent: 'The browser still has the console open. Close this page before trying again.'}));
     else $('look').disabled = false;
   }
 }

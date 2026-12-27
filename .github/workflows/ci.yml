@@ -34,9 +34,13 @@ jobs:
           git diff --exit-code --stat -- maker.html kit/editor.html
       - name: The GB Studio starter kit is up to date
         run: python3 baked/player/gbstudio/pack.py check
+      - name: The scene maker command line and PNG reader
+        run: node baked/test_cli.js
+      - name: The music composer and its edge cases
+        run: python3 music/test_composer.py
 
   pages:
-    name: The scene maker and the player, in a browser
+    name: The scene maker, player, light editor and USB page, in a browser
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     env:
@@ -51,6 +55,8 @@ jobs:
         run: node baked/page/test.js
       - name: Fingers on the player's buttons
         run: node emulator/web/test.js
+      - name: The light editor, in a browser
+        run: node kit/editor/test_editor.js
       - name: The page that looks for a Chromatic, with a pretend one
         run: node chromatic/test/usb_page.js
 
@@ -70,6 +76,17 @@ jobs:
             g++ -O2 -Wall -Wextra -Werror -fsanitize=address,undefined -fno-sanitize-recover=all -Iemulator/core -Ichip/engine emulator/tests/$t.cpp /tmp/light/light.o -lm -o /tmp/light/$t
           done
           /tmp/light/test_light
+          for run in chip_glow chip_garden; do
+            xz -dkc chip/sim/runs/$run.bin.xz > /tmp/light/$run.bin
+            /tmp/light/test_chip /tmp/light/$run.bin
+          done
+          for fault in 1 2 3; do
+            /tmp/light/test_chip /tmp/light/chip_glow.bin $fault
+          done
+          # fault 1 flips pixel 11600's tag bit, whose two marks are identical in chip_garden.bin
+          for fault in 2 3; do
+            /tmp/light/test_chip /tmp/light/chip_garden.bin $fault
+          done
 
   chip:
     name: The chip part, simulated
