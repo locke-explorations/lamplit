@@ -5,7 +5,8 @@
 # on which such a falling-edge flip-flop changes. So a value from a marked falling-edge flip-flop has one and a half
 # clocks until a marked rising-edge one can take it. Proof here is constant propagation through the LUTs.
 import json,sys,collections
-j=json.load(open(sys.argv[1])); M=[v for v in j['modules'].values() if '1' in str(v['attributes'].get('top',''))][0]; C=M['cells']; N=M['netnames']
+with open(sys.argv[1]) as f: j=json.load(f)
+M=[v for v in j['modules'].values() if '1' in str(v['attributes'].get('top',''))][0]; C=M['cells']; N=M['netnames']
 val={'0':0,'1':1,'x':None}
 for c in C.values():
     if c['type']=='GND': val[c['connections']['G'][0]]=0
@@ -42,6 +43,6 @@ for n,c in C.items():
         c['attributes']['SLOW_EN']='00000000000000000000000000000001'
     if c['type'].startswith('DFFN'): names[n.split('_DFF')[0][-40:],hold,ce,tuple(rs)]+=1
 print(cnt); print([k for k in names.items() if 'qspi' not in k[0][0] and 'multireg' not in k[0][0]])
-rn=collections.Counter(k[p][0] for n,c in C.items() if c['type'].startswith('DFF') and '265' for k in [c['connections']] if val.get(k.get('CE',[None])[0])==0 for p in('RESET','SET') if p in k and val.get(k[p][0]) is None)
+rn=collections.Counter(k[p][0] for n,c in C.items() if c['type'].startswith('DFF') for k in [c['connections']] if val.get(k.get('CE',[None])[0])==0 for p in('RESET','SET','CLEAR','PRESET') if p in k and val.get(k[p][0]) is None)
 for b,m in rn.most_common(8): print(m,'flip-flops held but for reset',[q for q,v in N.items() if v['bits']==[b]][:3])
-json.dump(j,open(sys.argv[2],'w'))
+with open(sys.argv[2],'w') as f: json.dump(j,f)

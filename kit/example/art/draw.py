@@ -4,8 +4,11 @@
 """Draws the example's art: garden.png (one screen) and sprites.png. Needs numpy and Pillow.
 
 You don't need to run this to build the example. It is here so you can change the picture."""
+from pathlib import Path
 import numpy as np
 from PIL import Image
+
+HERE = Path(__file__).resolve().parent
 
 GRASS = (10, 17, 9)
 PALETTES = {                      # color 0, 1, 2, 3 as Game Boy Color steps, 0 to 31
@@ -106,7 +109,7 @@ text("A", 30, 133, 2); text("LAMP", 38, 133, 1); text("B", 78, 133, 2); text("DA
 def rgb(c): return tuple((v << 3) | (v >> 2) for v in c)
 flat = np.array([[rgb(c) for c in PALETTES[n]] for n in NAMES], np.uint8)
 img = flat[np.repeat(np.repeat(pal, 8, 0), 8, 1), color]
-Image.fromarray(img).save("garden.png")
+Image.fromarray(img).save(HERE / "garden.png")
 
 # sprites: gardener (front, back, side; 8x16 each), lantern flame, moth
 S = {"gardener": [(0, 0, 0), (7, 4, 5), (30, 21, 15), (24, 9, 8)], "flame": [(0, 0, 0), (31, 26, 12), (31, 15, 5), (7, 5, 7)],
@@ -125,11 +128,13 @@ for k, rows in enumerate((front, back, side, flame, moth)):
             if ch != ".": sheet[y0 + j, k * 8 + i] = int(ch)
 names = list(S); key = (255, 0, 255)
 out = np.array([[key if not sheet[y, x] else rgb(S[names[which[x // 8]]][sheet[y, x]]) for x in range(40)] for y in range(16)], np.uint8)
-Image.fromarray(out).save("sprites.png")
+Image.fromarray(out).save(HERE / "sprites.png")
 
 # what the game loads, in the Game Boy's own layout
 def encode(t): return b"".join(bytes([int("".join(str(v & 1) for v in r), 2), int("".join(str(v >> 1) for v in r), 2)]) for r in t)
 def words(cs): return b"".join((r | g << 5 | b << 10).to_bytes(2, "little") for r, g, b in cs)
+def write_bin(name, data):
+    with open(HERE / name, "wb") as f: f.write(data)
 seen, order, tmap = {}, [], bytearray()
 for y in range(18):
     for x in range(20):
@@ -137,15 +142,15 @@ for y in range(18):
         if t not in seen: seen[t] = len(order); order.append(t)
         tmap.append(seen[t])
 assert len(order) <= 256, len(order)
-open("tiles.bin", "wb").write(b"".join(order)); open("map.bin", "wb").write(tmap); open("attributes.bin", "wb").write(pal.tobytes())
-open("palettes.bin", "wb").write(b"".join(words(PALETTES[n]) for n in NAMES))
-open("sprites.bin", "wb").write(b"".join(encode(sheet[y:y + 8, k * 8:k * 8 + 8]) for k in range(5) for y in (0, 8)))
-open("sprite_palettes.bin", "wb").write(b"".join(words(S[n]) for n in names))
+write_bin("tiles.bin", b"".join(order)); write_bin("map.bin", tmap); write_bin("attributes.bin", pal.tobytes())
+write_bin("palettes.bin", b"".join(words(PALETTES[n]) for n in NAMES))
+write_bin("sprites.bin", b"".join(encode(sheet[y:y + 8, k * 8:k * 8 + 8]) for k in range(5) for y in (0, 8)))
+write_bin("sprite_palettes.bin", b"".join(words(S[n]) for n in names))
 solid = np.isin(pal, [NAMES.index(n) for n in ("wall", "tree", "pond", "bar")])
-open("solid.bin", "wb").write(solid.astype(np.uint8).tobytes())
+write_bin("solid.bin", solid.astype(np.uint8).tobytes())
 print(len(order), "tiles")
 # the same palettes at night, for consoles without the light part
 def night(c): return tuple(int(v * k + .5) for v, k in zip(c, (.34, .40, .62)))
 def night_set(ps, keep): return b"".join(words([c if (n, i) in keep else night(c) for i, c in enumerate(ps[n])]) for n in ps)
-open("night_palettes.bin", "wb").write(night_set(PALETTES, {("bar", i) for i in range(4)}))
-open("night_sprite_palettes.bin", "wb").write(night_set(S, {("flame", 1), ("flame", 2), ("moth", 1), ("moth", 2)}))
+write_bin("night_palettes.bin", night_set(PALETTES, {("bar", i) for i in range(4)}))
+write_bin("night_sprite_palettes.bin", night_set(S, {("flame", 1), ("flame", 2), ("moth", 1), ("moth", 2)}))
