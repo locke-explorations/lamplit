@@ -31,20 +31,32 @@ If you got stuck, [find the right guide or report a problem](SUPPORT.md) using a
   git checkout
   ```
 
-  This checkout leaves out the films and older commits. For the full repository check, run `git sparse-checkout disable` and, if you used `--depth 1`, `git fetch --unshallow origin`. The checker compares the Chromatic download with its exact historical revision.
+  This checkout leaves out the films and older commits. For the full repository check, run `git sparse-checkout disable` and, if you used `--depth 1`, `git fetch --unshallow origin`. The checker compares both the Chromatic download and the GB Studio starter with their exact historical revisions.
 - **Want to check it first?** Run `python3 tools/check_repo.py` from a complete checkout to check links, checksums, copies and license information. See the [workflow](.github/workflows/ci.yml) for setup and the other tests.
-- **Changed a page or tool?** Run the relevant script from the project root. The browser checks need Playwright and Chromium; the [workflow](.github/workflows/ci.yml) lists the versions and setup.
+- **Changed a page or tool?** Run the relevant script from the project root. For browser checks, follow the `pages` job in the [workflow](.github/workflows/ci.yml) to install Playwright and Chromium. Keep Playwright outside the checkout because the license check scans untracked JavaScript files too. Set `PLAYWRIGHT` to the full path of the Playwright module directory.
 
   | What | Check |
   |---|---|
   | Scene maker (browser) | `node baked/page/test.js` |
-  | Scene maker CLI and PNG reader | `node baked/test_cli.js` |
+  | Scene maker CLI, PNG reader and lighting helpers | `node baked/test_cli.js` |
+  | Lanterns scene in the emulator | `node baked/check.js` |
+  | Player scene list and companion files | `python3 tools/check_player.py` |
+  | Web emulator API with a stand-in for WebAssembly | `node emulator/web/test_api.js` |
   | Player (browser) | `node emulator/web/test.js` |
   | Light editor (browser) | `node kit/editor/test.js` and `node kit/editor/test_editor.js` |
   | USB detection with a simulated device (browser) | `node chromatic/test/usb_page.js` |
-  | Music composer | `python3 music/test_composer.py` |
+  | Chromatic instructions and script with a stand-in loader | `python3 chromatic/test/wording.py` and `sh chromatic/test/trials.sh` |
+  | Music composer, builder and engine | `python3 music/test_composer.py`, `python3 music/test_build.py` and `python3 music/test_engine.py` |
+  | Repository checks and page generators with test data | `python3 tools/test_checks.py` |
+  | Frame counts and checksums of both chip recordings | `python3 tools/check_recordings.py` |
+  | Light engine simulation (Verilator 5, g++ and Python 3 with NumPy) | `chip/engine/test.sh` |
 
-  To run one Maker case, set `ONLY` to part of its name, with matching capitalization. Omit it to run the full suite. If a check is cancelled, inspect the job on the affected commit. A new manual workflow can pass while the original push still shows a cancellation.
+  The CLI suite tests each supported lighting helper present in your checkout. For just those tests, run `node baked/test_helpers.js`. Check the printed list for the helpers you changed.
+
+  To filter the Maker browser tests, set `ONLY` to part of a test name, with matching capitalization. Omit it to run the full suite.
+
+  To compare the recordings with the C model and try the planted faults, follow the `light` job in the workflow.
+- **Check failed or cancelled?** Look at the latest run for the branch or pull request. Retrying an older run of the same event can cancel a newer one. If GitHub says no runner picked up the job and no steps ran, ask a maintainer to retry that job in the original run. A separate manual run won't update it. If a test failed, include the first failing step in your report.
 - **Changed a download?** Run `python3 tools/test_packaging.py` with the synthetic examples. For the GB Studio starter, review the [file list](baked/player/gbstudio/starter-files.txt) when an example file changes name or is added or removed. Run `python3 baked/player/gbstudio/pack.py check` to compare with the stored ZIP.
 - **Not sure?** Ask in an issue. There are no silly questions here.
 
