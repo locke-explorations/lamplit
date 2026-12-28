@@ -4,11 +4,21 @@
 """Checks the repository itself, not the light: python3 tools/check_repo.py
 Checksums, links in the guides, copies that have to stay the same, what is inside the zips and the player, license lines, scripts.
 Needs Python 3.8 or newer and nothing else. Ends with 0, or lists what is wrong and ends with 1."""
-import base64, gzip, hashlib, html, json, pathlib, re, subprocess, sys, urllib.parse, zipfile
+import base64, gzip, hashlib, html, json, pathlib, re, subprocess, sys, urllib.parse, zipfile, zlib
 top = pathlib.Path(__file__).resolve().parent.parent
-FILES = subprocess.run(['git', 'ls-files', '-z', '--cached', '--others', '--exclude-standard'], cwd=top, capture_output=True, check=True).stdout.decode().split('\0')
-FILES = sorted({f for f in FILES if f and (top / f).is_file()}); KNOWN = set(FILES) | {str(p) for f in FILES for p in pathlib.PurePosixPath(f).parents}
-wrong = []
+FILES, FILE_SET, KNOWN, wrong = [], set(), set(), []
+
+def load_repo(root=None):
+    global top, FILES, FILE_SET, KNOWN, wrong
+    if root is not None:
+        top = pathlib.Path(root).resolve()
+    raw = subprocess.run(['git', 'ls-files', '-z', '--cached', '--others', '--exclude-standard'],
+                         cwd=top, capture_output=True, check=True).stdout.decode('utf-8').split('\0')
+    FILES = sorted({f for f in raw if f and (top / f).is_file()})
+    FILE_SET = set(FILES)
+    KNOWN = FILE_SET | {str(p) for f in FILES for p in pathlib.PurePosixPath(f).parents}
+    wrong = []
+
 def bad(what): wrong.append(what)
 data = lambda f: (top / f).read_bytes()
 text = lambda f: (top / f).read_text(encoding='utf-8')
@@ -25,12 +35,15 @@ def checksums():
                 parts = line.split(maxsplit=1)
                 if len(parts) != 2: bad(f'{f}: malformed line {line!r}'); continue
                 want, name = parts; n += 1; clean = name.lstrip('*'); it = f'{folder}/{clean}' if folder else clean
-                if it not in KNOWN: bad(f'{f}: {name} is missing')
+                if not re.fullmatch(r'[0-9a-f]{64}', want): bad(f'{f}: invalid SHA-256 {want!r}')
+                elif it not in FILE_SET: bad(f'{f}: {name} is missing')
                 elif sha(it) != want: bad(f'{it}: not the file that {f} names')
         elif f.endswith('/tested.sha256'): # one checksum: the cartridge named like its folder
             it = f'{folder}/{folder.rpartition("/")[2]}.gbc'; n += 1
-            if it not in KNOWN: bad(f'{f}: {it} is missing')
-            elif sha(it) != text(f).strip(): bad(f'{it}: not the cartridge that was tested, see {f}')
+            want = text(f).strip()
+            if not re.fullmatch(r'[0-9a-f]{64}', want): bad(f'{f}: invalid SHA-256 {want!r}')
+            elif it not in FILE_SET: bad(f'{f}: {it} is missing')
+            elif sha(it) != want: bad(f'{it}: not the cartridge that was tested, see {f}')
     return f'{n} checksums'
 
 SITE = 'https://locke-explorations.github.io/lamplit/'; HUB = 'https://github.com/locke-explorations/lamplit/'
@@ -66,7 +79,7 @@ def links():
             else:
                 it = '/'.join(parts) if path else f
                 if it and it not in KNOWN: bad(f'{f}: {link} leads nowhere')
-                elif anchor and it.endswith('.md') and anchor.lower() not in headings(it): bad(f'{f}: no heading #{anchor} in {it}')
+                elif anchor and it.endswith('.md') and it in FILE_SET and anchor.lower() not in headings(it): bad(f'{f}: no heading #{anchor} in {it}')
     return f'{n} links'
 
 SAME = ['emulator/core/light.c scenes/lakeside-walk/light/light.c', 'emulator/core/light.h scenes/lakeside-walk/light/light.h',
@@ -74,21 +87,29 @@ SAME = ['emulator/core/light.c scenes/lakeside-walk/light/light.c', 'emulator/co
         'baked/lanterns/lanterns.gbc baked/lanterns/out/scene.gbc', 'emulator/web/ucity-night.table scenes/test-garden/city-night.table', 'kit/LICENSE music/LICENSE',
         'chip/layout/mkhex.py scenes/lakeside-day/mkhex.py scenes/lakeside-night/mkhex.py', 'baked/sunset-water/program/splash.s scenes/sunset-wind/program/splash.s']
 def copies():
-    groups = [s.split() for s in SAME]; plugin = 'baked/player/gbstudio/lamplit/'
+    groups = [s.split() for s in SAME]; plugin = 'baked/player/gbstudio/lamplit/'; example_plugin = 'baked/player/gbstudio/example/plugins/lamplit/'
     groups += [[f, f.replace('/lamplit/', '/example/plugins/lamplit/', 1)] for f in FILES if f.startswith(plugin)]
     for first, *rest in groups:
-        if first not in KNOWN: bad(f'{first} is missing'); continue
+        if first not in FILE_SET: bad(f'{first} is missing'); continue
         want = data(first)
         for f in rest:
-            if f not in KNOWN: bad(f'{f} is missing, a copy of {first}')
+            if f not in FILE_SET: bad(f'{f} is missing, a copy of {first}')
             elif data(f) != want: bad(f'{f} has to be the same as {first}')
+    for f in FILES:
+        if f.startswith(example_plugin):
+            source = f.replace('/example/plugins/lamplit/', '/lamplit/', 1)
+            if source not in FILE_SET:
+                bad(f'{f} has no matching source file {source}')
     return f'{sum(len(g) - 1 for g in groups)} copies'
 
 def new_files(patch): # the files a patch brings along, whole
     out = {}
     for part in re.split(r'^diff --git ', text(patch), flags=re.M)[1:]:
-        if '\nnew file mode ' not in part.split('\n@@')[0]: continue
-        out[re.match(r'a/\S+ b/(\S+)', part)[1]] = [l[1:] for l in part.split('\n') if l.startswith('+') and not l.startswith('+++ ')]
+        header, sep, body = part.partition('\n@@')
+        if '\nnew file mode ' not in header: continue
+        m = re.match(r'a/\S+ b/(\S+)', header)
+        if not m: continue
+        out[m[1]] = [l[1:] for l in body.split('\n') if l.startswith('+')] if sep else []
     return out
 
 PINNED = (
@@ -100,19 +121,19 @@ PINNED = (
 def pinned():
     n = 0
     for f, zip_, need_sum in PINNED:
-        if f not in KNOWN:
+        if f not in FILE_SET:
             bad(f'{f} is missing')
             continue
-        if zip_ not in KNOWN:
+        if zip_ not in FILE_SET:
             bad(f'{f}: {zip_} is missing')
             continue
         guide, wanted = text(f), sha(zip_)
         if need_sum and f'`{wanted}`' not in guide:
             bad(f'{f}: put the checked SHA-256 of {zip_} in the guide')
         # The starter has two links in README.md. Check each full destination.
-        links = re.findall(r'\[([^\]\n]*)\]\(([^)\n]*)\)', guide)
-        name = zip_.rsplit('/', 1)[-1]
-        downloads = [url for label, url in links if name in (label + ' ' + url).lower()]
+        found_links = re.findall(r'\[([^\]\n]*)\]\(([^)\n]*)\)', guide)
+        name = zip_.rsplit('/', 1)[-1].lower()
+        downloads = [url for label, url in found_links if name in (label + ' ' + url).lower()]
         if need_sum and len(downloads) != 1:
             bad(f'{f}: expected one direct link to {zip_}')
             continue
@@ -158,22 +179,96 @@ def check_recorded_patch(notes):
     if len(blocks) != 1 or rows != [record]:
         bad('chip/sim/runs: expected the one recorded patch and SHA-256 for Lamplit 1.0')
 
+ZIP_EXACT_TEXT = {
+    'chromatic/lamplit-chromatic.zip': {
+        'lamplit-chromatic/NOTICES.txt': 'chromatic/NOTICES.md',
+        'lamplit-chromatic/LICENSE.txt': 'LICENSE',
+    },
+    'scenes/lamplit-cartridges.zip': {
+        'lamplit-cartridges/LICENSE.txt': 'LICENSE',
+    },
+}
+
+def _safe_zip_member(name):
+    if not name or name.startswith('/') or '\\' in name or '\x00' in name:
+        return False
+    parts = name.rstrip('/').split('/')
+    return all(part not in ('', '.', '..') for part in parts)
+
 def packed():
     names = {}; n = 0
     for f in FILES: names.setdefault(sha(f), f)
     for z in ('scenes/lamplit-cartridges.zip', 'chromatic/lamplit-chromatic.zip'):
-        with zipfile.ZipFile(top / z) as zf:
-            for i in zf.infolist():
-                if i.is_dir() or i.filename.endswith('.txt'): continue
-                n += 1
-                if hashlib.sha256(zf.read(i)).hexdigest() not in names: bad(f'{z}: {i.filename} in it is none of the files here. Pack it again')
+        if z not in FILE_SET:
+            bad(f'{z}: missing archive')
+            continue
+        try:
+            with zipfile.ZipFile(top / z) as zf:
+                seen = set()
+                expected_texts = dict(ZIP_EXACT_TEXT.get(z, ()))
+                for i in zf.infolist():
+                    if not _safe_zip_member(i.filename):
+                        bad(f'{z}: unsafe entry path {i.filename!r}')
+                        continue
+                    if i.filename in seen:
+                        bad(f'{z}: duplicate entry {i.filename}')
+                        continue
+                    seen.add(i.filename)
+                    if ((i.external_attr >> 16) & 0o170000) == 0o120000:
+                        bad(f'{z}: unexpected symlink entry {i.filename}')
+                        continue
+                    if i.is_dir(): continue
+                    member_bytes = zf.read(i)
+                    if i.filename in expected_texts:
+                        src = expected_texts.pop(i.filename)
+                        n += 1
+                        if src not in FILE_SET or member_bytes != data(src):
+                            bad(f'{z}: {i.filename} does not match {src}')
+                        continue
+                    if i.filename.endswith('.txt'): continue
+                    n += 1
+                    if hashlib.sha256(member_bytes).hexdigest() not in names: bad(f'{z}: {i.filename} in it is none of the files here. Pack it again')
+                for missing_entry in sorted(expected_texts):
+                    bad(f'{z}: missing {missing_entry}')
+        except (zipfile.BadZipFile, zlib.error, EOFError) as e:
+            bad(f'{z}: invalid ZIP archive ({e})')
     play = text('play.html')
     _, sep, tail = play.partition('const GAMES = ')
     if not sep: bad('play.html: missing const GAMES'); games, games_raw = [], ''
-    else: games, end = json.JSONDecoder().raw_decode(tail); games_raw = tail[:end]
+    else:
+        try:
+            games, end = json.JSONDecoder().raw_decode(tail); games_raw = tail[:end]
+        except json.JSONDecodeError as e:
+            bad(f'play.html: malformed const GAMES JSON ({e})'); games, games_raw = [], ''; sep = ''
     for g in games: # each scene in the player is a cartridge from this repository. uCity isn't ours and has no file here
-        rom = g.get('rom') or json.loads(re.search(r"scene\('[\w-]+', (.*)\)\s*$", text(f'play/{g["id"]}.js'), re.S)[1])['rom']; n += 1
-        if g['id'] != 'ucity' and hashlib.sha256(gzip.decompress(base64.b64decode(rom))).hexdigest() not in names: bad(f'player: {g["name"]} in it is none of the cartridges here. Run emulator/web/make_page.py')
+        scene_id = g.get('id') if isinstance(g, dict) else None
+        if not isinstance(scene_id, str):
+            bad('play.html: scene missing string id')
+            continue
+        rom = g.get('rom')
+        if rom is None:
+            companion_path = f'play/{scene_id}.js'
+            if companion_path not in FILE_SET:
+                bad(f'player: missing {companion_path}')
+                continue
+            m = re.search(r"scene\('" + re.escape(scene_id) + r"', (.*)\)\s*$", text(companion_path), re.S)
+            if not m:
+                bad(f'player: malformed scene registration in {companion_path}')
+                continue
+            try:
+                rom = json.loads(m[1]).get('rom')
+            except (json.JSONDecodeError, AttributeError):
+                bad(f'player: malformed JSON in {companion_path}')
+                continue
+        n += 1
+        if scene_id != 'ucity':
+            try:
+                rom_bytes = gzip.decompress(base64.b64decode(rom, validate=True))
+            except (TypeError, ValueError, OSError, EOFError, zlib.error) as e:
+                bad(f'player: {g.get("name", scene_id)} has unreadable ROM ({e})')
+                continue
+            if hashlib.sha256(rom_bytes).hexdigest() not in names:
+                bad(f'player: {g["name"]} in it is none of the cartridges here. Run emulator/web/make_page.py')
     core = text('emulator/core/lightcore.js')
     if core not in play: bad('play.html: the emulator in it is not emulator/core/lightcore.js')
     elif sep:
@@ -199,7 +294,7 @@ def licenses():
     return f'{n} license lines'
 
 def scripts():
-    raw = subprocess.run(['git', 'ls-files', '-s', '-z'], cwd=top, capture_output=True, check=True).stdout.decode()
+    raw = subprocess.run(['git', 'ls-files', '-s', '-z'], cwd=top, capture_output=True, check=True).stdout.decode('utf-8')
     modes = {l.split('\t', 1)[1]: l[:6] for l in raw.split('\0') if l}; n = 0
     for f in FILES:
         if not f.endswith('.sh'): continue
@@ -212,6 +307,13 @@ def scripts():
         if b'\r' in data(f): bad(f'{f}: Windows line ends')
     return f'{n} scripts'
 
-for check in (checksums, links, copies, pinned, patches, packed, licenses, scripts): print('checked', check())
-for w in wrong: print('WRONG:', w)
-print(f'{len(wrong)} wrong' if wrong else 'all good'); sys.exit(bool(wrong))
+def main():
+    if len(sys.argv) != 1:
+        sys.exit(__doc__)
+    load_repo()
+    for check in (checksums, links, copies, pinned, patches, packed, licenses, scripts): print('checked', check())
+    for w in wrong: print('WRONG:', w)
+    print(f'{len(wrong)} wrong' if wrong else 'all good'); sys.exit(bool(wrong))
+
+if __name__ == '__main__':
+    main()

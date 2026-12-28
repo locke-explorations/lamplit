@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-only
+# Copyright (C) 2026 locke-explorations
 """Check the scene list and its companion scripts with python3 tools/check_player.py."""
 import base64
 import gzip
@@ -22,11 +23,14 @@ def scenes(page):
     seen = set()
     for index, game in enumerate(games, 1):
         scene = game.get('id') if isinstance(game, dict) else None
-        if not isinstance(scene, str) or not re.fullmatch(r'[\w-][\w.-]*', scene):
+        if (not isinstance(scene, str)
+                or not re.fullmatch(r'[A-Za-z0-9_-][A-Za-z0-9_.-]*', scene)
+                or scene.endswith('.') or '..' in scene):
             raise ValueError(f'scene {index} needs a valid ID')
-        if scene in seen:
+        key = scene.casefold()
+        if key in seen:
             raise ValueError(f'repeated scene ID {scene}')
-        seen.add(scene)
+        seen.add(key)
     return games
 
 
@@ -50,16 +54,21 @@ def companion(scene, script):
 
 
 def check(root):
+    root = Path(root)
     games = scenes((root / 'play.html').read_text(encoding='utf-8'))
     folder = root / 'play'
     if folder.is_symlink():
         raise ValueError('play is a link to another folder')
-    files = {p.name: p for p in folder.glob('*.js')}
+    if folder.exists() and not folder.is_dir():
+        raise ValueError('play is not a folder')
+    files = {p.name: p for p in folder.glob('*.js')} if folder.exists() else {}
     for game in games:
         scene = game['id']
         source = f'play.html ({scene})'
         try:
             if 'rom' in game:
+                if 'mb' in game:
+                    raise ValueError("inline scene must not declare 'mb'")
                 data = game
             else:
                 source = f'play/{scene}.js'
@@ -73,6 +82,15 @@ def check(root):
             rom = data['rom']
             if not isinstance(rom, str) or not gzip.decompress(base64.b64decode(rom, validate=True)):
                 raise ValueError('missing or empty ROM')
+            for extra in ('table', 'state'):
+                if extra in data:
+                    val = data[extra]
+                    try:
+                        decoded = base64.b64decode(val, validate=True) if isinstance(val, str) else b''
+                    except ValueError:
+                        decoded = b''
+                    if not decoded:
+                        raise ValueError(f'invalid or empty {extra}')
             if scene == 'ucity':
                 for key, filename in [('table', 'ucity-night.table'), ('state', 'city.state')]:
                     expected = (root / 'emulator/web' / filename).read_bytes()
@@ -86,6 +104,8 @@ def check(root):
 
 
 if __name__ == '__main__':
+    if len(sys.argv) != 1:
+        sys.exit(__doc__)
     try:
         print('checked', check(Path(__file__).resolve().parents[1]), 'player scenes')
     except (ValueError, OSError) as e:
