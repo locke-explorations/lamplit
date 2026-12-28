@@ -598,6 +598,8 @@ try {
   fs.rmSync(tmpRoot, { recursive: true, force: true });
 }
 
+require('./test_helpers.js')(test);
+
 if (!process.exitCode) {
   console.log(`\nAll ${passed} tests passed.`);
 }

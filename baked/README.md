@@ -182,6 +182,30 @@ as well or better.** We ran both on the lantern scene:
 
 That's one scene, and the blur only stands in for an eye. [EARLIER-WORK.md](EARLIER-WORK.md) says whose tricks all of this stands on.
 
+## Offline helpers
+
+For the optional Node tools in your checkout, run `node baked/test_helpers.js`
+from the top of the repository. It prints the directories it finds and tests
+only those tools. The same checks run as part of `node baked/test_cli.js`.
+A missing test inside an installed tool fails the check. The browser tests
+still run separately.
+
+Each helper has a short example in its own README. These are independent
+host tools. A checkout can contain a subset while the changes are reviewed.
+
+| Directory under `baked/` | Use it to |
+| --- | --- |
+| `sun-cast` | Cast a patterned shadow across a path |
+| `registration` | Find a one-frame scroll slip or a color jump during a pan |
+| `sprite-padding` | Test whether shifting transparent rows can recover a missing pixel |
+| `ink-joins` | Keep a painted shape together across tiles and animation poses |
+| `light-curves` | Time a sunset, warm windows and reflections independently |
+| `borrowed-glints` | Check whether an existing animated tile can light another surface |
+| `table-space` | Compare exact storage costs before changing a player |
+
+The tools leave the stock file formats, playback and timing unchanged.
+Check any new art or data with the target game before using it on hardware.
+
 ## Tested
 
 | What | How |
