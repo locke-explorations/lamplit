@@ -16,6 +16,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest import mock
 import warnings
 from zipfile import ZipFile, ZipInfo
 
@@ -277,6 +278,74 @@ class CheckRepoHelpersTests(unittest.TestCase):
         check_repo.load_repo(self.repo)
         check_repo.copies()
         self.assertTrue(any('stale.txt has no matching source file' in w for w in check_repo.wrong), check_repo.wrong)
+
+    def test_starter_link_forms(self):
+        url = f'{check_repo.HUB}raw/{"a" * 40}/{check_repo.STARTER}'
+        link = f'[Kit]({url})'
+        cases = [
+            (f'[![Kit](badge.svg)]({url})', [url]),
+            (f'[GB Studio\nstarter [4.3.3]]({url} (Download))', [url]),
+            (f'Kit: {url}.', [url]),
+            (f'[Kit](<{url})', []),
+            (f'[Kit]({url}>)', []),
+            (f'[Kit][zip]\n\n[zip]: <{url}', []),
+            (f'[Kit][zip]\n\n[zip]: {url}>', []),
+            (f'!{link}\n![Kit][zip]\n\n[zip]: {url}', []),
+            (f'    {url}\n\n    {link}', []),
+            (f'~~~md\n{url}\n~~~~\n{link}', [url]),
+            (f'```md\n{link}\n```\n`{url}`', []),
+        ]
+        for guide, expected in cases:
+            with self.subTest(guide=guide):
+                self.assertEqual(list(check_repo.starter_links(guide)), expected)
+
+    def test_pinned_starter_downloads(self):
+        pins = [pin for pin in check_repo.PINNED if 'gbstudio/' in pin[1]]
+        archive = pins[0][1]
+        kit = self.repo / archive
+        kit.parent.mkdir(parents=True)
+        kit.write_bytes(b'starter')
+        subprocess.run(['git', 'add', archive], cwd=self.repo, check=True)
+        subprocess.run(['git', '-c', 'user.name=Test', '-c', 'user.email=test@example.invalid',
+                        'commit', '--no-gpg-sign', '-qm', 'starter'], cwd=self.repo, check=True)
+        commit = subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=self.repo, text=True).strip()
+        url = f'{check_repo.HUB}raw/{commit}/{archive}'
+        link = f'[Get the kit]({url})'
+        old = url.rsplit('/', 1)[0] + '/lamplit-gb-studio-starter-0.9.0.zip'
+        both = f'{link}\n{link}'
+        cases = [
+            (both, link, None),
+            (both, f'{link}\n[Changes to {kit.name}](README.md)', None),
+            (both, f'{link}\n[Kit]({url}.bak)', 'exact path'),
+            (both, f'{link}\n[![Kit](https://example.org/badge.svg)]({old})', 'exact path'),
+            (both, f'{link}\nOld kit: {old}.', 'exact path'),
+            (both, f'{link}\n[Kit]({old}?download=1)', 'exact path'),
+            (f'{link}\n<!-- {link} -->\n[Old]({old})', link, 'exact path'),
+            (link, link, 'README.md: expected 2'),
+            (both, both, 'gbstudio/README.md: expected 1'),
+            (f'{link}\n<!-- {link} -->', link, 'README.md: expected 2'),
+            (f'{link}\n`{link}`\n~~~md\n{link}\n~~~', link, 'README.md: expected 2'),
+            (f'{link}\n!{link}', link, 'README.md: expected 2'),
+            (f'{link}\n[Kit]({old})', link, 'exact path'),
+            (both, f'{link}\n<a href="{old}">Old</a>', 'exact path'),
+            (f'[First][kit] and [Second][KIT]\n\n[kit]: <{url}>', link, None),
+            (f'{link}\n\n[unused]: {url}', link, 'README.md: expected 2'),
+            (f'{link}\n[Kit][old]\n\n[old]: {old}', link, 'exact path'),
+            (f'{link}\n[Kit](<{url}> "Starter ZIP")', f'<{url}>', None),
+        ]
+        with mock.patch.object(check_repo, 'PINNED', pins):
+            for root, guide, error in cases:
+                with self.subTest(root=root, guide=guide):
+                    (self.repo / 'README.md').write_text(root, encoding='utf-8')
+                    (kit.parent / 'README.md').write_text(guide, encoding='utf-8')
+                    check_repo.load_repo(self.repo)
+                    count = check_repo.pinned()
+                    check_repo.links()
+                    if error:
+                        self.assertIn(error, '\n'.join(check_repo.wrong))
+                    else:
+                        self.assertEqual(check_repo.wrong, [])
+                        self.assertEqual(count, '3 pinned downloads')
 
     def test_packed_zip_guards(self):
         # Verify safe member validation directly and via packed().
