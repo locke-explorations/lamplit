@@ -55,6 +55,9 @@ def headings(f):
         words = re.sub(r'\[([^\]]*)\]\([^)]*\)', r'\1', m[1]).strip().lower()
         a = re.sub(r'[^\w\- ]', '', words).replace(' ', '-'); k = seen.get(a, 0); seen[a] = k + 1; out.add(f'{a}-{k}' if k else a)
     return out
+
+REFERENCE = re.compile(r'^ {0,3}\[([^\]\n]+)\]:\s*(<[^<>\n]+>|[^\s<>]+)(?=\s|$).*$', re.M)
+
 def links():
     n = 0
     for f in FILES:
@@ -63,7 +66,7 @@ def links():
         if f.endswith('.html'): found = re.findall(r'(?:(?:href|src)="|content="(?=https:))([^"$`]+)"', re.sub(r'<script.*?</script>', '', t, flags=re.S))
         else:
             t = re.sub(r'`[^`\n]*`(?!\])', '', re.sub(r'^\s*```.*?^\s*```', '', t, flags=re.S | re.M))
-            found = re.findall(r'\]\(<?([^)\s>]+)>?(?:\s+"[^"]*")?\)', t) + re.findall(r'(?:href|src|srcset)="([^"]+)"', t) + re.findall(r'^\[[^\]]+\]:\s*(\S+)', t, re.M)
+            found = re.findall(r'\]\(<?([^)\s>]+)>?(?:\s+"[^"]*")?\)', t) + re.findall(r'(?:href|src|srcset)="([^"]+)"', t) + [m[2].strip("<>") for m in REFERENCE.finditer(t)]
         for link in found:
             link = html.unescape(link); here = f.rpartition('/')[0]
             m = re.match(re.escape(HUB) + r'(?:blob|tree|raw)/(?:main|HEAD)/(.*)', link)
@@ -112,11 +115,59 @@ def new_files(patch): # the files a patch brings along, whole
         out[m[1]] = [l[1:] for l in body.split('\n') if l.startswith('+')] if sep else []
     return out
 
+STARTER = 'baked/player/gbstudio/lamplit-gb-studio-starter-1.1.0.zip'
 PINNED = (
     ('chromatic/README.md', 'chromatic/lamplit-chromatic.zip', True),
-    ('README.md', 'baked/player/gbstudio/lamplit-gb-studio-starter-1.1.0.zip', False),
-    ('baked/player/gbstudio/README.md', 'baked/player/gbstudio/lamplit-gb-studio-starter-1.1.0.zip', False),
+    ('README.md', STARTER, False),
+    ('baked/player/gbstudio/README.md', STARTER, False),
 )
+
+def starter_links(guide):
+    # Recognize the guides' link forms. Leave fenced and indented examples out.
+    lines, fence = [], ''
+    for line in re.sub(r'<!--.*?-->', '', guide, flags=re.S).splitlines():
+        if fence:
+            marker = line.strip()
+            if marker.startswith(fence) and not marker.strip(fence[0]):
+                fence = ''
+        elif opening := re.match(r' {0,3}(`{3,}|~{3,})', line):
+            fence = opening[1]
+        elif not line.startswith(('    ', '\t')):
+            lines.append(line)
+    guide = re.sub(r'(`+)[^\n]*?\1', '', '\n'.join(lines))
+    # Count uses, not definitions. The first definition of a label wins.
+    refs = {}
+    def key(label):
+        return ' '.join(label.casefold().split())
+    def record(match):
+        refs.setdefault(key(match[1]), match[2].strip('<>'))
+        return ''
+    guide = REFERENCE.sub(record, guide)
+    name = STARTER.rsplit('/', 1)[-1]
+    links = re.finditer(
+        r'''!?\[((?:[^\[\]]|\[[^\[\]\n]*\])*)\]              # label, including a badge
+            (?:\(\s*(<[^<>\s]+>|[^)\s<>]+)                  # inline destination
+               (?:\s+(?:"[^"\n]*"|'[^'\n]*'|\([^()\n]*\)))?\s*\)
+              |\[([^\]\n]*)\])?                             # or reference
+            |<a\b[^>]*?\shref\s*=\s*['"]([^'"]+)['"]        # HTML link
+            |<(https?://[^<>\s]+)>                          # autolink
+            |(?<!\S)(https?://github\.com/[^\s<>"']+)(?=\s|$)  # bare GitHub URL
+        ''', guide, re.I | re.X)
+    for match in links:
+        if match[0].startswith('!'):
+            continue
+        label, inline, ref, anchor, auto, bare = match.groups()
+        if bare:
+            url = bare.rstrip('.,;:!?*_~')
+        elif inline:
+            url = inline.strip('<>')
+        else:
+            url = anchor or auto or refs.get(key(ref or label), '')
+        # Recognize old versions too, then validate the original URL verbatim.
+        path = urllib.parse.unquote(re.split(r'[?#]', html.unescape(url), 1)[0])
+        filename = path.rsplit('/', 1)[-1].lower()
+        if filename.startswith(name) or re.fullmatch(r'lamplit-gb-studio-starter-v?\d[\w.+-]*\.zip', filename):
+            yield url
 
 def pinned():
     n = 0
@@ -130,15 +181,18 @@ def pinned():
         guide, wanted = text(f), sha(zip_)
         if need_sum and f'`{wanted}`' not in guide:
             bad(f'{f}: put the checked SHA-256 of {zip_} in the guide')
-        # The starter has two links in README.md. Check each full destination.
-        found_links = re.findall(r'\[([^\]\n]*)\]\(([^)\n]*)\)', guide)
-        name = zip_.rsplit('/', 1)[-1].lower()
-        downloads = [url for label, url in found_links if name in (label + ' ' + url).lower()]
-        if need_sum and len(downloads) != 1:
-            bad(f'{f}: expected one direct link to {zip_}')
-            continue
-        if not downloads:
-            bad(f'{f}: no download link for {zip_}')
+        if zip_ == STARTER:
+            downloads = list(starter_links(guide))
+            expected = 2 if f == 'README.md' else 1
+            if len(downloads) != expected:
+                bad(f'{f}: expected {expected} download link{"s" if expected != 1 else ""} to {zip_}, found {len(downloads)}')
+        else:
+            found_links = re.findall(r'\[([^\]\n]*)\]\(([^)\n]*)\)', guide)
+            name = zip_.rsplit('/', 1)[-1].lower()
+            downloads = [url for label, url in found_links if name in (label + ' ' + url).lower()]
+            if len(downloads) != 1:
+                bad(f'{f}: expected one direct link to {zip_}')
+                continue
         for url in downloads:
             pin = re.fullmatch(re.escape(HUB + 'raw/') + r'([0-9a-f]{40})/' + re.escape(zip_), url)
             if not pin:
