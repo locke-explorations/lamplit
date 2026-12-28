@@ -50,6 +50,46 @@ A game that needs one set of marks writes 68 bytes from `$80`:
 With the light on, load your **daytime** colors: the light does the darkening. [`scenes/test-garden/glow.asm`](../scenes/test-garden/glow.asm) is a full
 example in assembly, [`scenes/lakeside/`](../scenes/lakeside/README.md) one in C.
 
+## Using a binary table in RGBDS
+
+The editor's `my_light.inc` already works with `LightSet`. To save a binary table, choose
+**Other files → Save a .table file**. **Save night colors** produces a separate fallback palette.
+Both [table sizes](../SPEC.md) end at `$C3`.
+
+| File | Starts at | Second set of marks |
+|---|---|---|
+| 132 bytes | `$40` | First 64 bytes of the file |
+| 68 bytes | `$80` | Implicitly all zero |
+
+The kit's `LightSet` and `light_set` always read **132 bytes**. Pointing either at a 68-byte file
+would put its marks in the wrong set and read 64 bytes past the end.
+
+With RGBDS 1.0.1, copy [light_table.inc](rgbds/light_table.inc) alongside `light.inc`. In the
+[kit example](README.md), keep `INCLUDE "light.inc"` and replace `INCLUDE "my_light.inc"` with this block.
+
+```asm
+INCLUDE "light_table.inc"
+PUSHS
+SECTION "My light table", ROM0
+my_light::
+    LightTableFile "my_light.table"
+POPS
+```
+
+Keep `ld hl, my_light` and `call LightSet`. In the Makefile, replace the `my_light.inc` dependency with
+`light_table.inc my_light.table`. Run RGBDS from the folder containing the table or add its directory
+with `-I`. Use simple names without spaces or `#` for Make dependencies. Reserve `-MG` for dependency discovery.
+
+The macro checks the size at assembly time, adds 64 zero bytes
+**before** a short file and leaves every supplied byte unchanged. Both forms use 132 bytes in ROM.
+The table carries no tile or sprite attributes. Keep any `LIGHT_SECOND` edits in the game.
+
+If you write 68 bytes directly as in the loop above, keep bit 1 of `$C3` clear or initialize the
+second set first. The kit's `LightOn` and `light_on()` write `$03`, so after you turn the light back on,
+marked tiles and sprites will use the second set, even if the original control byte was `$01`.
+
+Run `python3 kit/rgbds/test_table.py` from the top folder with RGBDS on your path.
+
 ## What it can't do
 
 - Light belongs to palette colors. If a lamp and a white wall share one, both glow, unless you put the lamp's tiles or sprites in the
