@@ -30,6 +30,7 @@ Known fault: if the memory test fails, this version starts it again and again in
 | `open-tools/` | Changes to nextpnr (`08f929d`) and Apicula (`2b32dff`, with the 0.36 chip database), needed to make a file for this chip without Gowin's tool |
 | `pins/` | Checks a finished file against its layout (lookup tables, flip-flops, multipliers, memory blocks, and every wire that has a switch in the file) and against a public file that somebody else made with Gowin's own tool (pins, banks, clocks). `all.sh` runs everything, `judge.sh` decides from the reports, `known/` holds what each report has to say, line by line |
 | [`fit/`](fit/README.md) | Size counts of several versions |
+| [`vcart/`](vcart/README.md) | Simulated-only RTL for the `GW_JTAG` → PSRAM virtual-cartridge bridge (`jtag_vcart_bridge.v`) and `$3F0000` external `.table` auto-boot loader (`table_autoload.v`), co-simulated with `light_engine.v` |
 
 Words in capitals in the scripts (`CHROMATIX`, `BENCH`, `NEXTPNR`, `APYCULA`, ...) stand for your own folders. Tools: yosys 0.72, Verilator 5.
 
