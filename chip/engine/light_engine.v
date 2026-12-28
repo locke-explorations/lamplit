@@ -160,14 +160,17 @@ module light_core #(parameter [22:0] BASE=23'h400000)(
   reg [7:0] hc; // half words moved
   reg [15:0] lo;
   reg capp,rowp; reg [6:0] capr,rowr;
+  reg m_drain=1'b0;
   wire [7:0] hn=hc+{7'd0,m_rnw?m_dvalid:m_wnext};
   always @(posedge clk) begin
     m_req<=0; row_ack<=0;
-    if(rst) begin act<=0; xs<=0; x_done<=0; capp<=0; rowp<=0; pre_phase<=0; pre_done<=0; end
+    if(rst) begin act<=0; xs<=0; x_done<=0; capp<=0; rowp<=0; pre_phase<=0; pre_done<=0; hc<=0;
+      m_drain<=m_done?1'b0:(act||m_drain); end
     else begin
       if(cap_req) begin capp<=1; capr<=cap_row; end
       if(row_req) begin rowp<=1; rowr<=row_num; end
-      if(!act) begin hc<=0;
+      if(m_drain) begin hc<=0; if(m_done) m_drain<=1'b0; end
+      else if(!act) begin hc<=0;
         if(capp) begin act<=1; own<=1; m_rnw<=0; m_req<=1; m_addr<=BASE+{2'b0,4'd8,1'b0,capr,9'd0}; len80<=1; capp<=0; end
         else if(rowp) begin act<=1; own<=2; m_rnw<=1; m_req<=1; m_addr<=BASE+{2'b0,3'b101,page,1'b0,rowr,9'd0}; len80<=1; rowp<=0; end
         else if(busy&&!x_done) begin
@@ -204,7 +207,7 @@ module light_core #(parameter [22:0] BASE=23'h400000)(
   always @(posedge clk) if(m_dvalid&&!hc[0]) lo<=m_dout;
   // incoming words
   reg in_b,in_p; reg [31:0] in_w; reg [6:0] in_a; reg [7:0] row_a;
-  always @(posedge clk) begin in_we<=act&&own==0&&m_dvalid&&hc[0]; row_we<=act&&own==2'd2&&m_dvalid; row_a<=hc; in_w<={m_dout,lo}; in_a<=hc[7:1]; in_b<=xs[0]; in_p<=pre_phase; end
+  always @(posedge clk) begin in_we<=!rst&&!m_drain&&act&&own==0&&m_dvalid&&hc[0]; row_we<=!rst&&!m_drain&&act&&own==2'd2&&m_dvalid; row_a<=hc; in_w<={m_dout,lo}; in_a<=hc[7:1]; in_b<=xs[0]; in_p<=pre_phase; end
   assign row_wa=row_a; assign row_wd=has_light?in_w[31:16]:16'd0;
   function [5:0] sl5(input [2:0] s); sl5={1'b0,s,2'b00}+{3'd0,s}; endfunction          // slot*80/16
   // which slot: A list 0..2, B list 3..5
@@ -396,7 +399,7 @@ module light_pixel(
   wire [1:0] so=y[0]?((y[7:1]==7'd71) ? sc : sn):((y[7:1]==7'd0) ? sc : sp);
   wire t0=ph[1]|ph[3]|ph[5]|ph[7], t1=ph[2]|ph[3]|ph[6]|ph[7], t2=|ph[7:4]; // ph0 near, ph2 beside, ph4 above or below, ph6 corner, two halves each
   reg gsel; reg [8:0] gidx; wire [15:0] dq; reg [15:0] dl_;
-  reg row_we2; reg [8:0] row_a2; reg [15:0] row_d2; always @(posedge clk) begin row_we2<=row_we; row_a2<=s160(rw)+{1'b0,row_wa}; row_d2<=row_wd; end
+  reg row_we2; reg [8:0] row_a2; reg [15:0] row_d2; always @(posedge clk) begin row_we2<=!rst&&row_we; row_a2<=s160(rw)+{1'b0,row_wa}; row_d2<=row_wd; end
   lt_ram #(.W(16),.A(10),.INIT("dispinit.hex")) dr(clk,row_we2,{1'b0,row_a2},row_d2,gsel?{1'b1,gidx}:{1'b0,s160(t2?so:sc)+{1'b0,t1?ox:cx,t0}},dq);
   wire tv1=ph[2]|ph[4]|ph[6]|ph[8]; reg tv2,tv3,tf2,tf3; reg [26:0] um; reg [10:0] uw; wire [3:0] w0=ph[2]?4'd9:ph[8]?4'd1:4'd3;
   always @(posedge clk) begin dl_<=dq; tv2<=tv1; tv3<=tv2; tf2<=ph[2]; tf3<=tf2; um<={dq[15:9],dl_[11:10],dq[8:2],dl_[9:8],dq[1:0],dl_[15:12],dl_[7:5]}; uw<={7'd0,w0}<<dl_[2:0]; end
@@ -424,7 +427,7 @@ module light_pixel(
   lt_ram #(.W(18),.A(10)) acr(clk,cv2|cw_we|mtake,cv2?{1'b0,cx,c2}:cw_we?{2'b10,cx,ph[15]}:{3'b111,!mwa[6],mwa[5:0]},cv2?nw:cw_we?{2'd0,ph[15]?cw[31:16]:cw[15:0]}:{10'd0,mwd},
     ph[0]?{3'b111,!(two&tag[6]),tag[5:0]}:cv1?{1'b0,cx,ci}:{2'b10,cap_ra},aq);
   assign cap_rd=aq[15:0];
-  always @(posedge clk) begin cv2<=cv1; c2<=ci;
+  always @(posedge clk) begin cv2<=!rst&&cv1; c2<=ci;
     if(cv2) begin if(c2==0) n0<=ns; if(c2==1) n1<=ns; if(c2==2) n2<=ns; if(c2==3) nt<=(ta[9]|(ta[8]&(|ta[7:2])))?ta[8:2]-7'd1:ta[8:2]; end
     if(ph[6]) ne<=0; else if(big&&(|ph[13:7])) begin n0<=n0>>1; n1<=n1>>1; n2<=n2>>1; ne<=ne+3'd1; end
     cap_req<=ph[15]&&x==8'd159&&y[0]&&!rst; cap_row<=y[7:1]; end

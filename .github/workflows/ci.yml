@@ -122,6 +122,8 @@ jobs:
         run: chip/vcart/test.sh
       - name: Zero-BRAM vcart cache lint, MBC suite, and co-sim with chromatic_light
         run: chip/vcart_cache/test.sh
+      - name: Unified Lamplit 2.0 system co-sim and warm-reset verification
+        run: chip/vcart_system/run.sh
 
   loader:
     name: The Chromatic script (${{ matrix.os }})

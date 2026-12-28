@@ -3,25 +3,26 @@
 // Warnings of "verilator -Wall" that were read one by one and are fine. Anything new still shows up. test.sh uses this.
 `verilator_config
 // Sums written wider than the place they go to. The top bits are always 0:
-lint_off -rule WIDTHTRUNC  -file "*light_engine.v" -lines 211   // slot 5, last word: 5*80+79 = 479, fits 9 bits
-lint_off -rule WIDTHTRUNC  -file "*light_engine.v" -lines 315   // same sum for dr_wa (spill buffer drain into rl/rp)
-lint_off -rule WIDTHTRUNC  -file "*light_engine.v" -lines 282   // the same sum, with one more bit in front that picks the half
-lint_off -rule WIDTHEXPAND -file "*light_engine.v" -lines 282
-lint_off -rule WIDTHTRUNC  -file "*light_engine.v" -lines 334   // (128*128+64)>>7 = 128, fits 8 bits
+lint_off -rule WIDTHTRUNC  -file "*light_engine.v" -lines 214   // slot 5, last word: 5*80+79 = 479, fits 9 bits
+lint_off -rule WIDTHTRUNC  -file "*light_engine.v" -lines 318   // same sum for dr_wa (spill buffer drain into rl/rp)
+lint_off -rule WIDTHTRUNC  -file "*light_engine.v" -lines 285   // the same sum, with one more bit in front that picks the half
+lint_off -rule WIDTHEXPAND -file "*light_engine.v" -lines 285
+lint_off -rule WIDTHTRUNC  -file "*light_engine.v" -lines 337   // (128*128+64)>>7 = 128, fits 8 bits
 // Two outputs of the chip's own multiplier block that nothing needs
 lint_off -rule PINMISSING  -file "*light_engine.v" -lines 17
 // Low bits that rounding throws away, high bits of a multiplier that is wider than the job, and two leftovers (v10, ph[18])
 lint_off -rule UNUSEDSIGNAL -file "*light_engine.v" -lines 16
 lint_off -rule UNUSEDSIGNAL -file "*light_engine.v" -lines 27
-lint_off -rule UNUSEDSIGNAL -file "*light_engine.v" -lines 268
-lint_off -rule UNUSEDSIGNAL -file "*light_engine.v" -lines 320
+lint_off -rule UNUSEDSIGNAL -file "*light_engine.v" -lines 271
 lint_off -rule UNUSEDSIGNAL -file "*light_engine.v" -lines 323
-lint_off -rule UNUSEDSIGNAL -file "*light_engine.v" -lines 336-337
-lint_off -rule UNUSEDSIGNAL -file "*light_engine.v" -lines 374
-lint_off -rule UNUSEDSIGNAL -file "*light_engine.v" -lines 398
-lint_off -rule UNUSEDSIGNAL -file "*light_engine.v" -lines 414
-lint_off -rule UNUSEDSIGNAL -file "*light_engine.v" -lines 418
-lint_off -rule UNUSEDSIGNAL -file "*light_engine.v" -lines 421-422
+lint_off -rule UNUSEDSIGNAL -file "*light_engine.v" -lines 326
+lint_off -rule UNUSEDSIGNAL -file "*light_engine.v" -lines 339-340
+lint_off -rule UNUSEDSIGNAL -file "*light_engine.v" -lines 377
+lint_off -rule UNUSEDSIGNAL -file "*light_engine.v" -lines 401
+lint_off -rule UNUSEDSIGNAL -file "*light_engine.v" -lines 417
+lint_off -rule UNUSEDSIGNAL -file "*light_engine.v" -lines 421
+lint_off -rule UNUSEDSIGNAL -file "*light_engine.v" -lines 424-425
 // Several modules in one file, and a stand-in for the chip's multipliers that knows only the modes used here
 lint_off -rule DECLFILENAME -file "*light_engine.v"
+lint_off -rule DECLFILENAME -file "*light_tap.v"
 lint_off -file "*dsp_model.v"

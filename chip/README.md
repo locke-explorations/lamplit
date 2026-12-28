@@ -32,6 +32,7 @@ Known fault: if the memory test fails, this version starts it again and again in
 | `pins/` | Checks a finished file against its layout (lookup tables, flip-flops, multipliers, memory blocks, and every wire that has a switch in the file) and against a public file that somebody else made with Gowin's own tool (pins, banks, clocks). `all.sh` runs everything, `judge.sh` decides from the reports, `known/` holds what each report has to say, line by line |
 | [`fit/`](fit/README.md) | Size counts of several versions |
 | [`vcart/`](vcart/README.md) | Simulated-only RTL for the `GW_JTAG` → PSRAM virtual-cartridge bridge (`jtag_vcart_bridge.v`) and `$3F0000` external `.table` auto-boot loader (`table_autoload.v`), co-simulated with `light_engine.v` |
+| [`vcart_system/`](vcart_system/README.md) | Unified Lamplit 2.0 system co-simulation (`vcart_system_top.v`) combining `jtag_vcart_bridge`, `table_autoload`, 0-BRAM `vcart_mbc_cache`, hardened `light_cdc`, and fast `chromatic_light` (`BASE=23'h200000`) with warm-reset burst drain |
 
 Words in capitals in the scripts (`CHROMATIX`, `BENCH`, `NEXTPNR`, `APYCULA`, ...) stand for your own folders. Tools: yosys 0.72, Verilator 5.
 
