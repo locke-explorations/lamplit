@@ -106,7 +106,8 @@ the console's pins.
 | `lamplit-chromatic.zip` | The small download: the script, the chip file, the steps as text, the licenses. `download.py` packs it |
 | `try-the-light.sh` | The script |
 | `usb-test.html` | The browser detection page: sends the WebUSB chip ID check without loading the demo |
-| `test/` | The trials of the script (`trials.sh`, about 45 seconds), `wording.py` (checks the switch-off steps in the guide, the script and the download, plus the download's notices and license), and `test/usb_page.js` with `test/fake-chromatic.js` (tests `usb-test.html` against a simulated Chromatic). None of them needs a console |
+| `gwu2x.js` | Simulated 2.0 WebUSB SRAM-only loader and `GW_JTAG` game/table streamer (not yet tested on hardware; contains no permanent flash opcodes) |
+| `test/` | The trials of the script (`trials.sh`, about 45 seconds), `wording.py` (checks the switch-off steps in the guide, the script and the download, plus the download's notices and license), `test/usb_page.js` with `test/fake-chromatic.js` (tests `usb-test.html` against a simulated Chromatic), and `test/test_gwu2x.js` with `test/fake-gwu2x-sram.js` (tests `gwu2x.js` against a simulated GW5A-25). None of them needs a console |
 | `light-demo-12.fs` | The file for the console's chip. [How it was built](../chip/README.md#how-the-file-was-built) |
 | `SHA256SUMS` | Its checksum |
 | `NOTICES.md` | Licenses of the parts inside |
