@@ -15,19 +15,96 @@ const path = require('path'), { chromium, devices } = require(process.env.PLAYWR
   await touch('touchStart', right); await touch('touchMove', left); say(await pressed() === '2', 'it slides over to ◀'); await touch('touchMove', picture); say(await pressed() === '', 'on the picture nothing is pressed'); await touch('touchEnd'); say(await pressed() === '', 'letting go there leaves nothing pressed');
   await touch('touchStart', right); await touch('touchStart', right, a); say(await pressed() === '1,16', 'two fingers, two buttons'); await touch('touchMove', picture, a); await touch('touchMove', a); say(await pressed() === '16', 'one goes, the other stays'); await touch('touchEnd'); say(await pressed() === '', 'both are gone');
   await touch('touchStart', right); await p.evaluate(() => dispatchEvent(new Event('blur'))); say(await pressed() === '', 'another window in front lets go'); await touch('touchEnd');
+  // A native select can clip several Lakeside names to the same prefix.
+  await p.waitForFunction(() => !!window.player?.lit)
+  await p.evaluate(() => { document.documentElement.style.webkitTextSizeAdjust = '200%' })
+  for (const width of [320, 390]) {
+    await p.setViewportSize({width, height: 800})
+    const fits = await p.evaluate(() => {
+      const title = document.getElementById('sceneName'), picker = document.getElementById('pick')
+      const range = document.createRange()
+      range.selectNodeContents(title)
+      const box = title.getBoundingClientRect(), text = range.getBoundingClientRect()
+      return parseFloat(getComputedStyle(title).fontSize) >= 32 && text.width > 0 &&
+        title.textContent === picker.selectedOptions[0].textContent &&
+        text.left >= 0 && text.right <= innerWidth && box.top >= 0 && box.bottom <= innerHeight &&
+        text.top >= box.top - 1 && text.bottom <= box.bottom + 1 && title.scrollWidth <= title.clientWidth
+    })
+    say(fits, 'the complete scene name fits at ' + width + 'px with larger text')
+  }
+  const baseUrl = p.url().split('#')[0]
+  await c.close()
   // Keyboard navigation uses the small scene embedded in the player, with no network.
   const desktop = await b.newContext({viewport: {width: 1280, height: 800}})
   await desktop.route(/^https?:/, r => r.abort())
   const keys = await desktop.newPage()
   keys.on('pageerror', e => say(false, 'keyboard test: ' + e.message))
-  await keys.goto(p.url().split('#')[0] + '#lakeside-night')
+  await keys.goto(baseUrl + '#lakeside-night')
   await keys.waitForSelector('#games button[aria-pressed=true]')
   const focusId = () => keys.evaluate(() => document.activeElement.id)
   const control = async id => { await keys.focus('#' + id); await keys.keyboard.press('Enter'); say(await focusId() === id, id + ' keeps keyboard focus') }
+  // At browser zoom or a narrower window, the same controls move or change form.
+  const resize = async width => {
+    await keys.setViewportSize({width, height: 800})
+    await keys.waitForFunction(narrow => !!document.querySelector('main #yours') === narrow, width <= 700)
+  }
+  const currentScene = await keys.locator('#games button[aria-pressed=true]').getAttribute('id')
+  await keys.focus('#' + currentScene)
+  await resize(640)
+  say(await focusId() === 'pick', 'the scene menu takes focus from a scene button')
+  await keys.focus('#pick')
+  await resize(1280)
+  say(await focusId() === currentScene, 'the active scene takes focus from the menu')
+  say(await keys.isHidden('#sceneName'), 'the wide layout keeps the scene buttons without a duplicate title')
+  const otherScene = await keys.locator('#games button[aria-pressed=false]').first().getAttribute('id')
+  await keys.focus('#' + otherScene)
+  await keys.keyboard.down('ArrowDown')
+  await resize(700)
+  await keys.keyboard.down('ArrowDown')
+  await keys.keyboard.up('ArrowDown')
+  say(await keys.inputValue('#pick') === currentScene.slice(2), 'a held arrow does not start another scene')
+  await resize(701)
+  say(await focusId() === otherScene, 'resizing keeps the keyboard position on an unselected scene')
+  await resize(700)
+  await keys.keyboard.press('Control')
+  await resize(701)
+  say(await focusId() === otherScene, 'a zoom modifier alone keeps the original scene button')
+  // A held activation key on the picker must not click the button that replaces it.
+  for (const key of ['Enter', 'Space']) {
+    await keys.focus('#' + currentScene)
+    await resize(700)
+    const clicks = await keys.evaluateHandle(() => {
+      const games = document.getElementById('games'), hits = []
+      const record = e => { if (e.target.matches('button')) hits.push(e.target.id) }
+      games.addEventListener('click', record)
+      return () => { games.removeEventListener('click', record); return hits.length }
+    })
+    await keys.keyboard.down(key)
+    await resize(701)
+    await keys.keyboard.down(key)
+    await keys.keyboard.up(key)
+    const count = await keys.evaluate(read => read(), clicks)
+    await clicks.dispose()
+    say(await focusId() === currentScene && count === 0, 'held ' + key + ' from the menu does not restart the scene')
+  }
+  for (const selector of ['#yours a', '#file', '#pause']) {
+    const button = keys.locator(selector)
+    await button.focus()
+    for (const width of [700, 1280]) {
+      await resize(width)
+      const focused = await button.evaluate(el => {
+        const box = (el.closest('label') || el).getBoundingClientRect()
+        return el === document.activeElement && box.top >= 0 && box.bottom <= innerHeight && box.left >= 0 && box.right <= innerWidth
+      })
+      say(focused, selector + ' keeps focus in view at ' + width + 'px')
+    }
+  }
   const old = await keys.evaluateHandle(() => window.player.lit)
   await control(await keys.locator('#games button[aria-pressed=true]').getAttribute('id'))
   await keys.waitForFunction(prev => window.player.lit !== prev, old)
   await old.dispose()
+  const editor = keys.locator('footer a[href="kit/editor.html"]')
+  say(await editor.isVisible(), 'the player links directly to the light editor')
   const make = keys.locator('footer a[href="maker.html"]')
   await make.evaluate(link => link.addEventListener('click', ev => {
     ev.preventDefault()
@@ -175,7 +252,7 @@ const path = require('path'), { chromium, devices } = require(process.env.PLAYWR
   boot.on('pageerror', e => say(false, 'startup test: ' + e.message))
   await boot.clock.install({time: 1000})
   await boot.clock.pauseAt(61000)
-  await boot.goto(p.url().split('#')[0] + '#garden')
+  await boot.goto(baseUrl + '#garden')
   await boot.waitForFunction(() => !!window.player?.lit)
   const colors = () => boot.evaluate(() => ['lit', 'plain'].map(id => {
     const pixels = document.getElementById(id).getContext('2d').getImageData(0, 0, 160, 144).data
@@ -224,9 +301,9 @@ const path = require('path'), { chromium, devices } = require(process.env.PLAYWR
   say(await boot.evaluate(gb => player.lit === gb && location.hash === '#lakeside-night', restarted), 'Restart wins over a scene still decoding')
   await restarted.dispose()
 
-  // Serve the local page without its play/ folder. Garden stands in for both replies.
+  // Serve the local page without its play/ folder. Garden stands in for the downloaded scenes.
   const site = 'https://player.invalid/'
-  await boot.route(site + 'play.html', r => r.fulfill({path: require('url').fileURLToPath(p.url())}))
+  await boot.route(site + 'play.html', r => r.fulfill({path: require('url').fileURLToPath(baseUrl)}))
   let release, attempts = 0
   const hold = new Promise(resolve => { release = resolve })
   await boot.route(site + 'play/lakeside-walk.js*', async r => {
@@ -240,12 +317,36 @@ const path = require('path'), { chromium, devices } = require(process.env.PLAYWR
       window.received = ${n}
     `})
   })
+  // The first request fails, the next has unreadable data and the third succeeds.
+  let firefly = 0
+  await boot.route(site + 'play/firefly.js*', r => {
+    if (++firefly === 1) return r.abort()
+    const rom = firefly === 2 ? '"AAAA"' : "GAMES.find(g => g.id === 'garden').rom"
+    return r.fulfill({contentType:'application/javascript', body:`scene('firefly', {rom:${rom}})`})
+  })
   await boot.setViewportSize({width: 390, height: 850})
-  await boot.goto(site + 'play.html#garden')
-  await boot.waitForFunction(() => !!window.player?.lit)
+  await boot.goto(site + 'play.html#firefly')
   const active = id => boot.waitForFunction(id =>
     document.getElementById('g-' + GAMES.findIndex(g => g.id === id)).ariaPressed === 'true', id)
   const pick = boot.locator('#pick')
+  await boot.waitForFunction(() => document.getElementById('message').textContent.includes('didn’t arrive'))
+  say(await boot.isHidden('#sceneName') && await pick.inputValue() === '', 'a failed first scene leaves the prompt without an empty heading')
+  await pick.selectOption({label:'Garden at night'})
+  await active('garden')
+  const priorGame = await boot.evaluateHandle(() => player.lit)
+  await pick.focus()
+  await pick.selectOption({label:'Be the firefly'})
+  await boot.waitForFunction(() => document.getElementById('message').textContent.includes('couldn’t be read'))
+  say(await boot.evaluate(gb => {
+    const menu = document.getElementById('pick')
+    return player.lit === gb && menu === document.activeElement && menu.selectedOptions[0].textContent === 'Garden at night' &&
+      document.getElementById('sceneName').textContent === 'Garden at night'
+  }, priorGame), 'a failed switch keeps the game, picker and heading together')
+  await priorGame.dispose()
+  await pick.selectOption({label:'Be the firefly'})
+  await active('firefly')
+  say(firefly === 3 && await boot.textContent('#sceneName') === 'Be the firefly', 'retry replaces the unreadable scene data')
+
   await pick.press('Home')
   await boot.waitForFunction(() => window.waitingForWalk)
   await boot.clock.fastForward(30000)
@@ -255,6 +356,7 @@ const path = require('path'), { chromium, devices } = require(process.env.PLAYWR
   if (offered) {
     await retry.press('Enter')
     await active('lakeside-walk')
+    say(await boot.textContent('#sceneName') === 'The lakeside walk', 'the compact title follows the loaded scene')
     say(await pick.evaluate(el => document.activeElement === el), 'keyboard Retry restores focus to the picker')
   }
   const current = await boot.evaluateHandle(() => player.lit)
@@ -272,7 +374,6 @@ const path = require('path'), { chromium, devices } = require(process.env.PLAYWR
   await current.dispose()
   await startup.close()
   // Audio silencing on pause, scene switch, and Sound off, plus graceful Web Audio failure handling.
-  const baseUrl = p.url().split('#')[0]
   const audioCtx = await b.newContext({ viewport: { width: 1280, height: 800 } })
   await audioCtx.route(/^https?:/, r => r.abort())
   await audioCtx.addInitScript(() => {
