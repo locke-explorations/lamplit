@@ -13,8 +13,8 @@ if str(MUSIC_DIR) not in sys.path:
 
 from composer import HALF, NOTES, QUARTER, THIN, Song, midi, note_number, pitch, saw, to_steps  # noqa: E402
 
-SKYFIRE_SHA256 = 'e6d8290b6058f2a7ba4b7e30f62e4073022da3ae30d49bba6ebfef35a730e4db'
-EXAMPLE_SHA256 = 'b667a854af85b957a4c960f0153c47c26938ca8b45339138abc6c79962c0aeeb'
+SKYFIRE_SHA256 = 'cf855d1971d93e181e7105bd5df714e12588886554d0a5832380368c273c44bf'
+EXAMPLE_SHA256 = 'c88b19b094b5c616b41f94ed03838c2bad2c194e1a4963b9a8c7f133b482c3a1'
 
 
 class TestBaselineSongs(unittest.TestCase):
@@ -29,13 +29,13 @@ class TestBaselineSongs(unittest.TestCase):
     def test_skyfire_byte_for_byte(self):
         song, src = self._compile_song('skyfire.py')
         self.assertEqual(song.day, 5376)
-        self.assertEqual(len(src), 24362)
+        self.assertEqual(len(src), 24633)
         self.assertEqual(hashlib.sha256(src.encode('utf-8')).hexdigest(), SKYFIRE_SHA256)
 
     def test_example_byte_for_byte(self):
         song, src = self._compile_song('example.py')
         self.assertEqual(song.day, 896)
-        self.assertEqual(len(src), 13692)
+        self.assertEqual(len(src), 14070)
         self.assertEqual(hashlib.sha256(src.encode('utf-8')).hexdigest(), EXAMPLE_SHA256)
 
 

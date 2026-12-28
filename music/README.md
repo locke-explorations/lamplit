@@ -33,7 +33,7 @@ This writes `build/skyfire/music.s`, the engine and the song in one file, and `b
 
 If your game has no day, keep the clock from `player.c` and the song simply goes around.
 
-**What it takes.** Skyfire with the engine is 4,027 bytes, 2,591 in `_CODE` and 1,436 in `_CODE_1`. Both must be reachable when `music_tick()` runs. It takes at most 1,974 machine cycles a picture, 830 on average, out of 35,112 at double speed. Memory 0xCC00 to 0xCC7F belongs to it, so keep your own variables away from there. It switches no interrupts off, and it uses all four voices: a sound effect of yours will be overwritten by the next note.
+**What it takes.** Skyfire with the engine is 4,033 bytes, 2,597 in `_CODE` and 1,436 in `_CODE_1`. Both must be reachable when `music_tick()` runs. It takes at most 1,974 machine cycles a picture, 830 on average, out of 35,112 at double speed. Memory 0xCC00 to 0xCC7F belongs to it, so keep your own variables away from there. It switches no interrupts off, and it uses all four voices: a sound effect of yours will be overwritten by the next note.
 
 **On a real console:** Skyfire is in the sunset cartridge that ran on one Chromatic. Nobody has compared the sound with the emulator yet. **Not tested:** the older gray Game Boy.
 
@@ -56,7 +56,7 @@ Copy `songs/example.py`, change it, and run `python3 build.py songs/yours.py`. A
 
 **Kick and bass** share the wave voice: `low('K.b.o.b.K.b.o.b.', dict(b='A2', o='A3'))`. `K` is the kick, the other letters are the notes you name, `.` holds and `-` is silent. The bass plays the instrument called `bass`.
 
-**Drums** are 16 signs as well: `beat('k.h.s.h.k.k.s.h.')`, with the letters you gave your drums.
+**Drums** are 16 signs as well: `beat('k.h.s.h.k.k.s.h.')`, with the letters you gave your drums; `.` holds and `-` is silent.
 
 **Instruments** change with every picture, which is where the sound comes from.
 

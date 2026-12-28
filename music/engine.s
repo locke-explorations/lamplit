@@ -258,14 +258,14 @@ play:	ld	c, a
 
 ;; ---- start note c on voice b
 note:	ld	h, #PAGE
+	ld	a, c
+	or	a, a
+	jp	z, off
 	bit	5, b
 	jr	z, 1$
 	bit	4, b
 	jp	nz, drum
-1$:	ld	a, c
-	or	a, a
-	jp	z, off
-	ld	a, b
+1$:	ld	a, b
 	or	a, a
 	jr	nz, 2$
 	ld	a, (G_ROW)		; the lead leaves its notes here for the echo
@@ -328,6 +328,9 @@ note:	ld	h, #PAGE
 	add	a, a
 	sub	a, l
 	sub	a, h
+	jr	c, 7$			; clamp when gate >= note length so it cannot wrap or disable
+	jr	nz, 6$
+7$:	ld	a, #1
 6$:	ld	h, a
 	ld	a, b
 	add	a, #11
@@ -381,8 +384,17 @@ off:	ld	a, b
 	ld	a, #0x80
 	ldh	(0x19), a
 	ret
-2$:	xor	a, a
+2$:	bit	4, b
+	jr	nz, 3$
+	xor	a, a
 	ldh	(0x1C), a
+	ret
+3$:	xor	a, a
+	ld	(0xCC30 + 8), a		; stop the active drum and silence noise
+	ld	a, #0x08
+	ldh	(0x21), a
+	ld	a, #0x80
+	ldh	(0x23), a
 	ret
 
 drum:	ld	hl, #_m_drum_at
@@ -647,6 +659,9 @@ wave:	ld	b, #0x20
 	and	a, #0x60
 	ldh	(0x1C), a
 	ld	hl, #0xCC20 + 14
+	ld	a, (hl)
+	or	a, a
+	jp	z, same_wave
 	dec	(hl)
 	jp	nz, same_wave
 	push	de
@@ -677,8 +692,11 @@ wave:	ld	b, #0x20
 5$:	inc	a
 	jr	2$
 4$:	bit	7, d
-	jr	z, 2$
-	ld	a, c
+	jr	nz, 6$
+	inc	l			; reached last wave without looping: stop reloading
+	ld	(hl), #0
+	jr	3$
+6$:	ld	a, c
 2$:	ld	(hl), a
 3$:	ld	l, e			; wave e into the chip
 	pop	de
