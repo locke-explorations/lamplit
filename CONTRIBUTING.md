@@ -33,14 +33,16 @@ If you got stuck, [find the right guide or report a problem](SUPPORT.md) using a
 
   This checkout leaves out the films and older commits. For the full repository check, run `git sparse-checkout disable` and, if you used `--depth 1`, `git fetch --unshallow origin`. The checker compares the Chromatic download with its exact historical revision.
 - **Want to check it first?** Run `python3 tools/check_repo.py` from a complete checkout to check links, checksums, copies and license information. See the [workflow](.github/workflows/ci.yml) for setup and the other tests.
-- **Changed a page?** With Playwright and Chromium installed, run the relevant script from the project root. The [workflow](.github/workflows/ci.yml) lists the versions and setup.
+- **Changed a page or tool?** Run the relevant script from the project root. The browser checks need Playwright and Chromium; the [workflow](.github/workflows/ci.yml) lists the versions and setup.
 
-  | Page | Check |
+  | What | Check |
   |---|---|
-  | Scene maker | `node baked/page/test.js` |
-  | Player | `node emulator/web/test.js` |
-  | Light editor | `node kit/editor/test.js` |
-  | USB detection with a simulated device | `node chromatic/test/usb_page.js` |
+  | Scene maker (browser) | `node baked/page/test.js` |
+  | Scene maker CLI and PNG reader | `node baked/test_cli.js` |
+  | Player (browser) | `node emulator/web/test.js` |
+  | Light editor (browser) | `node kit/editor/test.js` and `node kit/editor/test_editor.js` |
+  | USB detection with a simulated device (browser) | `node chromatic/test/usb_page.js` |
+  | Music composer | `python3 music/test_composer.py` |
 
   To run one Maker case, set `ONLY` to part of its name, with matching capitalization. Omit it to run the full suite. If a check is cancelled, inspect the job on the affected commit. A new manual workflow can pass while the original push still shows a cancellation.
 - **Changed a download?** Run `python3 tools/test_packaging.py` with the synthetic examples. For the GB Studio starter, review the [file list](baked/player/gbstudio/starter-files.txt) when an example file changes name or is added or removed. Run `python3 baked/player/gbstudio/pack.py check` to compare with the stored ZIP.
