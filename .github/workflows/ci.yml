@@ -118,6 +118,8 @@ jobs:
         run: sudo apt-get update -q && sudo apt-get install -yq --no-install-recommends verilator python3-numpy
       - name: No warnings, every made-up picture right, and planted faults are caught
         run: chip/engine/test.sh
+      - name: Cartridge HBlank-DMA write-strobe hazard reproduction and gate verification
+        run: bash chip/bench/cart_hdma_gate/run.sh
 
   loader:
     name: The Chromatic script (${{ matrix.os }})
