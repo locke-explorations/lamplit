@@ -13,7 +13,7 @@ one real Chromatic, with a small game built into the chip. It hasn't run there w
 |---|---|
 | `editor.html` | [open it in your browser](https://locke-explorations.github.io/lamplit/kit/editor.html): play your game, click a lamp, save the light. Works offline |
 | `gbdk/` | `light.c` and `light.h`, for games in C with GBDK. Tested with 4.4.0 and 4.5.0 |
-| `rgbds/` | `light.asm` and `light.inc`, for games in assembly with RGBDS. Tested with 1.0.1 |
+| `rgbds/` | `light.asm` and `light.inc`, for games in assembly with RGBDS. Tested with 1.0.1. Optional [binary tables](TABLE.md#using-a-binary-table-in-rgbds) use `light_table.inc` |
 | `example/` | a small garden, written for both: run `make GBDK_HOME=/path/to/gbdk` in `example/gbdk/`, or `make RGBDS=/path/to/rgbds/` in `example/rgbds/` |
 | `editor/` | the source of `editor.html`. You don't need it |
 
@@ -161,4 +161,6 @@ and `$FF79` gives the format, `$01`. Other consoles give `$FF`.
 | `$C0`-`$C2` | 3 | light everywhere: red, green, blue |
 | `$C3` | 1 | bit 0: light on. Bit 1: use the second set |
 
-A mark is glow * 16 + block. `$0F` is plain. A `.table` file is these 132 bytes in order.
+A mark is glow * 16 + block. `$0F` is plain. The editor saves these 132 bytes in a `.table` file.
+The [short form](TABLE.md#using-a-binary-table-in-rgbds) leaves out the first 64 bytes.
+Use the full 132-byte layout with `LightSet` and `light_set`.
