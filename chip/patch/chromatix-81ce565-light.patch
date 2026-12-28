@@ -3173,13 +3173,17 @@ index 0000000..d5b594a
 +03ff
 diff --git a/chromatix/verilog/light/light_engine.v b/chromatix/verilog/light/light_engine.v
 new file mode 100644
-index 0000000..f306942
+index 0000000..dea9c33
 --- /dev/null
 +++ b/chromatix/verilog/light/light_engine.v
-@@ -0,0 +1,341 @@
+@@ -0,0 +1,345 @@
 +// SPDX-License-Identifier: GPL-3.0-only
 +// Copyright (C) 2026 locke-explorations
++`ifndef LT_NO_DSP
++`ifndef LT_DSP
 +`define LT_DSP
++`endif
++`endif
 +// Chromatic light engine: light that spreads and casts soft shadows, computed between the Game Boy's
 +// picture unit and the screen. One clock (67.1 MHz). Matches uc.h bit for bit.
 +// Method: holographic radiance cascades (Freeman, Sannikov, Margel, arXiv 2505.02041), merges only.
@@ -3189,10 +3193,10 @@ index 0000000..f306942
 +module lt_mac #(parameter WA=9, WB=15, WC=8, WP=24)(input wire clk, input wire [WA-1:0] a, input wire [WB-1:0] b, input wire [WC-1:0] c, output wire [WP-1:0] p);
 +`ifdef LT_DSP
 +  wire [47:0] o; assign p=o[WP-1:0];
-+  MULTALU27X18 #(.OREG_CLK("CLK0"),.MULT_RESET_MODE("ASYNC")) d(.A({{(27-WA){1'b0}},a}),.B({{(18-WB){1'b0}},b}),.C({{(48-WC){1'b0}},c}),.D(26'd0),.DOUT(o),
++  MULTALU27X18 #(.C_SEL(1'b1),.OREG_CLK("CLK0"),.MULT_RESET_MODE("ASYNC")) d(.A({{(27-WA){1'b0}},a}),.B({{(18-WB){1'b0}},b}),.C({{(48-WC){1'b0}},c}),.D(26'd0),.DOUT(o),
 +    .SIA(27'd0),.CASI(48'd0),.PSEL(1'b0),.ASEL(1'b0),.CSEL(1'b1),.CASISEL(1'b0),.PADDSUB(1'b0),.ACCSEL(1'b0),.ADDSUB(2'b00),.CLK({1'b0,clk}),.CE(2'b01),.RESET(2'b00));
 +`else
-+  reg [WP-1:0] r; always @(posedge clk) r<=a*b+c; assign p=r;
++  reg [WP-1:0] r; always @(posedge clk) r<=a*b+{{(WP-WC){1'b0}},c}; assign p=r;
 +`endif
 +endmodule
 +
@@ -3231,17 +3235,17 @@ index 0000000..f306942
 +    4'd8: colsm1=71; 4'd9: colsm1=35; 4'd10: colsm1=17; 4'd11: colsm1=8; 4'd12: colsm1=4; default: colsm1=2; endcase endfunction
 +  // a step: kind, quarter, level, column, item
 +  reg [2:0] Lk,Ck,Wk; reg [1:0] Lq,Cq,Wq; reg [2:0] Ln,Cn,Wn; reg [6:0] La,Ca,Wa,Lb,Cb,Wb; reg vL,vC,vW;
-+  reg [1:0] rl,rc,rp; reg st; reg page; reg newready;
++  reg [1:0] rl,rc,rp; reg st; reg page; reg newready; reg has_light;
 +  wire [5:0] Lpow = 6'd1<<((Lk==UP)?Ln-3'd1:Ln);
 +  wire [6:0] Lcm=colsm1(Lq[0],Ln);
 +  wire Llast = (Lk==UP)? La==Lcm : La[6:1]==Lcm[6:1];
 +  wire bend = (Lk==BT||Lk==BR)? Lb==7'd72 : Lk==CP? Lb==7'd79 : Lk==AC? Lb==7'd71 : Lb=={1'b0,Lpow};
 +  reg c_done, x_done; wire go = busy & c_done & x_done;
 +  always @(posedge clk) begin
-+    if(rst) begin busy<=0; page<=0; newready<=0; vL<=0; vC<=0; vW<=0; rl<=0; rc<=2; rp<=1; st<=0; end
++    if(rst) begin busy<=0; page<=0; newready<=0; has_light<=0; vL<=0; vC<=0; vW<=0; rl<=0; rc<=2; rp<=1; st<=0; end
 +    else begin
 +      if(fstart) begin
-+        if(!busy) begin if(newready) page<=~page; newready<=0; end
++        if(!busy) begin if(newready) begin page<=~page; has_light<=1; end newready<=0; end
 +        if(!busy && enable) begin busy<=1; vL<=1; vC<=0; vW<=0; Lk<=BT; Lq<=0; Ln<=1; La<=0; Lb<=0; end
 +      end
 +      if(go) begin
@@ -3310,7 +3314,7 @@ index 0000000..f306942
 +  // incoming words
 +  reg in_we,in_b; reg [31:0] in_w; reg [6:0] in_a; reg [7:0] row_a;
 +  always @(posedge clk) begin in_we<=act&&own==0&&m_dvalid&&hc[0]; row_we<=act&&own==2'd2&&m_dvalid; row_a<=hc; in_w<={m_dout,lo}; in_a<=hc[7:1]; in_b<=xs[0]; end
-+  assign row_wa=row_a; assign row_wd=in_w[31:16];
++  assign row_wa=row_a; assign row_wd=has_light?in_w[31:16]:16'd0;
 +  function [5:0] sl5(input [2:0] s); sl5={1'b0,s,2'b00}+{3'd0,s}; endfunction          // slot*80/16
 +  // which slot: A list 0..2, B list 3..5
 +  wire isB=in_b; wire [8:0] in_wa={sl5({1'b0,rl}+(isB?3'd3:3'd0)),4'd0}+{2'd0,in_a};
@@ -3443,7 +3447,7 @@ index 0000000..f306942
 +`include "tables.vh"
 +  // one small memory holds the two sets of 64 material bytes, the cell sums and the finished row of cells
 +  reg [7:0] amb[0:2]; reg ctl,two; reg mw; reg [6:0] mwa; reg [7:0] mwd; wire mtake; wire rmisc=reg_we&&reg_a[7:6]==2'b11;
-+  always @(posedge clk) begin if(reg_we&&(reg_a[7]^reg_a[6])) begin mw<=1; mwa<=reg_a[6:0]; mwd<=reg_d; end else if(mtake||rst) mw<=0; if(rst) {two,ctl}<=0; else if(rmisc&&reg_a[5:0]==6'd3) {two,ctl}<=reg_d[1:0];
++  always @(posedge clk) begin if(rst) mw<=0; else if(reg_we&&(reg_a[7]^reg_a[6])) begin mw<=1; mwa<=reg_a[6:0]; mwd<=reg_d; end else if(mtake) mw<=0; if(rst) {two,ctl}<=0; else if(rmisc&&reg_a[5:0]==6'd3) {two,ctl}<=reg_d[1:0];
 +    if(rst) begin amb[0]<=0; amb[1]<=0; amb[2]<=0; end else begin if(rmisc&&reg_a[5:0]==6'd0) amb[0]<=reg_d; if(rmisc&&reg_a[5:0]==6'd1) amb[1]<=reg_d; if(rmisc&&reg_a[5:0]==6'd2) amb[2]<=reg_d; end end
 +  assign on=ctl;
 +  reg [7:0] x,y; reg [18:0] ph; reg [14:0] c; reg [6:0] tag; reg [7:0] m; reg plain; reg [7:0] nx,ny; // ph: one-hot step of this pixel. plain: mark 0F, own colors, no light given, blocked or received
@@ -3495,8 +3499,8 @@ index 0000000..f306942
 +  wire [17:0] aq; wire first=!x[0]&&!y[0]; wire [17:0] nw=(first?18'd0:aq)+((c2==2'd3)?{10'd0,f_tcell(plain?4'd0:m[3:0])}:{3'd0,gp[22:8]});
 +  wire lastp=x[0]&y[0]; reg [15:0] n0,n1,n2; reg [2:0] ne; reg [6:0] nt; wire [9:0] ta=nw[9:0]+10'd2; wire [15:0] ns=(|nw[17:16])?16'hffff:nw[15:0]; wire big=|{n0[15:9],n1[15:9],n2[15:9]};
 +  wire [9:0] r0={1'b0,n0[8:0]}+10'd2,r1={1'b0,n1[8:0]}+10'd2,r2={1'b0,n2[8:0]}+10'd2; wire [6:0] z0=r0[8:2]|{7{r0[9]}},z1=r1[8:2]|{7{r1[9]}},z2=r2[8:2]|{7{r2[9]}};
-+  wire [31:0] cw={z0,z1,z2[6:1],nt,z2[0],1'b0,ne}; wire cw_we=(ph[14]|ph[15])&lastp; assign mtake=mw&!cv2&!cw_we;
-+  lt_ram #(.W(18),.A(10)) acr(clk,cv2|cw_we|mw,cv2?{1'b0,cx,c2}:cw_we?{2'b10,cx,ph[15]}:{3'b111,!mwa[6],mwa[5:0]},cv2?nw:cw_we?{2'd0,ph[15]?cw[31:16]:cw[15:0]}:{10'd0,mwd},
++  wire [31:0] cw={z0,z1,z2[6:1],nt,z2[0],1'b0,ne}; wire cw_we=(ph[14]|ph[15])&lastp; assign mtake=mw&!cv2&!cw_we&!ph[0];
++  lt_ram #(.W(18),.A(10)) acr(clk,cv2|cw_we|mtake,cv2?{1'b0,cx,c2}:cw_we?{2'b10,cx,ph[15]}:{3'b111,!mwa[6],mwa[5:0]},cv2?nw:cw_we?{2'd0,ph[15]?cw[31:16]:cw[15:0]}:{10'd0,mwd},
 +    ph[0]?{3'b111,!(two&tag[6]),tag[5:0]}:cv1?{1'b0,cx,ci}:{2'b10,cap_ra},aq);
 +  assign cap_rd=aq[15:0];
 +  always @(posedge clk) begin cv2<=cv1; c2<=ci;
@@ -3520,10 +3524,10 @@ index 0000000..f306942
 +`default_nettype wire
 diff --git a/chromatix/verilog/light/light_tap.v b/chromatix/verilog/light/light_tap.v
 new file mode 100644
-index 0000000..22130f9
+index 0000000..80803a9
 --- /dev/null
 +++ b/chromatix/verilog/light/light_tap.v
-@@ -0,0 +1,23 @@
+@@ -0,0 +1,27 @@
 +// SPDX-License-Identifier: GPL-3.0-only
 +// Copyright (C) 2026 locke-explorations
 +// Joins the light engine to the Game Boy core: takes pixels, labels and register writes over from the
@@ -3531,16 +3535,20 @@ index 0000000..22130f9
 +// A pixel or a table byte flips a bit and then stays put for at least 16 memory clocks. The flip is seen after 2 to 3 of them, and
 +// only then the value is taken over. During a reset flips are followed but not reported. The three histories themselves (ps, vq, wq)
 +// must not be reset: the bits they follow keep their value, so a history set to 0 would report a flip that never happened.
++// If clock jitter lets a pixel cross in 2 clocks right after one that took 3, gap holds it by 1 clock so px_valid stays >= 16 clocks apart.
 +`default_nettype none
 +module light_tap(input wire hclk, input wire clk, input wire rst,
 +  input wire lcd_clkena, input wire [14:0] lcd_data, input wire [6:0] lcd_tag, input wire lcd_vsync, input wire lt_wr, input wire [7:0] lt_a, input wire [7:0] lt_d,
 +  output wire on, output wire busy, output wire out_valid, output wire [17:0] out_rgb,
 +  output wire m_req, output wire m_rnw, output wire [22:0] m_addr, output wire [10:0] m_len, output wire [15:0] m_din, input wire m_wnext, input wire m_done, input wire m_dvalid, input wire [15:0] m_dout);
 +  reg pt=0; reg [14:0] pd; reg [6:0] pg; reg vs; always @(posedge hclk) begin vs<=lcd_vsync; if(lcd_clkena) begin pt<=~pt; pd<=lcd_data; pg<=lcd_tag; end end
-+  reg [2:0] ps,vq,wq; reg [14:0] pd2; reg [6:0] pg2; reg pv,fs,rw; reg [7:0] ra; reg [7:0] rd;
-+  wire new_px=ps[2]^ps[1], new_byte=wq[2]^wq[1];
++  reg [2:0] ps,vq,wq; reg [14:0] pd2; reg [6:0] pg2; reg pv,fs,rw; reg [7:0] ra; reg [7:0] rd; reg [3:0] gap; reg pend;
++  wire new_px=ps[2]^ps[1], new_byte=wq[2]^wq[1], fire_px=(new_px|pend)&(gap==4'd0);
 +  always @(posedge clk) begin ps<={ps[1:0],pt}; vq<={vq[1:0],vs}; wq<={wq[1:0],lt_wr};
-+    pv<=new_px&~rst; fs<=vq[1]&~vq[2]&~rst; rw<=new_byte&~rst;
++    pv<=fire_px&~rst; fs<=vq[1]&~vq[2]&~rst; rw<=new_byte&~rst;
++    if(rst) begin gap<=4'd0; pend<=1'b0; end
++    else if(fire_px) begin gap<=4'd15; pend<=1'b0; end
++    else begin if(gap!=4'd0) gap<=gap-4'd1; if(new_px) pend<=1'b1; end
 +    if(new_px) begin pd2<=pd; pg2<=pg; end
 +    if(new_byte) begin ra<=lt_a; rd<=lt_d; end end
 +  chromatic_light l(.clk(clk),.rst(rst),.reg_we(rw),.reg_a(ra),.reg_d(rd),.on(on),.busy(busy),.fstart(fs),.px_valid(pv),.px_c(pd2),.px_tag(pg2),.out_valid(out_valid),.out_rgb(out_rgb),
