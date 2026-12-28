@@ -29,6 +29,8 @@ jobs:
         run: python3 tools/check_repo.py
       - name: Starter ZIP and Chromatic package checks with test data
         run: python3 tools/test_packaging.py
+      - name: Player, recording, and build-generator checks with test data
+        run: python3 tools/test_checks.py
       - name: Every file has a license
         run: pipx run reuse==6.3.0 lint
       - name: The words in the Chromatic script and its guide agree
