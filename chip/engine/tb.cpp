@@ -21,11 +21,15 @@ static void step(){ // memory: one 16-bit word a clock after a start-up delay; M
     ph++; if(ph==cur.len/2+GAP) act=false; }
   t->m_wnext=wn; t->m_done=dn; t->m_dvalid=dv; t->m_dout=dout; t->eval(); t->clk=1; t->eval(); cyc++; t->fstart=0; t->px_valid=0; t->reg_we=0; }
 // SLOW=n makes the memory answer n clocks later. REWRITE=n writes a mark again, with the value it has, every n clocks while the picture is
-// drawn (32 when left out, twice as often as the fastest program can, 0 for never). Both are there so that light_checks.sv can be seen to say no.
+// drawn (32 when left out, twice as often as the fastest program can, 0 for never). POISON=n fills PSRAM with non-zero bytes before reset
+// and checks every frame, including the first frames before a light picture is ready.
 static int knob(const char*n,int d){ const char*e=getenv(n); return e?atoi(e):d; }
-int main(int c,char**v){ Verilated::commandArgs(c,v); RDL+=knob("SLOW",0); WRL+=knob("SLOW",0); REWRITE=knob("REWRITE",REWRITE); FILE*f=fopen(v[1],"rb"); int skip=c>2?atoi(v[2]):0,nf=c>3?atoi(v[3]):6; t=new Vchromatic_light;
+int main(int c,char**v){ Verilated::commandArgs(c,v); RDL+=knob("SLOW",0); WRL+=knob("SLOW",0); REWRITE=knob("REWRITE",REWRITE); int poison=knob("POISON",0);
+  if(poison) for(size_t i=0;i<sizeof mem;i++) mem[i]=(uint8_t)(((i*37+poison)&0xff)|1);
+  FILE*f=fopen(v[1],"rb"); int skip=c>2?atoi(v[2]):0,nf=c>3?atoi(v[3]):6; t=new Vchromatic_light;
   static uint16_t px[23040]; static uint8_t tag[23040]; uint8_t rg[132]; static uc::Mem M; static uint32_t Fd[72][80],Fn[72][80]; static uint8_t ref[69120]; bool nr=false; uc::init();
-  FILE*og=c>4?fopen(v[4],"wb"):0; t->rst=1; for(int i=0;i<8;i++) step(); t->rst=0; int rot=0; uint64_t badpx=0,badF=0,badraw=0,checked=0,t0=0; bool run=false; srand(5);
+  FILE*og=c>4?fopen(v[4],"wb"):0; t->rst=1; for(int i=0;i<8;i++){ if(i==6){ t->reg_a=0xc3; t->reg_d=0x03; t->reg_we=1; } if(i==7){ t->reg_a=0x80; t->reg_d=0x55; t->reg_we=1; } step(); } t->rst=0;
+  int rot=0; uint64_t badpx=0,badF=0,badraw=0,checked=0,t0=0; bool run=false; srand(5);
   for(int k=0;k<skip;k++){ fseek(f,23040*3+132,SEEK_CUR); }
   uc::Regs u; for(int k=0;k<nf;k++){ if(fread(px,2,23040,f)!=23040||!fread(tag,1,23040,f)||fread(rg,1,132,f)!=132) break; memcpy(&u,rg,132);
     if(!(u.ctl&1)) continue; // the light is off: nothing to compare, and which buffer holds the last light can't be told from here
@@ -38,7 +42,7 @@ int main(int c,char**v){ Verilated::commandArgs(c,v); RDL+=knob("SLOW",0); WRL+=
     for(int y=0;y<144;y++){ int d=0; for(int i=0;i<80*16;i++) tick(); int n=80; for(x=0;x<160;x++){ if(rand()%40==0){ int s=1+rand()%9; for(int i=0;i<s*4;i++) tick(); } int i=y*160+x; t->px_c=px[i]; t->px_tag=tag[i]; t->px_valid=1; tick(); for(int j=0;j<15;j++) tick(); } for(int i=0;i<200*16;i++) tick(); }
     // vertical blank
     uc::capture(px,tag,u,M.raw); { long b=0; for(int y=0;y<72;y++)for(int xx=0;xx<80;xx++){ uint32_t w2; memcpy(&w2,&mem[0x400000+(8<<17)+(y<<9)+xx*4],4); if(w2!=M.raw[y][xx]){ if(!b) printf("  raw %d,%d got %08x want %08x\n",xx,y,w2,M.raw[y][xx]); b++; } } badraw+=b; }
-    long b=0; for(int i=0;i<69120;i++) if(got[i]!=ref[i]) b++; if(rot>0){ badpx+=b; } printf("frame %d: %d pixels, wrong channels %ld%s, wrong cells so far %llu\n",k,o,b,rot>0?"":" (no light yet)",(unsigned long long)badraw);
+    long b=0; for(int i=0;i<69120;i++) if(got[i]!=ref[i]) b++; if(rot>0||poison){ badpx+=b; } printf("frame %d: %d pixels, wrong channels %ld%s, wrong cells so far %llu\n",k,o,b,rot>0?"":" (no light yet)",(unsigned long long)badraw);
     if(og) fwrite(got,1,69120,og);
     bool idle=!t->busy; t->fstart=1; if(idle){ if(nr){ memcpy(Fd,Fn,sizeof Fd); rot++; } uc::light(M); memcpy(Fn,M.F,sizeof Fn); nr=true; run=true; t0=cyc; nreq=0; used=stock=0; }
     step(); run=t->busy; for(int i=0;i<10*7296;i++) tick(); }
