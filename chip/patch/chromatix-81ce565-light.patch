@@ -3173,10 +3173,10 @@ index 0000000..d5b594a
 +03ff
 diff --git a/chromatix/verilog/light/light_engine.v b/chromatix/verilog/light/light_engine.v
 new file mode 100644
-index 0000000..dea9c33
+index 0000000..4c2c4af
 --- /dev/null
 +++ b/chromatix/verilog/light/light_engine.v
-@@ -0,0 +1,345 @@
+@@ -0,0 +1,445 @@
 +// SPDX-License-Identifier: GPL-3.0-only
 +// Copyright (C) 2026 locke-explorations
 +`ifndef LT_NO_DSP
@@ -3240,18 +3240,44 @@ index 0000000..dea9c33
 +  wire [6:0] Lcm=colsm1(Lq[0],Ln);
 +  wire Llast = (Lk==UP)? La==Lcm : La[6:1]==Lcm[6:1];
 +  wire bend = (Lk==BT||Lk==BR)? Lb==7'd72 : Lk==CP? Lb==7'd79 : Lk==AC? Lb==7'd71 : Lb=={1'b0,Lpow};
-+  reg c_done, x_done; wire go = busy & c_done & x_done;
++  reg c_done, x_done; wire go;
++  // Precompute facts for the incoming step L* so go can launch crun/c_done with no start bubble.
++  wire L80=!(Lk==CP||((Lk==UP||Lk==DN)&&!Lq[0]));
++  wire [6:0] Lpow7=7'd1<<((Lk==UP)?Ln-3'd1:Ln);
++  wire signed [8:0] Lvu0=$signed({1'b0,Lb,1'b0})-$signed({2'b0,Lpow7});
++  function f_odd(input q, input [2:0] n); f_odd = (n==3'd5)||(n==3'd4)||(q&&n==3'd3); endfunction
++  wire Lbnone = Llast && ((Lk==UP)? f_odd(Lq[0],Ln-3'd1) : f_odd(Lq[0],Ln)); // no neighbour column
++  reg [3:0] Lpfirst,Lplast;
++  always @* begin Lpfirst=0; Lplast=0; case(Lk)
++    BT,BR: Lplast=(Lb==0)?4'd0:4'd3;
++    UP: begin Lpfirst=(Lb==0)?4'd1:4'd0; Lplast=4'd1; end
++    DN: begin Lpfirst=(Lb>=7'd2||Lbnone)?4'd1:4'd0; Lplast=Lbnone?4'd8:4'd9; end
++    default:; endcase end
++  wire Lcskip=!vL||(Lk==DN&&Lb==0);
++  // cb (512x32) is completely unused during DN (no writes, no OC); reuse it as two 2-slot spill buffers:
++  //   half 0 (cb[0..255])   -> rl (current Lk)
++  //   half 1 (cb[256..511]) -> rp (prefetched Lb=1 during Cb==Cpow so the next cskip step finishes in 1 clock)
++  reg dn_fifo;
++  wire dn_fifo_next=vL&&(Lk==DN)&&(!vC||Ck==DN);
++  reg [7:0] cnt0,cnt1,dr0,dr1,pcnt0,pcnt1,pdr0,pdr1; reg dr_v,dr_half_q,dr_b_q; reg [6:0] dr_a_q;
++  wire cb_empty=(dr0==cnt0)&&(dr1==cnt1)&&(pdr0==pcnt0)&&(pdr1==pcnt1)&&!dr_v;
++  reg pre_phase,pre_done,pre_skip;
++  wire pre_en=dn_fifo&&vL&&(Lk==DN)&&(Ln!=3'd0)&&(Lb==7'd0)&&vC&&(Ck==DN)&&(Cb!=7'd0);
++  wire il_any;
++  reg in_we;
++  assign go = busy & c_done & x_done & (dn_fifo ? (!in_we && cb_empty) : (!dn_fifo_next || !(il_any || in_we)));
 +  always @(posedge clk) begin
-+    if(rst) begin busy<=0; page<=0; newready<=0; has_light<=0; vL<=0; vC<=0; vW<=0; rl<=0; rc<=2; rp<=1; st<=0; end
++    if(rst) begin busy<=0; page<=0; newready<=0; has_light<=0; vL<=0; vC<=0; vW<=0; rl<=0; rc<=2; rp<=1; st<=0; dn_fifo<=0; pre_skip<=0; end
 +    else begin
 +      if(fstart) begin
 +        if(!busy) begin if(newready) begin page<=~page; has_light<=1; end newready<=0; end
-+        if(!busy && enable) begin busy<=1; vL<=1; vC<=0; vW<=0; Lk<=BT; Lq<=0; Ln<=1; La<=0; Lb<=0; end
++        if(!busy && enable) begin busy<=1; vL<=1; vC<=0; vW<=0; Lk<=BT; Lq<=0; Ln<=1; La<=0; Lb<=0; dn_fifo<=0; pre_skip<=0; end
 +      end
 +      if(go) begin
 +        st<=~st; rl<=rp; rc<=rl; rp<=rc;
 +        {vW,Wk,Wq,Wn,Wa,Wb}<={vC,Ck,Cq,Cn,Ca,Cb}; {vC,Ck,Cq,Cn,Ca,Cb}<={vL,Lk,Lq,Ln,La,Lb};
-+        if(!vL&&!vC) begin busy<=0; newready<=1; end
++        dn_fifo<=dn_fifo_next; pre_skip<=pre_done;
++        if(!vL&&!vC) begin busy<=0; newready<=1; dn_fifo<=0; pre_skip<=0; end
 +        if(vL) begin Lb<=bend?7'd0:Lb+7'd1;
 +          if(bend) case(Lk)
 +            BT: Lk<=CP;
@@ -3264,24 +3290,46 @@ index 0000000..dea9c33
 +      end end end
 +  // ---- moving vectors between the big memory and the small ones: two writes, then two reads per step
 +  reg [1:0] xs; reg act; reg [1:0] own; // own: 0 step, 1 capture row, 2 light row
-+  wire ld=xs[1]; wire [2:0] sk=ld?Lk:Wk; wire [1:0] sq=ld?Lq:Wq; wire [2:0] sn=ld?Ln:Wn; wire [6:0] sa=ld?La:Wa, sb=ld?Lb:Wb; wire sv=ld?vL:vW;
++  // Skip non-needed xs slots combinatorially and eliminate the 1-clock turnaround bubble after m_done.
++  function f_need(input [1:0] xi);
++    reg f_ld,f_sv; reg [2:0] f_sk,f_sn; reg [1:0] f_sq; reg [6:0] f_sb;
++    begin
++      f_ld=xi[1]; f_sk=f_ld?Lk:Wk; f_sq=f_ld?Lq:Wq; f_sn=f_ld?Ln:Wn; f_sb=(f_ld&&pre_phase)?7'd1:(f_ld?Lb:Wb); f_sv=f_ld?vL:vW;
++      if(!f_sv || (f_ld && pre_skip)) f_need=0;
++      else case({f_ld,f_sk})
++        {1'b0,BT},{1'b0,BR}: f_need=!xi[0]&&f_sb!=0;
++        {1'b0,CP},{1'b0,AC}: f_need=!xi[0];
++        {1'b0,UP}: f_need=xi[0]||f_sb!=0;
++        {1'b1,BT},{1'b1,BR}: f_need=xi[0]&&(f_sb!=7'd72);             // row 72 repeats row 71 already in rp
++        {1'b1,AC}: f_need=!xi[0]&&f_sq!=0;
++        {1'b1,UP}: f_need=(!xi[0]||!Lbnone)&&!(f_sn==3'd1&&f_sb==7'd1); // T0 repeats h=0 already in rp
++        {1'b1,DN}: f_need=(!xi[0]||!Lbnone)&&!(f_sn==3'd0&&f_sb==7'd1); // T0 repeats e=0 already in rp
++        default: f_need=0; endcase
++    end
++  endfunction
++  function [2:0] f_first(input [1:0] s);
++    if(s==2'd0&&f_need(2'd0)) f_first=3'd0;
++    else if(s<=2'd1&&f_need(2'd1)) f_first=3'd1;
++    else if(s<=2'd2&&f_need(2'd2)) f_first=3'd2;
++    else if(f_need(2'd3)) f_first=3'd3;
++    else f_first=3'd4;
++  endfunction
++  wire [2:0] fn_cur=f_first(xs);
++  wire [2:0] fn_nxt=(xs==2'd3)?3'd4:f_first(xs+2'd1);
++  // pre_en guarantees Lk==DN, Ln!=0, Lb==0, so prefetched Lb=1 always starts at xs=2.
++  wire x_pre_chain=act&&own==2'd0&&m_done&&fn_nxt[2]&&pre_en&&!pre_phase&&!capp&&!rowp&&busy&&!x_done;
++  wire x_idle_issue=(!act||(own!=2'd0&&m_done))&&!capp&&!rowp&&busy&&!x_done;
++  wire x_chain_issue=act&&own==2'd0&&m_done&&!capp&&!rowp&&busy&&!x_done;
++  wire [1:0] ax=x_pre_chain?2'd2:x_chain_issue?fn_nxt[1:0]:x_idle_issue?fn_cur[1:0]:xs;
++  wire ax_pre=x_pre_chain?1'b1:pre_phase;
++  wire ld=ax[1]; wire [2:0] sk=ld?Lk:Wk; wire [1:0] sq=ld?Lq:Wq; wire [2:0] sn=ld?Ln:Wn; wire [6:0] sa=ld?La:Wa, sb=(ld&&ax_pre)?7'd1:(ld?Lb:Wb);
 +  wire sblur=(sk==BT||sk==BR);
 +  wire [2:0] sl=(ld&&sk==UP)?sn-3'd1:sn;                                  // level of the rays being moved
-+  wire [7:0] xx=(sk==UP&&ld)?{sa,xs[0]}:{1'b0,sa[6:1],sa[0]|(ld&xs[0])};
-+  function f_odd(input q, input [2:0] n); f_odd = (n==3'd5)||(n==3'd4)||(q&&n==3'd3); endfunction
-+  wire Lbnone = Llast && ((Lk==UP)? f_odd(Lq[0],Ln-3'd1) : f_odd(Lq[0],Ln)); // no neighbour column
-+  reg need; always @* case({ld,sk})
-+    {1'b0,BT},{1'b0,BR}: need=!xs[0]&&sb!=0;
-+    {1'b0,CP},{1'b0,AC}: need=!xs[0];
-+    {1'b0,UP}: need=xs[0]||sb!=0;
-+    {1'b1,BT},{1'b1,BR}: need=xs[0];
-+    {1'b1,AC}: need=!xs[0]&&sq!=0;
-+    {1'b1,UP},{1'b1,DN}: need=!xs[0]||!Lbnone;
-+    default: need=0; endcase
++  wire [7:0] xx=(sk==UP&&ld)?{sa,ax[0]}:{1'b0,sa[6:1],sa[0]|(ld&ax[0])};
 +  wire [7:0] pm1=sq[0]?8'd71:8'd79;
-+  wire [7:0] kk=(sk==UP&&!ld)?{sb,1'b0}-{7'd0,~xs[0]}:{1'b0,sb};
++  wire [7:0] kk=(sk==UP&&!ld)?{sb,1'b0}-{7'd0,~ax[0]}:{1'b0,sb};
 +  wire [7:0] vecT=(xx<<(sl+3'd1))|kk;
-+  wire [6:0] rowc=(ld&&sb==7'd72)?7'd71:(sblur&&!ld)?sb-7'd1:sb;
++  wire [6:0] rowc=(sblur&&!ld)?sb-7'd1:sb;
 +  reg [3:0] pg; reg [7:0] vec;
 +  always @* begin vec={1'b0,rowc}; case(sk)
 +    BT: pg=ld?4'd8:4'd1; CP: pg=4'd0; AC: pg=4'd9; BR: pg=ld?4'd9:{3'b101,~page};
@@ -3294,7 +3342,7 @@ index 0000000..dea9c33
 +  wire [7:0] hn=hc+{7'd0,m_rnw?m_dvalid:m_wnext};
 +  always @(posedge clk) begin
 +    m_req<=0; row_ack<=0;
-+    if(rst) begin act<=0; xs<=0; x_done<=0; capp<=0; rowp<=0; end
++    if(rst) begin act<=0; xs<=0; x_done<=0; capp<=0; rowp<=0; pre_phase<=0; pre_done<=0; end
 +    else begin
 +      if(cap_req) begin capp<=1; capr<=cap_row; end
 +      if(row_req) begin rowp<=1; rowr<=row_num; end
@@ -3302,57 +3350,81 @@ index 0000000..dea9c33
 +        if(capp) begin act<=1; own<=1; m_rnw<=0; m_req<=1; m_addr<=BASE+{2'b0,4'd8,1'b0,capr,9'd0}; len80<=1; capp<=0; end
 +        else if(rowp) begin act<=1; own<=2; m_rnw<=1; m_req<=1; m_addr<=BASE+{2'b0,3'b101,page,1'b0,rowr,9'd0}; len80<=1; rowp<=0; end
 +        else if(busy&&!x_done) begin
-+          if(sv&&need) begin act<=1; own<=0; m_rnw<=ld; m_req<=1; m_addr<=BASE+{2'b0,pg,vec,9'd0}; len80<=s80; end
-+          else begin xs<=xs+2'd1; if(xs==2'd3) x_done<=1; end end
++          if(!fn_cur[2]) begin act<=1; own<=0; xs<=fn_cur[1:0]; m_rnw<=ld; m_req<=1; m_addr<=BASE+{2'b0,pg,vec,9'd0}; len80<=s80; end
++          else if(pre_en&&!pre_phase) begin pre_phase<=1; xs<=2'd2; end
++          else begin x_done<=1; if(pre_phase) pre_done<=1; end end
 +      end else begin
 +        hc<=hn;
-+        if(m_done) begin act<=0; if(own==2'd2) row_ack<=1; if(own==0) begin xs<=xs+2'd1; if(xs==2'd3) x_done<=1; end end
++        if(m_done) begin
++          if(own==2'd2) row_ack<=1;
++          if(own==0) begin
++            if(fn_nxt[2]) begin
++              if(pre_en&&!pre_phase) begin
++                pre_phase<=1; xs<=2'd2; hc<=0;
++                if(capp) begin act<=1; own<=1; m_rnw<=0; m_req<=1; m_addr<=BASE+{2'b0,4'd8,1'b0,capr,9'd0}; len80<=1; capp<=0; end
++                else if(rowp) begin act<=1; own<=2; m_rnw<=1; m_req<=1; m_addr<=BASE+{2'b0,3'b101,page,1'b0,rowr,9'd0}; len80<=1; rowp<=0; end
++                else begin act<=1; own<=0; m_rnw<=ld; m_req<=1; m_addr<=BASE+{2'b0,pg,vec,9'd0}; len80<=s80; end
++              end else begin act<=0; x_done<=1; if(pre_phase) pre_done<=1; end
++            end
++            else if(capp) begin act<=1; own<=1; xs<=fn_nxt[1:0]; hc<=0; m_rnw<=0; m_req<=1; m_addr<=BASE+{2'b0,4'd8,1'b0,capr,9'd0}; len80<=1; capp<=0; end
++            else if(rowp) begin act<=1; own<=2; xs<=fn_nxt[1:0]; hc<=0; m_rnw<=1; m_req<=1; m_addr<=BASE+{2'b0,3'b101,page,1'b0,rowr,9'd0}; len80<=1; rowp<=0; end
++            else begin act<=1; own<=0; xs<=fn_nxt[1:0]; hc<=0; m_rnw<=ld; m_req<=1; m_addr<=BASE+{2'b0,pg,vec,9'd0}; len80<=s80; end
++          end else begin
++            hc<=0;
++            if(capp) begin act<=1; own<=1; m_rnw<=0; m_req<=1; m_addr<=BASE+{2'b0,4'd8,1'b0,capr,9'd0}; len80<=1; capp<=0; end
++            else if(rowp) begin act<=1; own<=2; m_rnw<=1; m_req<=1; m_addr<=BASE+{2'b0,3'b101,page,1'b0,rowr,9'd0}; len80<=1; rowp<=0; end
++            else if(busy&&!x_done&&!fn_cur[2]) begin act<=1; own<=0; xs<=fn_cur[1:0]; m_rnw<=ld; m_req<=1; m_addr<=BASE+{2'b0,pg,vec,9'd0}; len80<=s80; end
++            else begin act<=0; if(busy&&!x_done) begin x_done<=1; if(pre_phase) pre_done<=1; end end
++          end
++        end
 +      end
-+      if(go||!busy) begin x_done<=0; xs<=0; end
++      if(go||!busy) begin x_done<=0; xs<=0; pre_phase<=0; pre_done<=0; end
 +    end end
 +  always @(posedge clk) if(m_dvalid&&!hc[0]) lo<=m_dout;
 +  // incoming words
-+  reg in_we,in_b; reg [31:0] in_w; reg [6:0] in_a; reg [7:0] row_a;
-+  always @(posedge clk) begin in_we<=act&&own==0&&m_dvalid&&hc[0]; row_we<=act&&own==2'd2&&m_dvalid; row_a<=hc; in_w<={m_dout,lo}; in_a<=hc[7:1]; in_b<=xs[0]; end
++  reg in_b,in_p; reg [31:0] in_w; reg [6:0] in_a; reg [7:0] row_a;
++  always @(posedge clk) begin in_we<=act&&own==0&&m_dvalid&&hc[0]; row_we<=act&&own==2'd2&&m_dvalid; row_a<=hc; in_w<={m_dout,lo}; in_a<=hc[7:1]; in_b<=xs[0]; in_p<=pre_phase; end
 +  assign row_wa=row_a; assign row_wd=has_light?in_w[31:16]:16'd0;
 +  function [5:0] sl5(input [2:0] s); sl5={1'b0,s,2'b00}+{3'd0,s}; endfunction          // slot*80/16
 +  // which slot: A list 0..2, B list 3..5
 +  wire isB=in_b; wire [8:0] in_wa={sl5({1'b0,rl}+(isB?3'd3:3'd0)),4'd0}+{2'd0,in_a};
 +  // the small memories have one write port, so an incoming word travels beside the math in a gap made for it
 +  localparam IL=10; reg [42:0] il[0:IL-1]; integer k;
-+  always @(posedge clk) begin il[0]<={in_we,isB,in_wa,in_w}; for(k=1;k<IL;k=k+1) il[k]<=il[k-1]; if(rst) for(k=0;k<IL;k=k+1) il[k][42]<=0; end
-+  wire hold=in_we;
++  reg [IL-1:0] il_vbits; always @* for(k=0;k<IL;k=k+1) il_vbits[k]=il[k][42];
++  assign il_any=|il_vbits;
++  always @(posedge clk) begin il[0]<={dn_fifo?1'b0:in_we,isB,in_wa,in_w}; for(k=1;k<IL;k=k+1) il[k]<=il[k-1]; if(rst) for(k=0;k<IL;k=k+1) il[k][42]<=0; end
 +  // outgoing words
 +  wire [31:0] cb_rd; wire [8:0] cb_ra={~st,xs[0],hn[7:1]}; assign cap_ra=hn;
 +  reg hsel; always @(posedge clk) hsel<=hn[0]&act; assign m_din=(own==2'd1)?cap_rd:hsel?cb_rd[31:16]:cb_rd[15:0];
 +
 +  // ---- the passes of a step
 +  reg [3:0] p; reg [6:0] y; reg crun; reg [3:0] drain;
-+  wire Cblur=(Ck==BT||Ck==BR); wire CR=(Ck==BR);
-+  // Facts about the step, registered: Ck.. change with "go", and the first pass starts (crun) one clock later, when these are ready.
-+  wire C80=!(Ck==CP||((Ck==UP||Ck==DN)&&!Cq[0]));
-+  wire [6:0] Ccm=colsm1(Cq[0],Cn);
-+  wire Clast0=(Ck==UP)? Ca==Ccm : Ca[6:1]==Ccm[6:1];
-+  wire [6:0] Cpow=7'd1<<((Ck==UP)?Cn-3'd1:Cn);
-+  wire signed [8:0] vu0=$signed({1'b0,Cb,1'b0})-$signed({2'b0,Cpow});
-+  reg [6:0] ylast; reg Clast,Cbnone,half0,half1; reg signed [8:0] vu,vum2;
-+  always @(posedge clk) begin ylast<=C80?7'd79:7'd71; Clast<=Clast0; Cbnone<=Clast0&&((Ck==UP)? f_odd(Cq[0],Cn-3'd1) : f_odd(Cq[0],Cn));
-+    half0<=(Cn!=0)&&Cb==7'd1; half1<=(Cn!=0)&&Cb==Cpow; vu<=vu0; vum2<=vu0-9'sd2; end
-+  reg [3:0] pfirst,plast; always @* begin pfirst=0; plast=0; case(Ck) BT,BR: plast=(Cb==0)?4'd0:4'd3; UP: begin pfirst=(Cb==0)?4'd1:4'd0; plast=4'd1; end DN: plast=Cbnone?4'd8:4'd9; default:; endcase end
-+  wire cskip=!vC||(Ck==DN&&Cb==0);
-+  always @(posedge clk) if(rst||!busy||go) begin c_done<=0; crun<=0; p<=0; y<=0; drain<=0; end
++  reg [6:0] ylast; reg Clast,Cbnone,half0,half1; reg signed [8:0] vu,vum2; reg [3:0] plast;
++  // Facts about the step, latched from L* at go so crun starts immediately on the first cycle of the step.
++  always @(posedge clk) if(go) begin
++    ylast<=L80?7'd79:7'd71; Clast<=Llast; Cbnone<=Lbnone;
++    half0<=(Ln!=0)&&Lb==7'd1; half1<=(Ln!=0)&&Lb==Lpow7; vu<=Lvu0; vum2<=Lvu0-9'sd2; plast<=Lplast;
++  end
++  reg [1:0] dk; wire hold=in_we&&!dn_fifo&&crun&&(dk==2'd2);
++  always @(posedge clk) if(rst||!busy) begin c_done<=0; crun<=0; p<=0; y<=0; drain<=0; end
++    else if(go) begin drain<=0; y<=0; if(Lcskip) begin c_done<=1; crun<=0; p<=0; end else begin c_done<=0; crun<=1; p<=Lpfirst; end end
 +    else if(!c_done) begin
 +      if(drain!=0) begin drain<=drain-4'd1; if(drain==4'd1) c_done<=1; end
-+      else if(!crun) begin if(cskip) c_done<=1; else begin crun<=1; p<=pfirst; y<=0; end end
 +      else if(hold) ;
-+      else if(y==ylast) begin y<=0; if(p==plast) begin crun<=0; drain<=4'd13; end else p<=p+4'd1; end
++      else if(y==ylast) begin y<=0; if(p==plast) begin crun<=0; drain<=4'd1; end
++        else if(Ck==DN&&Cbnone&&p==4'd2) p<=4'd5;              // p=3 dead (no p=9) and p=4 identity op(A,BLANK)==A
++        else if(Ck==DN&&Cbnone&&p==4'd6) p<=4'd8;              // p=7 dead (no p=9)
++        else p<=p+4'd1; end
 +      else y<=y+7'd1; end
 +  // what a pass does
-+  reg xd; reg [2:0] xsl; reg [1:0] ys; reg [2:0] ysl; reg signed [8:0] off; reg clampy; reg [7:0] wa,wb; reg thru,keep,xR,yR,oR,xno,yno; reg [1:0] dk; reg [1:0] dsl2; reg noD; reg rsf,rss;
++  reg xd; reg [2:0] xsl; reg [1:0] ys; reg [2:0] ysl; reg signed [8:0] off; reg clampy; reg [7:0] wa,wb; reg thru,keep,xR,yR,oR,xno,yno; reg [1:0] dsl2; reg noD; reg rsf,rss;
 +  localparam [1:0] YB=0,YS=1,YE=2;  localparam [1:0] OC=0,OS=1,OD=2;
 +  wire j=(p>=4'd4)&&(p!=4'd8); wire [6:0] ci=Cb-7'd1; wire half=j?half1:half0;
 +  wire signed [8:0] vd=j?vu:vum2;
-+  wire par=Ca[0]^y[0]; wire [7:0] wt=f_wt(Cn,ci[4:0]); wire [2:0] AC_=  {1'b0,rc}, AP_={1'b0,rp};
++  wire par=Ca[0]^y[0]; wire [7:0] wt=f_wt(Cn,ci[4:0]);
++  wire Cdup=((Ck==UP&&Cn==3'd1)||(Ck==DN&&Cn==3'd0))&&Cb==7'd1 || ((Ck==BT||Ck==BR)&&Cb==7'd72);
++  wire [2:0] AC_=Cdup?{1'b0,rp}:{1'b0,rc}, AP_={1'b0,rp};
++  wire CR=(Ck==BR);
 +  always @* begin xd=0; xsl=AC_; ys=YB; ysl=AC_+3'd3; off=0; clampy=0; wa=128; wb=64; thru=0; keep=0; xR=0; yR=0; oR=0; xno=0; yno=0; dk=OC; dsl2=0; noD=0; rsf=0; rss=0; 
 +    case(Ck)
 +    BT,BR: begin xR=CR; yR=CR; oR=CR; keep=1; wa=(CR&&!p[1])?8'd32:8'd64; wb=wa; clampy=1; dk=OD;
@@ -3365,7 +3437,7 @@ index 0000000..dea9c33
 +      if(!p[0]) begin if(par) ysl=AP_+3'd3; else begin xsl=AP_; off=vum2; end end end
 +    DN: case(p)
 +      0,4: begin xsl=j?AC_:AP_; ysl=(j?AC_:AP_)+3'd3; yno=Cbnone; off=vd; thru=1; dk=OD; dsl2=0; end
-+      1,5: begin xd=1; xsl=0; ys=YS; rsf=1; rss=j; off={vd[7:0],1'b0}; yR=1; oR=1; thru=1; wa=half?8'd64:8'd128; yno=Clast||Cn==N-1; dk=OD; dsl2=3; end
++      1,5: begin xd=~Cbnone; xsl=Cbnone?(j?AC_:AP_):3'd0; ys=YS; rsf=1; rss=j; off={vd[7:0],1'b0}; yR=1; oR=1; thru=1; wa=half?8'd64:8'd128; yno=Clast||Cn==N-1; dk=OD; dsl2=3; end
 +      2,6: begin xd=1; xsl=3; xR=1; ys=YS; rss=j; yR=1; oR=1; wa=64; wb=64; yno=(Cn==N-1); dk=OD; dsl2=1; noD=j; end
 +      3,7: begin xsl=(j?AC_:AP_)+3'd3; xno=Cbnone; ys=YS; rsf=1; rss=j; off=vd; yR=1; oR=1; thru=1; wa=half?8'd64:8'd128; yno=Clast||Cn==N-1; dk=OD; dsl2=2; noD=j; end
 +      default: begin xd=1; xsl=p[0]?3'd2:3'd1; ys=YE; ysl=p[0]?3'd2:3'd1; xR=1; yR=1; oR=1; wa=wt; wb=8'd128-wt; dk=OS; rss=p[0]; end endcase
@@ -3389,10 +3461,38 @@ index 0000000..dea9c33
 +  always @(posedge clk) begin v2<=v1&&!rst; y2s<=y1s; xa2<=x1d?{1'b1,x1s[1:0],y1}:{1'b0,{sl5(x1s),4'd0}+{2'd0,y1}}; ya2<=y1s[1]?{1'b1,y1sl[1:0],e1}:{1'b0,{sl5(y1sl),4'd0}+{2'd0,e1}}; ra2<={vv5,4'd0}+{6'd0,e1};
 +    wa2<=wa1; wb2<=wb1; thru2<=thru1; keep2<=keep1; xR2<=xR1; yR2<=yR1; oR2<=oR1; xno2<=xno1; yno2<=yno1; dk2<=dk1; ds2<=ds1; noD2<=noD1; rsw2<=rsw1; y2<=y1; ob2<={ov1,2'b00}+{2'b0,ov1}; end
 +  // memories
-+  wire [31:0] xb_q,yb_q; wire [27:0] rs_q; reg o_we,o_D,o_E,o_S,o_T; reg [31:0] o_w; reg [9:0] o_a; reg [12:0] o_ra;
-+  lt_ram #(.A(10)) xb(clk,o_D,o_a,o_w,xa2,xb_q); // vectors from the big memory, and scratch
-+  lt_ram #(.A(10)) yb(clk,o_E,o_a,o_w,ya2,yb_q);
-+  lt_ram cb(clk,o_we,o_a[8:0],o_w,cb_ra,cb_rd);
++  wire [31:0] xb_q,yb_q; wire [27:0] rs_q; reg o_we,o_D,o_E,o_S,o_T,o_xsel,o_ysel; reg [31:0] o_w,o_xw; reg [8:0] o_a,o_xa; reg [12:0] o_ra;
++  lt_ram #(.A(10)) xb(clk,o_D,o_xsel?{1'b0,o_xa}:{1'b1,o_a},o_xsel?o_xw:o_w,xa2,xb_q); // vectors from the big memory, and scratch
++  lt_ram #(.A(10)) yb(clk,o_E,o_ysel?{1'b0,o_xa}:{1'b1,o_a},o_ysel?o_xw:o_w,ya2,yb_q);
++  // cb spill buffer drain control during DN (half 0 -> rl, half 1 -> rp once p>=5 or !crun)
++  localparam DL=8; reg [1+1+1+1+9+13-1:0] dl[0:DL-1]; integer i;
++  wire dr_has0=(dr0<cnt0), dr_has1=(dr1<cnt1);
++  wire rp_safe=!crun||(p>=4'd5);
++  wire dr_phas0=rp_safe&&(pdr0<pcnt0), dr_phas1=rp_safe&&(pdr1<pcnt1);
++  wire dr_can_b0=!dl[DL-2][24], dr_can_b1=!(dl[DL-2][24]||dl[DL-2][23]);
++  wire dr_take0=dn_fifo&&dr_has0&&dr_can_b0;
++  wire dr_take1=dn_fifo&&!dr_take0&&dr_has1&&dr_can_b1;
++  wire dr_takep0=dn_fifo&&!dr_take0&&!dr_take1&&dr_phas0&&dr_can_b0;
++  wire dr_takep1=dn_fifo&&!dr_take0&&!dr_take1&&!dr_takep0&&dr_phas1&&dr_can_b1;
++  wire dr_half=!(dr_take0||dr_take1);
++  wire dr_b=(dr_take1||dr_takep1);
++  wire [6:0] dr_a=dr_take0?dr0[6:0]:dr_take1?dr1[6:0]:dr_takep0?pdr0[6:0]:pdr1[6:0];
++  always @(posedge clk) begin
++    if(rst||!busy||go) begin cnt0<=0; cnt1<=0; dr0<=0; dr1<=0; pcnt0<=0; pcnt1<=0; pdr0<=0; pdr1<=0; dr_v<=0; dr_half_q<=0; dr_b_q<=0; dr_a_q<=0; end
++    else if(dn_fifo) begin
++      if(in_we&&!in_p&&!in_b) cnt0<={1'b0,in_a}+8'd1;
++      if(in_we&&!in_p&& in_b) cnt1<={1'b0,in_a}+8'd1;
++      if(in_we&& in_p&&!in_b) pcnt0<={1'b0,in_a}+8'd1;
++      if(in_we&& in_p&& in_b) pcnt1<={1'b0,in_a}+8'd1;
++      if(dr_take0) begin dr0<=dr0+8'd1; dr_v<=1'b1; dr_half_q<=1'b0; dr_b_q<=1'b0; dr_a_q<=dr0[6:0]; end
++      else if(dr_take1) begin dr1<=dr1+8'd1; dr_v<=1'b1; dr_half_q<=1'b0; dr_b_q<=1'b1; dr_a_q<=dr1[6:0]; end
++      else if(dr_takep0) begin pdr0<=pdr0+8'd1; dr_v<=1'b1; dr_half_q<=1'b1; dr_b_q<=1'b0; dr_a_q<=pdr0[6:0]; end
++      else if(dr_takep1) begin pdr1<=pdr1+8'd1; dr_v<=1'b1; dr_half_q<=1'b1; dr_b_q<=1'b1; dr_a_q<=pdr1[6:0]; end
++      else dr_v<=1'b0;
++    end
++  end
++  wire [8:0] dr_wa={sl5({1'b0,dr_half_q?rp:rl}+(dr_b_q?3'd3:3'd0)),4'd0}+{2'd0,dr_a_q};
++  lt_ram cb(clk,dn_fifo?in_we:o_we,dn_fifo?{in_p,in_b,in_a}:o_a,dn_fifo?in_w:o_w,dn_fifo?{dr_half,dr_b,dr_a}:cb_ra,cb_rd);
 +  wire [27:0] o_28={o_w[31:26],o_T?o_w[10]:o_w[25],o_w[24:19],o_T?o_w[5]:o_w[18],o_w[17:11],o_w[9:6],o_w[2:0]};
 +  genvar g; generate for(g=0;g<14;g=g+1) begin:rs lt_ram #(.W(2),.A(13)) r(clk,o_S,o_ra,o_28[2*g+:2],ra2,rs_q[2*g+:2]); end endgenerate
 +  // T3: words arrive
@@ -3426,13 +3526,13 @@ index 0000000..dea9c33
 +  wire [8:0] q0=(|k10[0][24:16])?9'd511:k10[0][15:7], q1=(|k10[1][24:16])?9'd511:k10[1][15:7], q2=(|k10[2][24:16])?9'd511:k10[2][15:7];
 +  wire [6:0] ts=(t10[7]|(t10[6]&(|t10[5:0])))?t10[6:0]-7'd1:t10[6:0];
 +  // destination travels along
-+  localparam DL=8; reg [1+1+1+1+9+13-1:0] dl[0:DL-1]; integer i;
 +  wire [25:0] dl_in={v2&&dk2==OC,v2&&dk2==OD&&!noD2,v2&&dk2==OD,v2&&rsw2,(dk2==OC)?{st,ds2[0],y2}:{ds2,y2},{ob2,4'd0}+{6'd0,y2}};
 +  always @(posedge clk) begin dl[0]<=dl_in; for(i=1;i<DL;i=i+1) dl[i]<=dl[i-1]; if(rst) for(i=0;i<DL;i=i+1) dl[i][25:22]<=0;
-+    {o_we,o_D,o_E,o_S}<=dl[DL-1][25:22]; o_a<={1'b1,dl[DL-1][21:13]}; o_ra<=dl[DL-1][12:0]; o_T<=!oR10;
++    {o_we,o_D,o_E,o_S}<=dl[DL-1][25:22]; o_a<=dl[DL-1][21:13]; o_ra<=dl[DL-1][12:0]; o_T<=!oR10; o_xsel<=0; o_ysel<=0;
 +    o_w<={q0[8:2],q1[8:2],q2[8:3],oR10?{q0[1:0],q1[1:0],q2[2:0]}:ts,oR10?1'b0:q2[2],1'b0,e10};
-+    if(il[IL-1][42]) begin o_D<=1; o_E<=il[IL-1][41]; o_a<={1'b0,il[IL-1][40:32]}; o_w<=il[IL-1][31:0]; end
-+    if(rst) {o_we,o_D,o_E,o_S}<=0; end
++    if(il[IL-1][42]) begin o_D<=1; o_xsel<=1; o_xa<=il[IL-1][40:32]; o_xw<=il[IL-1][31:0]; if(il[IL-1][41]) begin o_E<=1; o_ysel<=1; end end
++    else if(dr_v) begin o_D<=1; o_xsel<=1; o_xa<=dr_wa; o_xw<=cb_rd; if(dr_b_q) begin o_E<=1; o_ysel<=1; end end
++    if(rst) {o_we,o_D,o_E,o_S,o_xsel,o_ysel}<=0; end
 +endmodule
 +
 +// ---------------------------------------------------------------------------------------------------
