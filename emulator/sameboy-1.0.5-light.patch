@@ -1307,15 +1307,16 @@ diff --git a/Core/save_state.c b/Core/save_state.c
 index 04edb22..4a7b8b2 100644
 --- a/Core/save_state.c
 +++ b/Core/save_state.c
-@@ -1249,6 +1249,7 @@ done:
+@@ -1249,6 +1249,8 @@ done:
      save.mbc_ram_size = gb->mbc_ram_size;
      save.accessory = gb->accessory;
      memcpy(gb, &save, GB_SECTION_OFFSET(unsaved));
 +    GB_light_reset(gb);
++    GB_light_colors_changed(gb);
      assert(GB_get_save_state_size(gb) == GB_get_save_state_size(&save));
      GB_free(&save);
      read_bess_buffer(&core.ram, file, gb->ram, gb->ram_size);
-@@ -1379,6 +1380,8 @@ static int load_state_internal(GB_gameboy_t *gb, virtual_file_t *file)
+@@ -1379,6 +1381,8 @@ static int load_state_internal(GB_gameboy_t *gb, virtual_file_t *file)
      gb->mbc_ram_size = mbc_ram_size;
  
      sanitize_state(gb);
