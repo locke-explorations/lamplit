@@ -505,6 +505,7 @@ const fs = require('fs'), crypto = require('crypto'), path = require('path'), { 
   await beforeBundle.dispose()
   say(await bp.textContent('#message') === 'Loaded glow-night bundle with light table.' && await bp.textContent('#about') === 'glow-night', 'bundle with table shows crisp status and name')
   const expandedWant = [...Buffer.alloc(64), ...ucityTable]
+  await bp.waitForFunction(() => window.player.lit && window.player.lit.isLit(), null, { timeout: 15000 })
   const tableCheck = await bp.evaluate(want => {
     const t = [...window.player.lit.getTable()]
     return !document.body.classList.contains('baked') && window.player.lit.isLit() &&
