@@ -107,6 +107,8 @@ jobs:
           for fault in 2 3; do
             /tmp/light/test_chip /tmp/light/chip_garden.bin $fault
           done
+      - name: Developer table presets and light.c verification with memory checks
+        run: python3 kit/presets/test_presets.py
 
   chip:
     name: The chip part, simulated
