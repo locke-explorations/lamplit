@@ -14,7 +14,7 @@ one real Chromatic, with a small game built into the chip. It hasn't run there w
 | `editor.html` | [open it in your browser](https://locke-explorations.github.io/lamplit/kit/editor.html): play your game, click a lamp, save the light. Works offline |
 | `gbdk/` | `light.c` and `light.h`, for games in C with GBDK. Tested with 4.4.0 and 4.5.0 |
 | `rgbds/` | `light.asm` and `light.inc`, for games in assembly with RGBDS. Tested with 1.0.1 |
-| `example/` | a small garden, written for both. `make GBDK_HOME=/path/to/gbdk` or `make RGBDS=/path/to/rgbds/` builds it |
+| `example/` | a small garden, written for both: run `make GBDK_HOME=/path/to/gbdk` in `example/gbdk/`, or `make RGBDS=/path/to/rgbds/` in `example/rgbds/` |
 | `editor/` | the source of `editor.html`. You don't need it |
 
 Your game has to be marked as a Game Boy Color game: `-Wm-yC` for GBDK's `lcc`, `-C` for `rgbfix`.

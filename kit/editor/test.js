@@ -148,7 +148,7 @@ async function garden(p) {
 
 (async () => {
   assert(['chromium', 'firefox'].includes(engine), 'Use BROWSER=chromium or BROWSER=firefox');
-  const browser = await playwright[engine].launch();
+  const browser = await playwright[engine].launch({ args: engine === 'chromium' ? ['--no-sandbox'] : [] });
   try {
     const p = await browser.newPage({ viewport: { width: 421, height: 740 }, reducedMotion: 'reduce', acceptDownloads: false, offline: true });
     const faults = [];

@@ -105,7 +105,8 @@ the console's pins.
 |---|---|
 | `lamplit-chromatic.zip` | The small download: the script, the chip file, the steps as text, the licenses. `download.py` packs it |
 | `try-the-light.sh` | The script |
-| `test/` | The trials of the script, about 45 seconds, and `wording.py`, which checks that the switch-off steps are in the text of the guide, the script and the download. Neither needs a console |
+| `usb-test.html` | The browser detection page: sends the WebUSB chip ID check without loading the demo |
+| `test/` | The trials of the script (`trials.sh`, about 45 seconds), `wording.py` (checks the switch-off steps in the guide, the script and the download, plus the download's notices and license), and `test/usb_page.js` with `test/fake-chromatic.js` (tests `usb-test.html` against a simulated Chromatic). None of them needs a console |
 | `light-demo-12.fs` | The file for the console's chip. [How it was built](../chip/README.md#how-the-file-was-built) |
 | `SHA256SUMS` | Its checksum |
 | `NOTICES.md` | Licenses of the parts inside |

@@ -34,7 +34,7 @@ const CASES = [
 ];
 (async () => {
   const asked = [], server = http.createServer((q, r) => { asked.push(q.url); r.writeHead(q.url === '/' ? 200 : 404, {'Content-Type': 'text/html'}); r.end(q.url === '/' ? fs.readFileSync(file) : ''); }); await new Promise(ok => server.listen(0, '127.0.0.1', ok));
-  const address = `http://127.0.0.1:${server.address().port}/`, browser = await chromium.launch(); let wrong = 0;
+  const address = `http://127.0.0.1:${server.address().port}/`, browser = await chromium.launch({args: ['--no-sandbox']}); let wrong = 0;
   await Promise.all(CASES.map(async ([name, how, system, words, count]) => {
     const context = await browser.newContext({userAgent: UA[system]}), page = await context.newPage(), bad = [], is = (ok, what) => { if (!ok) bad.push(what); };
     page.on('pageerror', e => bad.push('error in the page: ' + e.message)); page.on('request', r => { if (r.url() !== address) bad.push('asks for ' + r.url()); });
