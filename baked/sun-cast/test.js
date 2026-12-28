@@ -14,6 +14,15 @@ const shadow = sunCast(drawing, camera, cast);
 const soft = sunCast(drawing, camera, { ...cast, penumbra: 0.05 });
 const clear = sunCast(['.'], camera, cast);
 
+// Two rows of depth 0.1 leave exactly one empty row in a 0.3 repeat.
+const pair = { left: 0, span: 1, depth: 0.2, position: 0 };
+const snug = sunCast(['#', '#'], { ...camera, repeat: 0.3 }, pair);
+for (const sign of [-1, 1]) {
+  assert(Math.abs(snug.blocked(0.5, sign * 0.05) - 1) < 1e-12);
+  assert(snug.blocked(0.5, sign * 0.15) < 1e-12);
+}
+assert.throws(() => sunCast(['#', '#'], { ...camera, repeat: 0.3 - 1e-12 }, pair), /blend crosses period/);
+
 // Independently invert the two shears at every source cell, including repeats.
 let centres = 0, points = 0, joins = 0, maxError = 0;
 for (const [j, row] of drawing.entries()) for (let i = 0; i < row.length; i++) {

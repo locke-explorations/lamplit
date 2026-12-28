@@ -18,7 +18,8 @@ function sunCast(rows, camera, placement) {
   if (![focal, height, repeat, poses, span, depth].every(v => Number.isFinite(v) && v > 0)
       || !Number.isSafeInteger(poses) || ![left, position, skew, rake, penumbra].every(Number.isFinite)
       || penumbra < 0) throw new RangeError('invalid projection geometry');
-  if (depth * (h + 1) / h > repeat) throw new RangeError('blend crosses period');
+  // Compare fractions of a repeat so roundoff at a one-row gap is scale independent.
+  if (depth / repeat > h / (h + 1) + Number.EPSILON) throw new RangeError('blend crosses period');
 
   function dot(x, y) {
     return mask[y]?.[x] === '#' ? 1 : 0;
