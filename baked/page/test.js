@@ -13,8 +13,16 @@ const scene = p => p.evaluate(() => { const { state: s } = maker, sum = a => a ?
 const say = p => p.textContent('#say'), tap = async (p, x, y) => { const b = await p.locator('#stage').boundingBox(); await p.mouse.click(b.x + (x + 0.5) / 160 * b.width, b.y + (y + 0.5) / 144 * b.height); };
 const drag = async (p, from, to, steps = 6) => { const b = await p.locator('#stage').boundingBox(), at = ([x, y]) => [b.x + (x + 0.5) / 160 * b.width, b.y + (y + 0.5) / 144 * b.height]; await p.mouse.move(...at(from)); await p.mouse.down(); await p.mouse.move(...at(to), { steps }); await p.mouse.up(); };
 const slide = (p, id, values) => p.evaluate(([id, values]) => { const e = document.getElementById(id); e.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })); for (const v of values) { e.value = v; e.dispatchEvent(new Event('input', { bubbles: true })); } e.dispatchEvent(new Event('change', { bubbles: true })); }, [id, values]);
-const make = async p => { await p.click('#make'); await p.waitForFunction(() => document.getElementById('bar').hidden, null, { timeout: 240000 }); };
-const save = async (p, id) => { const [d] = await Promise.all([p.waitForEvent('download', { timeout: 240000 }), p.click(id)]), f = path.join(out, `${Date.now()}-${d.suggestedFilename()}`); await d.saveAs(f); return f; };
+const make = async p => {
+  await p.click('#make');
+  await p.waitForFunction(() => document.getElementById('bar').hidden, null, { timeout: 240000 });
+  // An error or cancellation hides the progress bar too. Report it before trying Save.
+  if (!await p.evaluate(() => maker.made && !document.getElementById('done').hidden))
+    throw new Error('Make produced no downloadable cartridge. ' + await say(p));
+};
+// Concurrent cases can both receive glow.zip in the same millisecond.
+let downloadNumber = 0;
+const save = async (p, id) => { const [d] = await Promise.all([p.waitForEvent('download', { timeout: 240000 }), p.click(id)]), f = path.join(out, `${Date.now()}-${++downloadNumber}-${d.suggestedFilename()}`); await d.saveAs(f); return f; };
 const rom = p => p.evaluate(() => [...maker.made.rom]).then(r => Buffer.from(r)), sha = b => crypto.createHash('sha256').update(b).digest('hex').slice(0, 12);
 // what is in a .zip from the page, which packs nothing
 function unzip(file) {
@@ -38,6 +46,45 @@ function repack(file) {
   const f = file.replace(/\.zip$/, '-again.zip'); fs.writeFileSync(f, pack([['__MACOSX/glow/._scene.json', Buffer.from('not a scene')], ...unzip(file).map(([n, x]) => ['glow/' + n, x])])); return f;
 }
 
+// runBeforeUnload may return before either the prompt or the final close.
+async function checkClose(p, expected) {
+  let timer, onClose, onDialog, dialogs = 0;
+  const outcome = new Promise((resolve, reject) => {
+    onClose = () => resolve('closed');
+    onDialog = d => { dialogs++; d.dismiss().then(() => resolve(d.type()), reject); };
+    p.on('dialog', onDialog);
+    p.once('close', onClose);
+  });
+  try {
+    const deadline = new Promise((_, reject) => { timer = setTimeout(() => reject(new Error('Timed out waiting for ' + expected)), 15000); });
+    const [actual] = await Promise.race([Promise.all([outcome, p.close({ runBeforeUnload: true })]), deadline]);
+    const closed = expected === 'closed';
+    if (actual !== expected || dialogs !== (closed ? 0 : 1) || p.isClosed() !== closed)
+      throw new Error(`Expected ${expected}, got ${actual}, dialogs=${dialogs}, closed=${p.isClosed()}`);
+  } finally {
+    clearTimeout(timer);
+    p.off('dialog', onDialog);
+    p.off('close', onClose);
+  }
+}
+
+// Opening a saved scene replaces the state. Wait for this import, even if only
+// the art changes, and report a rejected ZIP without waiting for a timeout.
+async function reopen(p, file, matches) {
+  const previous = await p.evaluateHandle(() => maker.state);
+  try {
+    await p.setInputFiles('#art', file);
+    await p.waitForFunction(old => maker.state !== old || /isn't a scene/.test(document.getElementById('say').textContent),
+      previous, { timeout: 20000 });
+    if (await previous.evaluate(old => maker.state === old) || !await matches())
+      throw new Error('did not restore the saved scene. ' + await say(p));
+  } catch (error) {
+    throw new Error(`${path.basename(file)}: ${error.message}`, { cause: error });
+  } finally {
+    await previous.dispose();
+  }
+}
+
 const tests = {
   async 'every step can be undone'(p, is) {
     const steps = {
@@ -47,18 +94,39 @@ const tests = {
       lake: () => slide(p, 'lake', [80, 88]), 'other example': async () => { await p.click('#example2'); await p.waitForFunction(() => maker.state.lake > 40); },
     };
     const first = await scene(p); let done = 0;
-    for (const name in steps) { await steps[name](); is(await scene(p) !== first, `"${name}" changes nothing`); await p.click('#undo'); is(await scene(p) === first, `"${name}" doesn't come back with one Undo`); is(await p.isDisabled('#undo'), `"${name}" leaves a second step`); done++; }
+    for (const name in steps) {
+      await steps[name]();
+      if (await scene(p) === first) throw new Error('"' + name + '" changes nothing');
+      await p.click('#undo');
+      const restored = await scene(p) === first, empty = await p.isDisabled('#undo');
+      // The next step depends on a clean scene. Stop at the first broken precondition.
+      if (!restored || !empty) throw new Error('"' + name + '" Undo failed. Scene restored=' + restored + ', history empty=' + empty);
+      done++;
+    }
     await p.click('#example2'); await p.waitForFunction(() => maker.state.lake > 40); const pond = await scene(p);
     const wet = { 'draw a bank': async () => { await p.click('#bank'); await drag(p, [40, 90], [100, 100]); await p.click('#bank'); }, 'draw water': async () => { await p.click('#flood'); await drag(p, [5, 85], [150, 85]); await p.click('#flood'); }, 'all water': () => p.click('#open'), 'its size': () => slide(p, 'deep', [16, 24]), 'its color': () => slide(p, 'own', [40, 60]), 'tap the water': async () => { await p.click('#pond'); await tap(p, 80, 95); await p.click('#pond'); } };
-    for (const name in wet) { await wet[name](); is(await scene(p) !== pond, `"${name}" changes nothing`); await p.click('#undo'); is(await scene(p) === pond, `"${name}" doesn't come back with one Undo`); done++; }
-    await tap(p, 20, 20); await drag(p, [20, 20], [40, 30]); await p.keyboard.press('Control+z'); await p.keyboard.press('Control+z'); is(await scene(p) === pond, 'Ctrl+Z twice'); return `${done} kinds of steps`;
+    // Compare each Undo with the state it started from, even if an earlier one failed.
+    let before = pond;
+    for (const name in wet) {
+      await wet[name](); is(await scene(p) !== before, `"${name}" changes nothing`);
+      await p.click('#undo'); const after = await scene(p);
+      is(after === before, `"${name}" doesn't come back with one Undo`); before = after; done++;
+    }
+    await tap(p, 20, 20); await drag(p, [20, 20], [40, 30]); await p.keyboard.press('Control+z'); await p.keyboard.press('Control+z');
+    const final = await scene(p); is(final === before, 'Ctrl+Z twice'); is(final === pond, 'pond sequence did not restore the original scene');
+    return `${done} kinds of steps`;
   },
-  async 'closing the page asks first, but only with something to lose'(p, is) {
-    let asked = 0; p.on('dialog', d => { asked++; d.dismiss(); }); const close = async () => { await p.close({ runBeforeUnload: true }).catch(() => {}); await new Promise(r => setTimeout(r, 400)); };
-    await tap(p, 20, 60); await close(); is(asked === 1, 'no question after a change'); await make(p); await save(p, '#files'); await close(); is(asked === 1, 'asks although the .zip was saved'); is(p.isClosed(), 'still open'); return 'yes';
+  async 'closing the page asks first, but only with something to lose'(p) {
+    await tap(p, 20, 60); await checkClose(p, 'beforeunload');
+    await make(p); await save(p, '#files'); await checkClose(p, 'closed');
+    return 'yes';
   },
   async 'a change while the cartridge is made'(p, is) {
-    await p.click('#make'); await p.waitForTimeout(700); is(await p.isDisabled('#make'), 'the button works twice'); await tap(p, 20, 60); await p.waitForFunction(() => document.getElementById('bar').hidden, null, { timeout: 5000 });
+    await p.click('#make');
+    await p.waitForFunction(() => !document.getElementById('bar').hidden);
+    is(await p.isDisabled('#make'), 'the button works twice');
+    await tap(p, 20, 60);
+    await p.waitForFunction(() => document.getElementById('bar').hidden, null, { timeout: 5000 });
     is(!await p.evaluate(() => maker.made), 'the old cartridge counts as the new one'); is(/changed/.test(await say(p)), 'nobody is told'); is(await p.isEnabled('#make'), 'the button stays off'); await p.click('#undo'); return 'stops and says so';
   },
   async 'Undo before a build without a worker'(p, is) {
@@ -83,15 +151,38 @@ const tests = {
   },
   async 'lanterns: cartridge, undo after it, .zip and back'(p, is) {
     await make(p); const a = sha(await rom(p)), was = await scene(p); fs.writeFileSync(path.join(out, 'lanterns.gbc'), await rom(p)); await p.click('#t-console'); await p.click('#t-play'); await p.click('[data-w=on]'); is(!await p.evaluate(() => maker.made), 'kept a cartridge that is out of date'); await p.click('#undo'); is(sha(await rom(p)) === a, 'Undo gives the cartridge back'); await p.click('#t-play');
-    const file = await save(p, '#files'); for (const f of [file, repack(file)]) { await p.click('#example2'); await p.waitForFunction(() => maker.state.lake > 40); await p.setInputFiles('#art', f); await p.waitForFunction(() => !(maker.state.lake > 40), null, { timeout: 5000 }).catch(() => {}); is(await scene(p) === was, `${path.basename(f)} opens as another scene`); }
+    const file = await save(p, '#files');
+    for (const f of [file, repack(file)]) {
+      await p.click('#example2');
+      await p.waitForFunction(() => maker.state.lake > 40);
+      await reopen(p, f, async () => await scene(p) === was);
+    }
     await make(p); is(sha(await rom(p)) === a, 'the opened scene gives another cartridge'); return a;
   },
   async 'pond: cartridge, .zip and back'(p, is) {
-    await p.click('#example2'); await p.waitForFunction(() => maker.state.lake > 40); await make(p); const a = sha(await rom(p)); fs.writeFileSync(path.join(out, 'pond.gbc'), await rom(p)); const file = await save(p, '#files'); await p.click('#example'); await p.waitForFunction(() => !(maker.state.lake > 40)); await p.setInputFiles('#art', file); await p.waitForFunction(() => maker.state.lake > 40); await make(p); is(sha(await rom(p)) === a, 'the opened scene gives another cartridge'); return a;
+    await p.click('#example2'); await p.waitForFunction(() => maker.state.lake > 40);
+    await make(p);
+    const a = sha(await rom(p));
+    fs.writeFileSync(path.join(out, 'pond.gbc'), await rom(p));
+    const file = await save(p, '#files');
+    await p.click('#example'); await p.waitForFunction(() => !(maker.state.lake > 40));
+    // Export combines the banks and walls. Check the pond and its rebuilt cartridge.
+    await reopen(p, file, () => p.evaluate(() => maker.state.lake > 40));
+    await make(p); is(sha(await rom(p)) === a, 'the opened scene gives another cartridge'); return a;
   },
   async 'the plugin holds the scene it was made from'(p, is) {
-    await make(p); const was = await scene(p), later = save(p, '#plugin'); await p.waitForTimeout(700); await p.click('#t-scene'); await tap(p, 20, 60); await slide(p, 'dark', [90]); is(await p.isDisabled('#make'), 'two can be made at once'); const file = await later;
-    await p.setInputFiles('#art', file); await p.waitForFunction(() => maker.state.dark !== 90, null, { timeout: 5000 }); is(await scene(p) === was, 'the .zip holds a later scene'); return 'yes';
+    await make(p);
+    const was = await scene(p);
+    const edit = async () => {
+      await p.waitForFunction(() => !document.getElementById('bar').hidden);
+      await p.click('#t-scene'); await tap(p, 20, 60); await slide(p, 'dark', [90]);
+      is(await p.isDisabled('#make'), 'two can be made at once');
+      is(await p.evaluate(() => maker.state.dark === 90 && maker.state.lamps.length === 4),
+        'the scene did not change while the plugin was being made');
+    };
+    const [file] = await Promise.all([save(p, '#plugin'), edit()]);
+    await reopen(p, file, async () => await scene(p) === was);
+    return 'yes';
   },
   async 'files that are no scene'(p, is) {
     const was = await scene(p), f = (n, d) => { const g = path.join(out, n); fs.writeFileSync(g, d); return g; }; for (const [n, d] of [['empty.zip', ''], ['text.zip', 'hello, this is no zip at all'.repeat(9)], ['empty.png', ''], ['text.png', 'hello']]) { await p.setInputFiles('#art', f(n, d)); await p.waitForFunction(() => /isn't a scene|can't be opened/.test(document.getElementById('say').textContent), null, { timeout: 5000 }); is(await scene(p) === was, `${n} changes the scene`); await p.click('#t-scene'); } return 'each gets a plain word';
@@ -189,9 +280,7 @@ const tests = {
     await p.click('#undo'); is(!await asks(), 'still asks after undoing back to saved state');
     await tap(p, 50, 60); is(await asks(), 'does not ask after a fresh edit past saved state');
     await p.click('#undo');
-    let asked = 0; p.on('dialog', d => { asked++; d.dismiss(); });
-    await p.close({ runBeforeUnload: true }).catch(() => {}); await new Promise(r => setTimeout(r, 400));
-    is(asked === 0 && p.isClosed(), 'real close prompted after undoing back to saved state');
+    await checkClose(p, 'closed');
     return 'clean at start and after save';
   },
   async 're-making disables the plugin button and keeps failed saves clear'(p, is) {
@@ -254,12 +343,39 @@ const tests = {
     console.error('No Maker tests match ONLY. Check the spelling and capitalization.');
     process.exit(1);
   }
-  const b = await playwright[kind].launch({ args: kind === 'chromium' ? ['--no-sandbox'] : [] }); let bad = 0;
-  const one = async name => {
+  let bad = 0;
+  const one = async (b, name) => {
     const c = await b.newContext({ acceptDownloads: true, viewport: { width: 1200, height: 900 } }), faults = []; await c.route(/^https?:/, r => r.abort()); const p = await c.newPage(); p.on('pageerror', e => faults.push('error in the page: ' + e.message));
-    let note = ''; try { await p.goto('file://' + page0); await p.waitForFunction(() => self.maker?.state); note = await tests[name](p, (ok, what) => { if (!ok) faults.push(what); }); } catch (e) { faults.push(e.message.split('\n')[0]); }
+    let note = '';
+    try {
+      await p.goto('file://' + page0);
+      await p.waitForFunction(() => self.maker?.state);
+      note = await tests[name](p, (ok, what) => { if (!ok) faults.push(what); });
+    } catch (e) {
+      const lines = e.message.split('\n');
+      const waiting = lines.find(l => l.includes('waiting for locator('));
+      const reason = lines.find(l => /element is not (visible|enabled|stable)|intercepts pointer events/.test(l));
+      faults.push([lines[0], waiting?.trim(), reason?.trim()].filter(Boolean).join(' / '));
+    }
     if (faults.length) bad++; console.log(`${faults.length ? 'WRONG' : 'ok   '} ${name}: ${faults.length ? faults.join('; ') : note}`); await c.close();
   };
-  const run = async () => { while (names.length) await one(names.shift()); };
-  await Promise.all(Array.from({ length: 3 }, run)); await b.close(); console.log(bad ? `${bad} WRONG` : 'all right'); process.exit(bad ? 1 : 0);
-})();
+  // Give each Firefox worker its own browser so clicks, drags and dialogs
+  // in one test do not compete for focus in another window of the same browser.
+  const workers = Math.min(3, names.length), browsers = [];
+  try {
+    const count = kind === 'firefox' ? workers : 1;
+    for (let i = 0; i < count; i++)
+      browsers.push(await playwright[kind].launch({ args: kind === 'chromium' ? ['--no-sandbox'] : [] }));
+    const run = async (_, i) => {
+      const browser = browsers[i % browsers.length];
+      while (names.length) await one(browser, names.shift());
+    };
+    await Promise.all(Array.from({ length: workers }, run));
+  } finally {
+    await Promise.all(browsers.map(browser => browser.close()));
+  }
+  console.log(bad ? `${bad} WRONG` : 'all right'); process.exit(bad ? 1 : 0);
+})().catch(error => {
+  console.error(error);
+  process.exitCode = 1;
+});
