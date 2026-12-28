@@ -2,14 +2,18 @@ diff --git a/common/kernel/timing.cc b/common/kernel/timing.cc
 index 103c375..c5159b9 100644
 --- a/common/kernel/timing.cc
 +++ b/common/kernel/timing.cc
-@@ -318,8 +318,21 @@ void TimingAnalyser::setup_port_domains()
+@@ -318,8 +318,25 @@ void TimingAnalyser::setup_port_domains()
      for (auto &dp : domain_pairs) {
          auto &launch_data = domains.at(dp.key.launch);
          auto &capture_data = domains.at(dp.key.capture);
 -        if (launch_data.key.clock != capture_data.key.clock)
 +        if (launch_data.key.clock != capture_data.key.clock) {
 +            // local change: clocks with constraints come from one PLL with aligned edges and periods that are
-+            // multiples of each other, so the tightest launch to capture distance is one (half) period of the faster
++            // multiples of each other, except the async external QSPI clock (qspi_clk_1 / sclk), so the tightest
++            // launch to capture distance between related PLL clocks is one (half) period of the faster
++            IdString qspi_clk = ctx->id("qspi_clk_1");
++            if (launch_data.key.clock == qspi_clk || capture_data.key.clock == qspi_clk)
++                continue;
 +            auto con = [&](IdString c) -> delay_t {
 +                auto f = ctx->nets.find(c);
 +                return (f != ctx->nets.end() && f->second->clkconstr) ? f->second->clkconstr->period.minDelay() : 0;
@@ -25,7 +29,7 @@ index 103c375..c5159b9 100644
          IdString clk = launch_data.key.clock;
          delay_t period = ctx->getDelayFromNS(1.0e9 / ctx->setting<float>("target_freq"));
          if (ctx->nets.count(clk)) {
-@@ -328,7 +341,9 @@ void TimingAnalyser::setup_port_domains()
+@@ -328,7 +345,9 @@ void TimingAnalyser::setup_port_domains()
                  period = clk_net->clkconstr->period.minDelay();
              }
          }
@@ -36,7 +40,7 @@ index 103c375..c5159b9 100644
              period /= 2;
          dp.period = DelayPair(period);
      }
-@@ -759,7 +774,7 @@ void TimingAnalyser::compute_slack()
+@@ -759,7 +778,7 @@ void TimingAnalyser::compute_slack()
              if (!setup_only)
                  pdp.second.hold_slack = arr.value.minDelay() - req.value.maxDelay() + clock_to_clock;
              pdp.second.max_path_length = arr.path_length + req.path_length;
@@ -45,7 +49,7 @@ index 103c375..c5159b9 100644
                  pd.worst_setup_slack = std::min(pd.worst_setup_slack, dp.period.minDelay() + pdp.second.setup_slack);
              dp.worst_setup_slack = std::min(dp.worst_setup_slack, pdp.second.setup_slack);
              if (!setup_only) {
-@@ -772,6 +787,11 @@ void TimingAnalyser::compute_slack()
+@@ -772,6 +791,11 @@ void TimingAnalyser::compute_slack()
  
  void TimingAnalyser::compute_criticality()
  {
@@ -57,7 +61,7 @@ index 103c375..c5159b9 100644
      for (auto p : topological_order) {
          auto &pd = ports.at(p);
          for (auto &pdp : pd.domain_pairs) {
-@@ -780,8 +800,9 @@ void TimingAnalyser::compute_criticality()
+@@ -780,8 +804,9 @@ void TimingAnalyser::compute_criticality()
              if (domains.at(dp.key.launch).key.is_async() || domains.at(dp.key.capture).key.is_async())
                  continue;
  
@@ -69,7 +73,7 @@ index 103c375..c5159b9 100644
              crit = std::min(crit, 1.0f);
              crit = std::max(crit, 0.0f);
              pdp.second.criticality = crit;
-@@ -1088,6 +1109,21 @@ void TimingAnalyser::build_crit_path_reports()
+@@ -1088,6 +1113,21 @@ void TimingAnalyser::build_crit_path_reports()
  
      auto delay_by_domain = max_delay_by_domain_pairs();
  
@@ -91,7 +95,7 @@ index 103c375..c5159b9 100644
      for (int i = 0; i < int(domains.size()); i++) {
          empty_clocks.insert(domains.at(i).key.clock);
      }
-@@ -1104,7 +1140,9 @@ void TimingAnalyser::build_crit_path_reports()
+@@ -1104,7 +1144,9 @@ void TimingAnalyser::build_crit_path_reports()
  
          double Fmax;
  
@@ -102,7 +106,7 @@ index 103c375..c5159b9 100644
              Fmax = 1000 / ctx->getDelayNS(path_delay);
          else
              Fmax = 500 / ctx->getDelayNS(path_delay);
-@@ -1272,13 +1310,14 @@ std::vector<CriticalPath> TimingAnalyser::get_min_delay_violations()
+@@ -1272,13 +1314,14 @@ std::vector<CriticalPath> TimingAnalyser::get_min_delay_violations()
  
  domain_id_t TimingAnalyser::domain_id(IdString cell, IdString clock_port, ClockEdge edge)
  {
