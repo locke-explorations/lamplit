@@ -42,13 +42,52 @@ function track(keys, color) {
   };
 }
 
-function lightCurves({ambient, lamps}) {
+const { W, H, N } = Glow;
+
+function isPlainObject(value) {
+  return value !== null && typeof value === 'object' && !Array.isArray(value);
+}
+
+function checkField(field, index) {
+  if (!(Array.isArray(field) || field instanceof Float32Array)) {
+    throw new TypeError('lamp ' + index + ' field must be an Array or Float32Array');
+  }
+  if (field.length !== N) {
+    throw new RangeError('lamp ' + index + ' field must have length ' + N);
+  }
+  for (let k = 0; k < N; k++) {
+    if (typeof field[k] !== 'number' || !Number.isFinite(field[k])) {
+      throw new RangeError('lamp ' + index + ' field must contain finite numbers');
+    }
+  }
+}
+
+function lampColor(c, index) {
+  if (typeof c === 'string') {
+    if (!/^#[0-9a-f]{6}$/i.test(c)) {
+      throw new TypeError('lamp ' + index + ' color must be #rrggbb or [r, g, b]');
+    }
+    return [1, 3, 5].map(i => Scene.linear(parseInt(c.slice(i, i + 2), 16) / 255));
+  }
+  if (Array.isArray(c) && c.length === 3 && c.every(v => typeof v === 'number' && Number.isFinite(v))) {
+    return c.map(v => Scene.linear(v / 255));
+  }
+  throw new TypeError('lamp ' + index + ' color must be #rrggbb or [r, g, b]');
+}
+
+function lightCurves(config) {
+  if (!isPlainObject(config)) {
+    throw new TypeError('expected light curve options');
+  }
+  const {ambient, lamps} = config;
   if (!Array.isArray(ambient) || !ambient.length || !Array.isArray(lamps)) {
     throw new TypeError('expected ambient stops and lamp tracks');
   }
   let prev = -1;
-  const stops = Array.from(ambient, ({y, keys}) => {
-    if (!Number.isInteger(y) || y <= prev || y >= Glow.H) throw new RangeError('expected increasing screen rows');
+  const stops = Array.from(ambient, stop => {
+    if (!isPlainObject(stop)) throw new TypeError('expected an ambient stop');
+    const {y, keys} = stop;
+    if (!Number.isInteger(y) || y <= prev || y >= H) throw new RangeError('expected increasing screen rows');
     prev = y;
     return {y, read: track(keys, true)};
   });
@@ -61,15 +100,86 @@ function lightCurves({ambient, lamps}) {
     };
   }
 
-  // Keep geometry and the list of bulbs fixed. Trace each static lamp once.
+  // Keep geometry and the list of bulbs fixed. Trace each static lamp once
+  // and hoist all time-invariant buffers outside the per-frame closure.
   function render(scene) {
+    if (!isPlainObject(scene)) throw new TypeError('expected a scene object');
+    if (!(Array.isArray(scene.art) || ArrayBuffer.isView(scene.art)) || scene.art.length !== N * 3) {
+      throw new RangeError('expected scene.art with length ' + (N * 3));
+    }
     if (!Array.isArray(scene.lamps) || scene.lamps.length !== levels.length) {
       throw new Error('supply exactly one track per lamp in scene order');
     }
-    const lights = scene.lamps.map(l => ({...l, field: l.field || Scene.reach(l, scene.walls)}));
+    const art = Float32Array.from(scene.art, v => Scene.linear(v / 255));
+    const haze = scene.haze === undefined ? 0.03 : scene.haze;
+    const fields = [];
+    const tint = [];
+    const bulbs = [];
+    for (let i = 0; i < scene.lamps.length; i++) {
+      const l = scene.lamps[i];
+      if (!isPlainObject(l)) throw new TypeError('expected a lamp object at index ' + i);
+      if (!Array.isArray(l.spots)) throw new TypeError('lamp ' + i + ' spots must be an Array');
+      for (let k = 0; k < l.spots.length; k++) {
+        if (!isPlainObject(l.spots[k])) throw new TypeError('expected a spot object for lamp ' + i);
+      }
+      if (l.field !== undefined) {
+        checkField(l.field, i);
+        fields.push(l.field.slice());
+      } else {
+        fields.push(Scene.reach(l, scene.walls));
+      }
+      const power = l.power === undefined ? 1 : l.power;
+      tint.push(lampColor(l.color, i).map(v => v * power * 8));
+      const o = [];
+      for (const s of l.spots) {
+        if (s.bulb !== false) {
+          for (let y = Math.floor(s.y - s.r); y <= s.y + s.r; y++) {
+            for (let x = Math.floor(s.x - s.r); x <= s.x + s.r; x++) {
+              if (x >= 0 && y >= 0 && x < W && y < H && Math.hypot(x - s.x, y - s.y) <= s.r + 0.2) {
+                o.push([y * W + x, s.power === undefined ? 1 : s.power]);
+              }
+            }
+          }
+        }
+      }
+      bulbs.push(o);
+    }
+    const air = new Float32Array(H * 3);
+    const glow = new Float32Array(N);
     return t => {
       const pose = at(t);
-      return Scene.light({...scene, lamps: lights, ambient: pose.ambient}).picture(pose.levels);
+      const ambStops = pose.ambient.map(s => [s.y, s.color.map(v => Scene.linear(v / 255))]);
+      for (let y = 0; y < H; y++) {
+        let i = 0;
+        while (i < ambStops.length - 1 && ambStops[i + 1][0] <= y) i++;
+        const a = ambStops[i], b = ambStops[Math.min(i + 1, ambStops.length - 1)];
+        const f = b[0] > a[0] ? Math.min(1, Math.max(0, (y - a[0]) / (b[0] - a[0]))) : 0;
+        for (let q = 0; q < 3; q++) air[y * 3 + q] = a[1][q] * (1 - f) + b[1][q] * f;
+      }
+      glow.fill(0);
+      for (let l = 0; l < bulbs.length; l++) {
+        const level = pose.levels[l];
+        const b = bulbs[l];
+        for (let k = 0; k < b.length; k++) {
+          const n = b[k][0], p = b[k][1];
+          glow[n] = Math.max(glow[n], level * p);
+        }
+      }
+      const o = new Float32Array(N * 3);
+      for (let n = 0; n < N; n++) {
+        const y = Math.floor(n / W);
+        for (let q = 0; q < 3; q++) {
+          let v = air[y * 3 + q] + glow[n];
+          let h = 0;
+          for (let l = 0; l < fields.length; l++) {
+            const z = pose.levels[l] * fields[l][n] * tint[l][q];
+            v += z;
+            h += z;
+          }
+          o[n * 3 + q] = Math.min(1, Scene.shown(art[n * 3 + q] * Math.min(5, v) + haze * h));
+        }
+      }
+      return o;
     };
   }
   return { at, render };

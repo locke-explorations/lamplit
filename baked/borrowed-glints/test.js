@@ -127,5 +127,23 @@ assert.deepEqual(rests(sightings, 2), [
 ]);
 assert.throws(() => rests([sightings[0], sightings[0]], 1));
 assert.equal(rests([sightings[1], sightings[3]], 1)[0].longest, 1);
+for (const bad of [null, undefined, [], 'bad']) {
+  assert.throws(() => borrow(bad), err => err instanceof TypeError && /expected borrow options object/.test(err.message));
+}
+for (const mutate of [
+  r => r.paths = [null],
+  r => r.looks = [null],
+  r => r.sources = [null],
+  r => r.sources[0].poses = [],
+  r => r.sources[0].poses = 'bad'
+]) {
+  const r = request();
+  mutate(r);
+  assert.throws(() => borrow(r), err => err instanceof TypeError || err instanceof RangeError);
+}
+for (const bad of [[null], [[]], ['bad']]) {
+  assert.throws(() => rests(bad, 1), err => err instanceof TypeError && /expected an observation object/.test(err.message));
+}
+assert.throws(() => rests([, sightings[0]], 1), RangeError);
 assert(accepted > 0 && accepted < trials);
 console.log({addresses, trials, pixels, accepted});

@@ -173,6 +173,12 @@ for (const bad of [[], null, [bands[1]], [bands[0], bands[0]], [...bands, {y: 2,
 }
 assert.throws(() => joins({...across, base: Array(257).fill(0)}));
 assert.throws(() => joins({...across, frames: [Uint8Array.of(3, 5, 6, 32, 3, 5)]}));
+for (const bad of [null, undefined, [], 'bad']) {
+  assert.throws(() => joins(bad), err => err instanceof TypeError && /expected joins options object/.test(err.message));
+}
+for (const badBands of [[bands[0], null], [bands[0], []], [bands[0], , bands[1]]]) {
+  assert.throws(() => joins({...across, bands: badBands}), err => err instanceof TypeError && /expected a band object/.test(err.message));
+}
 
 for (let i = 0; i < 96; i++) {
   const n = 1 + roll(5), width = 1 + roll(10), height = 3 + roll(9), size = 1 + roll(84);
