@@ -11,7 +11,7 @@
 module light_checks(input wire clk, input wire rst, input wire act, input wire [1:0] own, input wire cap_req, input wire m_done,
   input wire px_valid, input wire [18:0] ph, input wire cv1, input wire cv2, input wire cw_we,
   input wire reg_we, input wire [7:0] reg_a, input wire mw, input wire mtake, input wire on,
-  input wire il_valid, input wire dl_valid,
+  input wire il_valid, input wire il_b, input wire dr_valid, input wire dr_b, input wire dl_d, input wire dl_e,
   input wire fstart, input wire wt_, input wire [1:0] rq, input wire newline, input wire [7:0] ny,
   input wire row_req, input wire row_ack, input wire rowp, input wire row_we2,
   input wire t2, input wire [1:0] sc, input wire [1:0] so, input wire [1:0] rw);
@@ -35,7 +35,7 @@ module light_checks(input wire clk, input wire rst, input wire act, input wire [
     one_writer:       assert(!(cv2 && cw_we)) else $fatal(1,"two parts wrote the cell memory at once");
     pixels_far_apart: assert(!(px_valid && |ph[14:0])) else $fatal(1,"pixels came less than 16 clocks apart");
     acr_no_rdw:       assert(!(mtake && ph[0])) else $fatal(1,"material write collided with pixel mark read on acr");
-    out_mux_alone:    assert(!(il_valid && dl_valid)) else $fatal(1,"incoming memory word collided with a math write");
+    out_mux_alone:    assert(!(il_valid && (dl_d || (il_b && dl_e))) && !(dr_valid && (dl_d || (dr_b && dl_e))) && !(il_valid && dr_valid)) else $fatal(1,"incoming memory word collided with a math write on xb/yb");
     fstart_row_idle:  assert(!(fstart && (wt_ || rq!=2'd0))) else $fatal(1,"frame started while a light row fetch was still running");
     row_req_alone:    assert(!(row_req && (rowp || fetching))) else $fatal(1,"light row request arrived before the previous one finished");
     row_slot_ready:   assert(!(newline && ny!=8'd0 && (wt_ || rq!=2'd0))) else $fatal(1,"next line began before the light row fetch finished");
@@ -55,7 +55,7 @@ module light_checks(input wire clk, input wire rst, input wire act, input wire [
 endmodule
 bind chromatic_light light_checks checks(.clk(clk),.rst(rst),.act(core.act),.own(core.own),.cap_req(cap_req),.m_done(m_done),
   .px_valid(px_valid),.ph(pix.ph),.cv1(pix.cv1),.cv2(pix.cv2),.cw_we(pix.cw_we),.reg_we(reg_we),.reg_a(reg_a),.mw(pix.mw),.mtake(pix.mtake),.on(on),
-  .il_valid(core.il[core.IL-1][42]),.dl_valid(|core.dl[core.DL-1][25:22]),
+  .il_valid(core.il[core.IL-1][42]),.il_b(core.il[core.IL-1][41]),.dr_valid(core.dr_v),.dr_b(core.dr_b_q),.dl_d(core.dl[core.DL-1][24]),.dl_e(core.dl[core.DL-1][23]),
   .fstart(fstart),.wt_(pix.wt_),.rq(pix.rq),.newline(pix.newline),.ny(pix.ny),
   .row_req(row_req),.row_ack(row_ack),.rowp(core.rowp),.row_we2(pix.row_we2),
   .t2(pix.t2),.sc(pix.sc),.so(pix.so),.rw(pix.rw));
