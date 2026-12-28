@@ -60,8 +60,23 @@ int main(int argc, char **argv)
             return 1;
         }
     }
-    FILE *dump = light && getenv("DUMP") ? fopen(getenv("DUMP"), "wb") : NULL;
+    const char *dump_path = light ? getenv("DUMP") : NULL;
+    FILE *dump = NULL;
+    if (dump_path && *dump_path) {
+        dump = fopen(dump_path, "wb");
+        if (!dump) {
+            perror(dump_path);
+            GB_free(gb);
+            return 1;
+        }
+    }
     int every = getenv("EVERY") ? atoi(getenv("EVERY")) : 1;
+    if (every <= 0) {
+        fprintf(stderr, "EVERY must be >= 1\n");
+        if (dump) fclose(dump);
+        GB_free(gb);
+        return 1;
+    }
 
     for (int n = 0; n < pictures; n++) {
         GB_set_key_mask(gb, keys_at(keys, n));

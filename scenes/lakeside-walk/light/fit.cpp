@@ -609,9 +609,9 @@ static int hidden(int h0, int h1, size_t one, vector<double> &z, vector<double> 
     if ((h0 < H6[i] && H6[i] < h1) || (h1 < H6[i] && H6[i] < h0)) {
       vector<uint8_t> dk(one);
       f = fopen("weak.bin", "rb");
-      if (!f) return 1;
+      if (!f) { perror("weak.bin"); return 1; }
       fseek(f, i * (long)one, SEEK_SET);
-      if (!fread(dk.data(), 1, one, f)) return 1;
+      if (fread(dk.data(), 1, one, f) != one) { fclose(f); return 1; }
       fclose(f);
       const uint8_t (*DK)[HH][WW][3] = (decltype(DK))dk.data();
       right(
@@ -620,9 +620,9 @@ static int hidden(int h0, int h1, size_t one, vector<double> &z, vector<double> 
           },
           B);
       solve(B, z, true);
-      char nm[300];
-      snprintf(nm, 300, "%s.hidden%d", out, H6[i]);
-      f = fopen(nm, "wb");
+      string nm = string(out) + ".hidden" + to_string(H6[i]);
+      f = fopen(nm.c_str(), "wb");
+      if (!f) { perror(nm.c_str()); return 1; }
       for (int b = 0; b < NB; b++)
         for (int p = 0; p < 4; p++)
           for (int k = 0; k < 4; k++)
@@ -632,7 +632,15 @@ static int hidden(int h0, int h1, size_t one, vector<double> &z, vector<double> 
   return 0;
 }
 int main(int c, char **v) {
+  if (c < 14) {
+    fprintf(stderr, "usage: fit first last out before|- iterations tries passes calm shadow even border rounds soft [wood [mixing [hard [halo]]]]\n");
+    return 2;
+  }
   int h0 = atoi(v[1]), h1 = atoi(v[2]);
+  if (h0 < 0 || h1 < 0) {
+    fprintf(stderr, "hours must be >= 0\n");
+    return 1;
+  }
   const char *out = v[3], *prev = v[4];
   int it = atoi(v[5]), tries = atoi(v[6]), ps = atoi(v[7]);
   F nu = atof(v[8]), sw = atof(v[9]);
@@ -647,15 +655,17 @@ int main(int c, char **v) {
   ALL = (decltype(ALL))all_.data();
   Z = (decltype(Z))zz.data();
   FILE *f = fopen("T.npy", "rb");
+  if (!f) { perror("T.npy"); return 1; }
   for (int i = 0; i < HN; i++) {
     fseek(f, 128 + (h0 + dir * i) * (long)one, SEEK_SET);
-    if (fread(&all_[i * one], 1, one, f) != one) return puts("short"), 1;
+    if (fread(&all_[i * one], 1, one, f) != one) { fclose(f); return puts("short"), 1; }
   }
   fclose(f);
   f = fopen("Z.npy", "rb");
+  if (!f) { perror("Z.npy"); return 1; }
   fseek(f, 128 + min(h0, h1) * (long)zz.size(), SEEK_SET);
   for (int h = 0; h < HN; h++) {
-    if (!fread(z1.data(), 1, z1.size(), f)) return 1;
+    if (fread(z1.data(), 1, z1.size(), f) != z1.size()) { fclose(f); return 1; }
     for (size_t i = 0; i < zz.size(); i++) zz[i] = max(zz[i], z1[i]);
   }
   fclose(f);
@@ -665,18 +675,24 @@ int main(int c, char **v) {
   if (*prev != '-') {
     bf.resize(one);
     f = fopen(prev, "rb");
-    if (!fread(bf.data(), 1, one, f)) return 1;
+    if (!f) { perror(prev); return 1; }
+    if (fread(bf.data(), 1, one, f) != one) { fclose(f); return 1; }
     fclose(f);
   }
   Pal old;
   bool seeded = false;
   if (*prev != '-') {
     string n(prev);
+    if (n.size() < 5) {
+      fprintf(stderr, "invalid prev path (expected *.last): %s\n", prev);
+      return 1;
+    }
     n = n.substr(0, n.size() - 5);
     f = fopen(n.c_str(), "rb");
+    if (!f) { perror(n.c_str()); return 1; }
     fseek(f, -(long)NB * 48, SEEK_END);
     uint8_t cc[NB * 48];
-    if (!fread(cc, 1, sizeof cc, f)) return 1;
+    if (fread(cc, 1, sizeof cc, f) != sizeof cc) { fclose(f); return 1; }
     fclose(f);
     seeded = true;
     for (int b = 0; b < NB; b++)
@@ -690,7 +706,8 @@ int main(int c, char **v) {
   F HALO = c > 17 ? atof(v[17]) : 1;
   vector<uint8_t> mat((size_t)J * HH * WW);
   f = fopen("M.bin", "rb");
-  if (!fread(mat.data(), 1, mat.size(), f)) return 1;
+  if (!f) { perror("M.bin"); return 1; }
+  if (fread(mat.data(), 1, mat.size(), f) != mat.size()) { fclose(f); return 1; }
   fclose(f);
   vector<F> b1((size_t)J * HH * WW * D), b3((size_t)J * HH * WW);
   V = (decltype(V))b1.data();
@@ -775,13 +792,15 @@ int main(int c, char **v) {
   unknowns();
   auto w0of = [](int j) { return j < J0 ? j * 4 / 8 * 8 : (j - J0) * 88; };
   char log[400] = "";
+  size_t log_len = 0;
   if (getenv("HIDDEN_ONLY")) { // finished dots, only the colors of the hidden sun again
     f = fopen(out, "rb");
+    if (!f) { perror(out); return 1; }
     for (int j = 0; j < J; j++)
-      if (!fread(OI[j].data(), 1, HH * WW, f)) return 1;
-    if (!fread(A, 1, sizeof A, f)) return 1;
+      if (fread(OI[j].data(), 1, HH * WW, f) != (size_t)HH * WW) { fclose(f); return 1; }
+    if (fread(A, 1, sizeof A, f) != sizeof A) { fclose(f); return 1; }
     uint8_t cc[NB * 48];
-    if (!fread(cc, 1, sizeof cc, f)) return 1;
+    if (fread(cc, 1, sizeof cc, f) != sizeof cc) { fclose(f); return 1; }
     fclose(f);
     for (int b = 0; b < NB; b++)
       for (int p = 0; p < 4; p++)
@@ -874,7 +893,13 @@ int main(int c, char **v) {
       }
       delete d;
     }
-    sprintf(log + strlen(log), " %.2f>%.2f/%.2f", sqrt(a0 / J / HH / WW / H / 3) * 255, sqrt(a1 / J / HH / WW / H / 3) * 255, sqrt(sq / sn) * 255);
+    if (log_len < sizeof(log) - 1) {
+      int w = snprintf(log + log_len, sizeof(log) - log_len, " %.2f>%.2f/%.2f",
+                       sqrt(a0 / J / HH / WW / H / 3) * 255,
+                       sqrt(a1 / J / HH / WW / H / 3) * 255,
+                       sqrt(sq / sn) * 255);
+      if (w > 0) log_len += min((size_t)w, sizeof(log) - 1 - log_len);
+    }
   }
   // every hour its own colors
   normal();
@@ -883,8 +908,11 @@ int main(int c, char **v) {
   double worst = 0, mean = 0;
   int wh = 0;
   f = fopen(out, "wb");
-  for (int j = 0; j < J; j++) fwrite(OI[j].data(), 1, HH * WW, f);
-  for (int j = 0; j < J; j++) fwrite(&A[j], 1, sizeof(Att), f);
+  if (!f) { perror(out); return 1; }
+  for (int j = 0; j < J; j++)
+    if (fwrite(OI[j].data(), 1, HH * WW, f) != (size_t)HH * WW) { fclose(f); return 1; }
+  for (int j = 0; j < J; j++)
+    if (fwrite(&A[j], 1, sizeof(Att), f) != sizeof(Att)) { fclose(f); return 1; }
   for (int h = 0; h < HN; h++) {
     auto T = [&](int j, int y, int x, F *o) {
       for (int q = 0; q < 3; q++) o[q] = ALL[h][j][y][x][q] / 255.f * WT[q];
@@ -925,21 +953,22 @@ int main(int c, char **v) {
         for (int k = 0; k < 4; k++)
           for (int q = 0; q < 3; q++) C.push_back(lround(z[IX[b][p][k] * 3 + q] / WT[q] * 31));
   }
-  fwrite(C.data(), 1, C.size(), f);
+  if (fwrite(C.data(), 1, C.size(), f) != C.size()) { fclose(f); return 1; }
   fclose(f);
-  hidden(h0, h1, one, z, B, out);
+  if (hidden(h0, h1, one, z, B, out)) return 1;
   {
-    char nm[300];
-    snprintf(nm, 300, "%s.last", out);
-    f = fopen(nm, "wb");
+    string nm = string(out) + ".last";
+    f = fopen(nm.c_str(), "wb");
+    if (!f) { perror(nm.c_str()); return 1; }
     const uint8_t *cc = &C[C.size() - NB * 48];
     for (int j = 0; j < J; j++)
       for (int y = 0; y < HH; y++)
         for (int x = 0; x < WW; x++) {
           int a = A[j][y / 8][x / 8];
-          fwrite(cc + ((burst(y, a >> 2) * 4 + (a & 3)) * 4 + OI[j][y * WW + x]) * 3, 1, 3, f);
+          if (fwrite(cc + ((burst(y, a >> 2) * 4 + (a & 3)) * 4 + OI[j][y * WW + x]) * 3, 1, 3, f) != 3) { fclose(f); return 1; }
         }
     fclose(f);
   }
   printf("%d to %d (try %d):%s. Every hour: mean %.2f, worst %.2f at %d\n", h0, h1, from, log, mean / HN, worst, wh);
+  return 0;
 }

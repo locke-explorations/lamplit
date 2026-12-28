@@ -39,11 +39,15 @@ struct D{int P,NB;F mu;F E[H][WW][3],X[H][WW][3];uint8_t I[144][160];uint8_t A[1
     if(!ch)continue;n++;for(int q=0;q<3;q++)p[q]+=d[q];for(auto&z:S)add(z.first,z.second,d);}}return n;}
  double cost(){double s=0;for(int y=0;y<144;y++)for(int x=0;x<160;x++)for(int q=0;q<3;q++)s+=E[y+R][x+R][q]*X[y+R][x+R][q];return s;}
 };
-int main(int c,char**v){int n=atoi(v[3]),P=atoi(v[4]);F mu=atof(v[5]),sg=c>8?atof(v[8]):1.1f;int ps=atoi(v[6]);double t=0;for(int j=-R;j<=R;j++)for(int i=-R;i<=R;i++)t+=CP[j+R][i+R]=exp(-(i*i+j*j)/(4*sg*sg));for(auto&r:CP)for(F&z:r)z/=t;
- int NB=(144+P-1)/P+1;size_t rec=23040+360+NB*32+69120;vector<uint8_t> in(n*69120ul),hi(n*rec);FILE*f=fopen(v[1],"rb");if(fread(in.data(),1,in.size(),f)!=in.size())return 1;fclose(f);f=fopen(v[2],"rb");if(fread(hi.data(),1,hi.size(),f)!=hi.size())return 2;fclose(f);double a=0,b=0;
- F nuv=atof(v[9]);int ch=atoi(v[10]);
+int main(int c,char**v){if(c<8){fprintf(stderr,"usage: fit_pixels lit.rgb fit1.bin pictures P mu passes out.bin [blur [calm [chain]]]\n");return 2;}
+ int n=atoi(v[3]),P=atoi(v[4]);F mu=atof(v[5]),sg=c>8?atof(v[8]):1.1f;int ps=atoi(v[6]);F nuv=c>9?atof(v[9]):0.f;int ch=c>10?atoi(v[10]):1;
+ if(n<=0||P<=0||ch<=0||sg<=0){fprintf(stderr,"pictures, P, blur and chain must be > 0\n");return 1;}
+ double t=0;for(int j=-R;j<=R;j++)for(int i=-R;i<=R;i++)t+=CP[j+R][i+R]=exp(-(i*i+j*j)/(4*sg*sg));for(auto&r:CP)for(F&z:r)z/=t;
+ int NB=(144+P-1)/P+1;size_t rec=23040+360+NB*32+69120;vector<uint8_t> in((size_t)n*69120ul),hi((size_t)n*rec);
+ FILE*f=fopen(v[1],"rb");if(!f){perror(v[1]);return 1;}if(fread(in.data(),1,in.size(),f)!=in.size()){fclose(f);return 1;}fclose(f);
+ f=fopen(v[2],"rb");if(!f){perror(v[2]);return 2;}if(fread(hi.data(),1,hi.size(),f)!=hi.size()){fclose(f);return 2;}fclose(f);double a=0,b=0;
  #pragma omp parallel for schedule(dynamic,1) reduction(+:a,b)
- for(int g=0;g<(n+ch-1)/ch;g++){D*pv=0;for(int k=g*ch;k<min(n,g*ch+ch);k++){D*d=new D;d->P=P;d->mu=mu;uint8_t*o=&hi[k*rec];d->init(&in[k*69120ul],o,pv,nuv);a+=d->cost();for(int i=0;i<ps;i++){int x=d->pixels();if(i%2==0)x+=d->squares();x+=d->pixels();x+=d->colors();if(x<20)break;}while(d->pixels()>10);b+=d->cost();
+ for(int g=0;g<(n+ch-1)/ch;g++){D*pv=0;for(int k=g*ch;k<min(n,g*ch+ch);k++){D*d=new D;d->P=P;d->mu=mu;uint8_t*o=&hi[(size_t)k*rec];d->init(&in[(size_t)k*69120ul],o,pv,nuv);a+=d->cost();for(int i=0;i<ps;i++){int x=d->pixels();if(i%2==0)x+=d->squares();x+=d->pixels();x+=d->colors();if(x<20)break;}while(d->pixels()>10);b+=d->cost();
   for(int y=0;y<144;y++)for(int x=0;x<160;x++){o[y*160+x]=d->I[y][x];F*p=d->pal(y,d->A[y/8][x/8])+d->I[y][x]*3;for(int q=0;q<3;q++)o[23400+NB*32+(y*160+x)*3+q]=lroundf(p[q]/WT[q]*31)*255/31;}
   for(int r=0;r<18;r++)for(int q=0;q<20;q++)o[23040+r*20+q]=d->A[r][q];for(int i=0;i<NB*16;i++){int z=0;for(int q=0;q<3;q++)z|=lroundf(d->C[i*3+q]/WT[q]*31)<<(5*q);o[23400+i*2]=z;o[23401+i*2]=z>>8;}delete pv;pv=d;}delete pv;}
- f=fopen(v[7],"wb");fwrite(hi.data(),1,hi.size(),f);fclose(f);printf("blurred error %.3f -> %.3f of 255\n",sqrt(a/n/69120)*255,sqrt(b/n/69120)*255);}
+ f=fopen(v[7],"wb");if(!f){perror(v[7]);return 1;}if(fwrite(hi.data(),1,hi.size(),f)!=hi.size()){fclose(f);return 1;}fclose(f);printf("blurred error %.3f -> %.3f of 255\n",sqrt(a/n/69120)*255,sqrt(b/n/69120)*255);return 0;}

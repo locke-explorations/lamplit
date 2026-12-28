@@ -23,6 +23,8 @@ def show(p): return ((p << 2) | (p >> 4)).astype(np.uint8)   # 6-bit step to 8 b
 def big(p): return np.repeat(np.repeat(p, 3, 0), 3, 1)
 
 def main():
+    if len(sys.argv) < 4:
+        sys.exit('usage: screen_colors.py plain.rgb lit.rgb out.mp4 [first] [count]')
     a, b, out = sys.argv[1:4]
     first = int(sys.argv[4]) if len(sys.argv) > 4 else 0
     A = np.memmap(a, np.uint8, 'r').reshape(-1, 144, 160, 3); B = np.memmap(b, np.uint8, 'r').reshape(-1, 144, 160, 3)
@@ -32,11 +34,24 @@ def main():
     ff = subprocess.Popen(['ffmpeg', '-y', '-loglevel', 'error', '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-s', f'{W}x{H}', '-r', '60', '-i', '-',
         '-c:v', 'libx264', '-preset', 'fast', '-crf', '15', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', out], stdin=subprocess.PIPE)
     f = np.full((H, W, 3), (16, 16, 20), np.uint8)
-    for i in range(first, first + n):
-        for x, src in ((10, A), (500, B)):
-            p = src[i] >> 2
-            f[10:442, x:x+480] = big(show(p)); f[452:884, x:x+480] = big(show(correct(p)))
-        ff.stdin.write(f.tobytes())
-    ff.stdin.close(); ff.wait()
+    broken = False
+    try:
+        for i in range(first, first + n):
+            for x, src in ((10, A), (500, B)):
+                p = src[i] >> 2
+                f[10:442, x:x+480] = big(show(p)); f[452:884, x:x+480] = big(show(correct(p)))
+            ff.stdin.write(f.tobytes())
+    except BrokenPipeError:
+        broken = True
+    finally:
+        try:
+            ff.stdin.close()
+        except BrokenPipeError:
+            broken = True
+        rc = ff.wait()
+    if rc != 0:
+        sys.exit(f'ffmpeg exited with status {rc}')
+    if broken:
+        sys.exit('ffmpeg closed stdin early')
 
 if __name__ == '__main__': main()

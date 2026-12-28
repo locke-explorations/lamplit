@@ -47,16 +47,18 @@ struct Fit{
     return tot;}
   void snap(){for(size_t i=0;i<C.size();i++){F w=WT[i%3];C[i]=roundf(C[i]/w*31)/31*w;}}
 };
-int main(int c,char**v){int n=atoi(v[2]),P=atoi(v[3]);F lam=atof(v[4]);int it=atoi(v[5]);int warm=c>7?atoi(v[7]):0;vector<uint8_t> in(n*69120);FILE*f=fopen(v[1],"rb");if(fread(in.data(),1,in.size(),f)!=in.size())return 1;fclose(f);
-  int NB=(144+P-1)/P+1;size_t rec=23040+360+NB*32+69120;vector<uint8_t> out(n*rec);vector<double> er(n);
-  int ch=c>9?atoi(v[9]):1;
+int main(int c,char**v){if(c<7){fprintf(stderr,"usage: fit_colors in.rgb pictures P lam rounds out.bin [warm [tries [chain]]]\n");return 2;}
+  int n=atoi(v[2]),P=atoi(v[3]);F lam=atof(v[4]);int it=atoi(v[5]);int warm=c>7?atoi(v[7]):0;int ch=c>9?atoi(v[9]):1;
+  if(n<=0||P<=0||ch<=0){fprintf(stderr,"pictures, P and chain must be > 0\n");return 1;}
+  vector<uint8_t> in((size_t)n*69120);FILE*f=fopen(v[1],"rb");if(!f){perror(v[1]);return 1;}if(fread(in.data(),1,in.size(),f)!=in.size()){fclose(f);return 1;}fclose(f);
+  int NB=(144+P-1)/P+1;size_t rec=23040+360+NB*32+69120;vector<uint8_t> out((size_t)n*rec);vector<double> er(n);
   #pragma omp parallel for schedule(dynamic,1)
   for(int g=0;g<(n+ch-1)/ch;g++){vector<F> prev;for(int k=g*ch;k<min(n,g*ch+ch);k++){Fit*b=new Fit,*w=new Fit;double be=1e18;int tries=c>8?atoi(v[8]):warm?1:3;
-    bool hot=!prev.empty();int tr=hot?1:tries,itn=hot?it/2:it;for(int s=0;s<tr;s++){w->init(&in[k*69120],P,lam,s+1+k);if(hot)w->C=prev;double le=1e18;vector<F> lc;for(int i=0;i<itn;i++){vector<F> pc=w->C;double e=w->step(true,i<itn*.7?(hot?.004f:.03f):0);if(e<le){le=e;lc=pc;}}w->C=lc;w->snap();double e=w->step(false,0);if(e<be){be=e;*b=*w;}}
+    bool hot=!prev.empty();int tr=hot?1:tries,itn=hot?it/2:it;for(int s=0;s<tr;s++){w->init(&in[(size_t)k*69120],P,lam,s+1+k);if(hot)w->C=prev;double le=1e18;vector<F> lc;for(int i=0;i<itn;i++){vector<F> pc=w->C;double e=w->step(true,i<itn*.7?(hot?.004f:.03f):0);if(e<le){le=e;lc=pc;}}w->C=lc;w->snap();double e=w->step(false,0);if(e<be){be=e;*b=*w;}}
     // colors stay as 5 bits, the dither knows them
-    uint8_t*o=&out[k*rec];er[k]=sqrt(be/69120)*255;
+    uint8_t*o=&out[(size_t)k*rec];er[k]=sqrt(be/69120)*255;
     for(int y=0;y<144;y++)for(int x=0;x<160;x++){int z=b->K[y][x];int i=b->W[y][x]>(BAY[y&3][x&3]+.5f)/16?PB[z]:PA[z];o[y*160+x]=i;F*p=b->pal(b->id(y,b->A[y/8][x/8]>>2),b->A[y/8][x/8]);for(int q=0;q<3;q++)o[23040+360+NB*32+(y*160+x)*3+q]=lroundf(p[i*3+q]/WT[q]*31)*255/31;}
     for(int r=0;r<18;r++)for(int cc=0;cc<20;cc++)o[23040+r*20+cc]=b->A[r][cc];
     for(int i=0;i<NB*16;i++){int q[3];for(int j=0;j<3;j++)q[j]=lroundf(b->C[i*3+j]/WT[j]*31);int z=q[0]|q[1]<<5|q[2]<<10;o[23400+i*2]=z;o[23400+i*2+1]=z>>8;}
     prev=b->C;delete b;delete w;}}
-  f=fopen(v[6],"wb");fwrite(out.data(),1,out.size(),f);fclose(f);double s=0;for(double e:er)s+=e;printf("P %d: %d pictures, mean error %.2f of 255, NB %d\n",P,n,s/n,NB);}
+  f=fopen(v[6],"wb");if(!f){perror(v[6]);return 1;}if(fwrite(out.data(),1,out.size(),f)!=out.size()){fclose(f);return 1;}fclose(f);double s=0;for(double e:er)s+=e;printf("P %d: %d pictures, mean error %.2f of 255, NB %d\n",P,n,s/n,NB);return 0;}
