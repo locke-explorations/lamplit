@@ -34,7 +34,7 @@ main{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(320px,1fr);gap:2
 #stage[aria-describedby]{border-radius:0;overflow:clip}
 #cursor{position:absolute;pointer-events:none;transform:translate(-50%,-50%);width:18px;height:18px;border:2px solid white;outline:2px solid black;border-radius:50%;forced-color-adjust:none}
 #cursor::after{content:"";position:absolute;inset:5px;background:white;outline:1px solid black;border-radius:50%}
-#position:empty{margin:0}
+#position:empty,#copyNote:empty{margin:0}
 @media(max-height:520px){
   #position{position:sticky;bottom:0;background:var(--ground);pointer-events:none}
   #cursor{scroll-margin-bottom:4em}
@@ -57,6 +57,7 @@ button:disabled{opacity:.45;cursor:default}
 .pick label:has(:focus-visible){outline:3px solid currentColor;outline-offset:-3px}
 #which{display:grid;grid-template-columns:1fr 1fr;width:100%;margin-bottom:8px}#which label{justify-content:center}#split{margin-bottom:12px}#split p{margin:0}
 .tick{display:flex;gap:10px;align-items:center;min-height:44px;cursor:pointer}.tick input{width:20px;height:20px;accent-color:var(--hat);flex:none;margin:0}
+#copy[aria-disabled=true],#boxes button[aria-disabled=true]{cursor:progress}
 #boxes h3{font-size:16px;margin:0;font-weight:600}#boxes .head{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:14px}#boxes button{min-height:36px;padding:4px 12px;font-size:15px;flex:none}
 #kind{display:grid;grid-template-columns:1fr 1fr;width:100%}
 #kind label{justify-content:center}#kind label:nth-child(3){border-left:0}#kind label:nth-child(n+3){border-top:1px solid var(--line)}
@@ -179,6 +180,7 @@ aside{container-type:inline-size}
       <input type="text" id="label" value="my_light" spellcheck="false" autocomplete="off">
       <div class="row" style="margin-top:10px"><button id="save" class="main">Save the light table</button><button id="copy">Copy it</button></div>
       <p id="saved" class="soft" role="status" style="margin-top:8px"></p>
+      <p id="copyNote" class="soft" role="status" aria-atomic="true"></p>
       <div id="boxes"></div>
       <details><summary>Other files</summary>
         <p class="soft">Night colors are for ordinary consoles, where the light does nothing. A .table file lights up a game that has no table of its own, in an emulator with the light part.</p>
@@ -668,6 +670,7 @@ function code() {
   $('boxes').replaceChildren(...all.flatMap(([where, lines, extra], i) => {
     const head = document.createElement('div'), h = document.createElement('h3'), b = document.createElement('button'), pre = document.createElement('pre')
     head.className = 'head'; h.textContent = extra ? where : `${i + 1}. ${where}`; b.textContent = 'Copy'; b.setAttribute('aria-label', `Copy: ${where}`); b.onclick = e => copy(lines, e.currentTarget); pre.textContent = lines
+    if (copying) b.setAttribute('aria-disabled', 'true')
     head.append(h, b); return [head, pre]
   }))
 }
@@ -715,21 +718,57 @@ function legacyCopy(text) {
     previousFocus?.focus?.({preventScroll: true})
   }
 }
+let copying = false, pendingWrites = 0
+function setCopying(busy) {
+  copying = busy
+  // Keep keyboard focus on the button while the browser asks for permission.
+  for (const b of document.querySelectorAll('#copy, #boxes button')) {
+    if (busy) b.setAttribute('aria-disabled', 'true')
+    else b.removeAttribute('aria-disabled')
+  }
+}
 async function copy(text, button) {
+  // A late fallback must not overwrite a newer clipboard write.
+  if (copying) return false
+  // Native writes cannot be cancelled. A retry may overlap a timed-out request.
+  const overlap = pendingWrites > 0
   button.dataset.label ??= button.textContent
   clearTimeout(copyTimers.get(button))
-  let ok = false
-  try { await navigator.clipboard.writeText(text); ok = true }
-  catch { ok = legacyCopy(text) }
-  clearTimeout(copyTimers.get(button))
-  button.textContent = ok ? 'Copied' : 'Couldn\u2019t copy'
+  setCopying(true)
+  $('copyNote').textContent = ''
+  button.textContent = 'Copying…'
+  let ok = false, expired = false, timer
+  try {
+    // Stop waiting if the browser leaves a permission prompt unanswered.
+    // A later rejection must not run the fallback after another Copy.
+    const limit = new Promise(done => { timer = setTimeout(() => { expired = true; done() }, 30000) })
+    const write = Promise.resolve(navigator.clipboard.writeText(text))
+    pendingWrites++
+    await Promise.race([write.finally(() => { pendingWrites-- }), limit])
+    ok = !expired
+  } catch { ok = legacyCopy(text) }
+  finally { clearTimeout(timer); setCopying(false) }
+  button.textContent = expired ? 'Timed out' : ok ? 'Copied' : 'Couldn\u2019t copy'
+  if (expired) $('copyNote').textContent = 'Copy timed out. Try again, then check the pasted text.'
+  else if (!ok) $('copyNote').textContent = 'Couldn’t copy. Check your browser’s clipboard permission and try again.'
+  else if (overlap) $('copyNote').textContent = 'An earlier copy may still finish. Check the pasted text or save the table as a file.'
   copyTimers.set(button, setTimeout(() => { button.textContent = button.dataset.label; copyTimers.delete(button) }, 1500))
-  return ok
+  return ok && !overlap
 }
 const ext = () => kit() == 'gbdk' ? '.h' : '.inc'
 const kept = () => { dirty = false; whose() }
 $('save').onclick = () => { save(label() + ext(), tableText()); kept() }
-$('copy').onclick = async e => { if (await copy(tableText(), e.currentTarget)) kept() }
+$('copy').onclick = async e => {
+  const button = e.currentTarget, source = gb, text = tableText(), previous = new Map(splits)
+  if (!(await copy(text, button))) return
+  // A split can change the instructions without changing the table bytes.
+  if (gb === source && tableText() === text && splits.size === previous.size &&
+      [...previous].every(([key, value]) => splits.get(key) === value)) kept()
+  else {
+    button.textContent = 'Copied earlier table'
+    $('copyNote').textContent = 'Copied the earlier table. Copy again for the current one.'
+  }
+}
 $('savenight').onclick = () => { if (gb) save(label() + '_night' + ext(), nightText()) }
 $('savetable').onclick = () => save(label() + '.table', saved())
 
@@ -742,8 +781,25 @@ $('kind').onchange = e => {
   put({none: 0, glow: 8 << 4, block: m && m < 15 ? m : 10, plain: PLAIN}[e.target.value]); refresh()
 }
 $('tick').onchange = e => { remember(); quiet(); clicked.tick = e.target.checked; put(table()[place(selected)]); refresh() }
-let grabbed = false
-const drag = f => ({oninput: e => { if (!gb) return; if (!grabbed) { remember(); grabbed = true } quiet(); f(+e.target.value); refresh() }, onchange: () => grabbed = false})
+const drag = f => {
+  let grabbed = false, dragging = false
+  const release = () => { grabbed = dragging = false }
+  // Escape can fire change and blur while the pointer is still dragging.
+  const finish = () => { if (!dragging) release() }
+  return {
+    onpointerdown: e => { dragging = e.button === 0 },
+    oninput: e => {
+      if (!gb) return
+      if (!grabbed) { remember(); grabbed = true }
+      // A Copy can finish mid-drag. Protect later moves without adding another Undo step.
+      dirty = true
+      quiet(); f(+e.target.value); refresh()
+    },
+    // Moving back to the starting value can leave a drag without a change event.
+    onchange: finish, onblur: finish,
+    onpointerup: release, onpointercancel: release, onlostpointercapture: release
+  }
+}
 Object.assign($('glow'), drag(v => put(v << 4 | table()[place(selected)] & 15)))
 Object.assign($('block'), drag(v => put(table()[place(selected)] & 240 | v)));
 ['r', 'g', 'b'].forEach((id, i) => Object.assign($(id), drag(v => edit(128 + i, v))))
@@ -954,7 +1010,7 @@ function open(bytes, name, keep) {
   if (gb) gb.free()
   gb = core({light: true}); gb.load(bytes, 1); base = null; marksWere = ''; again = false; seen.clear(); color = !!(bytes[0x143] & 0x80)
   rom = ''; for (let i = 0; i < bytes.length; i += 8192) rom += String.fromCharCode(...bytes.subarray(i, i + 8192))
-  clearKeys(); $('saved').textContent = ''
+  clearKeys(); $('saved').textContent = ''; $('copyNote').textContent = ''
   if (!keep) { edits = new Map(); splits = new Map(); past = []; dirty = false; updateUndo() }
   for (let i = 0; i < 260; i++) { gb.frame(); follow() } // past the start-up logo
   if (reducedMotion.matches) startStill()

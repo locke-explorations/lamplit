@@ -190,6 +190,199 @@ const tests = {
     return `split ${afterSplit.splitsSize} tile(s), undo kept dirty until split undone`;
   },
 
+  async 'late Copy cannot clear the changes restored by keyboard Undo'(page, assert) {
+    await page.evaluate(() => {
+      Object.defineProperty(navigator, 'clipboard', {
+        configurable: true,
+        value: {writeText: text => new Promise(resolve => {
+          window.__pendingText = text;
+          window.__finishCopy = resolve;
+        })},
+      });
+    });
+    await page.locator('#moods button[data-m="92,52,46"]').press('Enter');
+    const dusk = await page.evaluate(() => window.desk.state().text);
+    await page.locator('#moods button[data-m="255,255,255"]').press('Enter');
+    const day = await page.evaluate(() => window.desk.state().text);
+    await page.locator('#copy').press('Enter');
+    await page.locator('#undo').press('Enter');
+    assert(await page.evaluate(() => window.desk.state().dirty), 'Undo should restore unsaved changes');
+    await page.evaluate(() => window.__finishCopy());
+    await page.waitForFunction(() => document.getElementById('copy').textContent === 'Copied earlier table');
+    assert((await page.textContent('#copyNote')).includes('earlier table'), 'missing earlier table notice');
+    const after = await page.evaluate(() => {
+      const {text, dirty} = window.desk.state();
+      const close = new Event('beforeunload', {cancelable: true});
+      window.dispatchEvent(close);
+      return {sent: window.__pendingText, text, dirty, guarded: close.defaultPrevented};
+    });
+    assert(day !== dusk && after.sent === day && after.text === dusk, 'Copy and Undo should refer to different tables');
+    assert(after.dirty && after.guarded, 'late Copy cleared the unsaved changes restored by Undo');
+    return 'Copy wrote Day and Dusk still needs saving';
+  },
+
+  async 'moving the slider after Copy finishes keeps one Undo and warns before closing'(page, assert) {
+    await page.evaluate(() => {
+      Object.defineProperty(navigator, 'clipboard', {
+        configurable: true,
+        value: {writeText: text => new Promise(resolve => {
+          window.__sent = text;
+          window.__finishCopy = resolve;
+        })},
+      });
+    });
+    await page.locator('#moods button[data-m="255,255,255"]').press('Enter');
+    await page.locator('#copy').press('Enter');
+    const red = page.locator('#r');
+    await red.evaluate(el => el.scrollIntoView({block: 'center'}));
+    const box = await red.boundingBox();
+    const move = fraction => page.mouse.move(box.x + box.width * fraction, box.y + box.height / 2);
+    await move(.99);
+    await page.mouse.down();
+    await move(.22);
+    assert(await page.evaluate(() => window.desk.state().text !== window.__sent), 'drag never changed the table');
+    await move(.999);
+    assert(await red.inputValue() === '255', 'drag did not return to the original red');
+    await page.evaluate(() => window.__finishCopy());
+    await page.waitForFunction(() => !window.desk.state().dirty);
+    await move(.54);
+    await page.mouse.up();
+    const after = await page.evaluate(() => {
+      const close = new Event('beforeunload', {cancelable: true});
+      window.dispatchEvent(close);
+      const {text, dirty} = window.desk.state();
+      return {changed: text !== window.__sent, dirty, guarded: close.defaultPrevented};
+    });
+    assert(after.changed && after.dirty && after.guarded, 'further movement lost the close warning');
+    await page.locator('#undo').press('Enter');
+    assert(await page.evaluate(() => window.desk.state().text === window.__sent), 'one Undo did not restore Day');
+    return 'continued drag protected after Copy finished';
+  },
+
+  async 'Escape during a slider drag keeps one Undo step'(page, assert) {
+    await page.locator('#moods button[data-m="255,255,255"]').press('Enter');
+    const day = await page.evaluate(() => window.desk.state().text);
+    const red = page.locator('#r');
+    await red.evaluate(el => el.scrollIntoView({block: 'center'}));
+    const box = await red.boundingBox();
+    const move = fraction => page.mouse.move(box.x + box.width * fraction, box.y + box.height / 2);
+    await move(.99);
+    await page.mouse.down();
+    await move(.22);
+    const middle = await red.inputValue();
+    await page.keyboard.press('Escape');
+    assert(await page.locator('#stage:focus').count(), 'Escape did not return focus to the game');
+    await move(.54);
+    await page.mouse.up();
+    assert(middle !== '255' && await red.inputValue() !== middle, 'drag must move on both sides of Escape');
+    await page.locator('#undo').press('Enter');
+    assert(await page.evaluate(() => window.desk.state().text) === day, 'Undo stopped at the point of Escape');
+    return 'one Undo restores Day across a focus change';
+  },
+
+  async 'returning a slider to its starting value ends the Undo step'(page, assert) {
+    const red = page.locator('#r');
+    await page.locator('#moods button[data-m="255,255,255"]').press('Enter');
+    await red.evaluate(el => el.scrollIntoView({block: 'center'}));
+    const box = await red.boundingBox();
+    const move = fraction => page.mouse.move(box.x + box.width * fraction, box.y + box.height / 2);
+    await move(.99);
+    await page.mouse.down();
+    await move(.22);
+    assert(await red.inputValue() !== '255', 'first drag never moved');
+    await move(.999);
+    await page.mouse.up();
+    assert(await red.inputValue() === '255', 'first drag did not return to Day');
+
+    // Returning to 255 can end a pointer gesture without firing change.
+    await page.locator('#moods button[data-m="92,52,46"]').press('Enter');
+    const dusk = await page.evaluate(() => window.desk.state().text);
+    await red.press('ArrowRight');
+    assert(await red.inputValue() === '93', 'second edit never moved');
+    await page.locator('#undo').press('Enter');
+    assert(await page.evaluate(() => window.desk.state().text) === dusk, 'Undo skipped Dusk');
+    return 'one Undo restores Dusk after the next edit';
+  },
+
+  async 'only one clipboard write at a time, including the fallback'(page, assert) {
+    await page.evaluate(() => {
+      window.__requests = [];
+      Object.defineProperty(navigator, 'clipboard', {
+        configurable: true,
+        value: {writeText: text => new Promise((resolve, reject) => {
+          window.__requests.push({text, resolve, reject});
+        })},
+      });
+      document.execCommand = cmd => {
+        if (cmd !== 'copy') return false;
+        window.__fallback = document.querySelector('textarea').value;
+        return true;
+      };
+    });
+    const copy = page.locator('#copy');
+    await page.locator('#moods button[data-m="92,52,46"]').press('Enter');
+    const dusk = await page.evaluate(() => window.desk.state().text);
+    await copy.press('Enter');
+    await page.locator('#moods button[data-m="255,255,255"]').press('Enter');
+    const day = await page.evaluate(() => window.desk.state().text);
+    // Activate despite aria-disabled, just as a second Enter can.
+    await page.evaluate(() => {
+      document.getElementById('copy').click();
+      document.querySelector('#boxes button').click();
+    });
+    assert(await page.evaluate(() => window.__requests.length === 1), 'started overlapping writes');
+    await page.evaluate(() => window.__requests[0].reject(new Error('denied')));
+    await page.waitForFunction(() => document.getElementById('copy').textContent === 'Copied earlier table');
+    assert(await page.evaluate(() => window.__fallback) === dusk, 'fallback used different text');
+    assert(await page.evaluate(() => window.desk.state().dirty), 'late fallback cleared the Day edit');
+    await copy.press('Enter');
+    const sent = await page.evaluate(() => {
+      const request = window.__requests.at(-1);
+      request.resolve();
+      return request.text;
+    });
+    assert(sent === day && day !== dusk, 'retry did not copy Day');
+    assert(!await page.evaluate(() => window.desk.state().dirty), 'successful retry still asks to save');
+    return 'no overlapping writes, successful retry copied Day';
+  },
+
+  async 'Copy recovers from a stalled request without a late fallback'(page, assert) {
+    await page.clock.install();
+    await page.evaluate(() => {
+      window.__copies = [];
+      window.__fallbacks = 0;
+      Object.defineProperty(navigator, 'clipboard', {
+        configurable: true,
+        value: {writeText: text => new Promise((resolve, reject) => {
+          window.__copies.push({text, resolve, reject});
+        })},
+      });
+      document.execCommand = () => { window.__fallbacks++; return true; };
+    });
+    await page.locator('#moods button[data-m="92,52,46"]').press('Enter');
+    const copy = page.locator('#copy');
+    await copy.press('Enter');
+    assert(await copy.getAttribute('aria-disabled') === 'true', 'pending Copy is still available');
+    await page.clock.fastForward(30001);
+    assert(await copy.textContent() === 'Timed out', 'clipboard permission wait did not end');
+    assert((await page.textContent('#copyNote')).includes('timed out'), 'timeout was not announced');
+    assert(!await page.locator('#copy[aria-disabled], #boxes button[aria-disabled]').count(), 'Copy stayed locked');
+    assert(await page.evaluate(() => window.desk.state().dirty), 'timeout marked changes saved');
+    await page.locator('#moods button[data-m="255,255,255"]').press('Enter');
+    await copy.press('Enter');
+    await page.evaluate(() => window.__copies[1].resolve());
+    await page.evaluate(() => window.__copies[0].reject(new Error('late refusal')));
+    assert(await page.evaluate(() => window.__fallbacks === 0), 'expired request ran a fallback');
+    assert((await page.textContent('#copyNote')).includes('earlier copy'), 'missing warning about the older write');
+    assert(await page.evaluate(() => window.desk.state().dirty), 'ambiguous clipboard order marked edits saved');
+    // With both requests settled, the next Copy can safely clear the warning.
+    await copy.press('Enter');
+    await page.evaluate(() => window.__copies[2].resolve());
+    assert(await copy.textContent() === 'Copied' && !await page.textContent('#copyNote'), 'stale clipboard result');
+    assert(!await page.evaluate(() => window.desk.state().dirty), 'new Copy did not mark the current table saved');
+    return 'timeout released controls and protected edits until an unambiguous Copy';
+  },
+
   async 'rapid double-click on Copy button restores original label'(page, assert) {
     await page.evaluate(() => {
       window.__copied = [];
