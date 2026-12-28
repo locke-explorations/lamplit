@@ -43,8 +43,9 @@ But it is the whole program, 8 MB with the part that writes permanent memory, an
 
 **Steps**
 
-1. A page that only connects and reads the chip's name. It has no code that loads anything. **[The page is here](https://locke-explorations.github.io/lamplit/chromatic/usb-test.html)**, and it sends exactly what openFPGALoader sends for `--detect`, six short messages.
-   So far it has only met a pretend console ([36 cases](chromatic/test/usb_page.js)). Next: a real one on a Mac, on Windows and on Linux.
+1. The **[browser test](https://locke-explorations.github.io/lamplit/chromatic/usb-test.html)** checks the chip ID without loading the demo.
+   The [automated checks](chromatic/test/usb_page.js) use a simulated Chromatic. They compare the six messages in a complete check with what openFPGALoader sends for `--detect`.
+   We still need results from a real console on macOS, Windows and Linux.
    **This ends the plan** if Windows needs a driver by hand and a Mac doesn't work either.
 2. The temporary load, with everything the script does: check the file's SHA-256, ask about the slot first, stop at the first surprise, show the way back.
    The page must not contain a way to write permanent memory, not even a hidden one.
