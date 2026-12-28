@@ -120,6 +120,8 @@ jobs:
         run: chip/engine/test.sh
       - name: JTAG virtual-cartridge bridge and .table auto-boot co-simulation
         run: chip/vcart/test.sh
+      - name: Zero-BRAM vcart cache lint, MBC suite, and co-sim with chromatic_light
+        run: chip/vcart_cache/test.sh
 
   loader:
     name: The Chromatic script (${{ matrix.os }})
