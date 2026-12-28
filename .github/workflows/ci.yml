@@ -80,6 +80,8 @@ jobs:
         run: python3 tools/check_recordings.py
       - name: A baked scene, every picture as the maker promised
         run: node baked/check.js
+      - name: The web emulator wrapper and its safety checks
+        run: node emulator/web/test_api.js
       - name: The light in C against the chip's exact model, with memory checks
         run: |
           mkdir -p /tmp/light
