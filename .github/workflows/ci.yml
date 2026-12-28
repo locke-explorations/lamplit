@@ -46,6 +46,10 @@ jobs:
         run: node baked/test_cli.js
       - name: The music composer and its edge cases
         run: python3 music/test_composer.py
+      - name: The music builder, safe names, and GBDK lookup
+        run: python3 music/test_build.py
+      - name: The music engine assembly, drum rests, and playback simulation
+        run: python3 music/test_engine.py
 
   pages:
     name: The scene maker, player, light editor and USB page, in a browser

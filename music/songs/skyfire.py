@@ -47,7 +47,6 @@ song.drum('1', [(0x81, 0x53, 2), (0, 0x44, 2)])
 song.drum('2', [(0xA1, 0x43, 2), (0, 0x42, 2)])
 song.drum('3', [(0xB1, 0x42, 3), (0x91, 0x33, 4)])                              # 3 and 4 hit twice: a roll
 song.drum('4', [(0xD1, 0x33, 3), (0xB1, 0x32, 4)])
-song.drum('u', [(0x1C, 0x52, 14), (0, 0x44, 14), (0, 0x42, 14), (0, 0x34, 14), (0, 0x32, 14), (0, 0x24, 14), (0, 0x22, 14), (0, 0x12, 14)])
 
 # ---- the tune, over E minor D C G, then C D B E minor
 T1 = '@lead B5.3 A5.3 G5.2 E5.4 G5.4'
