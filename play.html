@@ -13,7 +13,7 @@
 <meta name="viewport" content="width=device-width">
 <noscript><style>
 body{overflow-wrap:anywhere}
-header #tools,main #stage,main #say,main #pad,main>.row{display:none}
+header #tools,header #sceneName,main #stage,main #say,main #pad,main>.row{display:none}
 /* The first two footer paragraphs describe the game controls. */
 footer>p:nth-of-type(-n+2),footer #about{display:none}
 html main{display:block;flex:none}
@@ -26,6 +26,8 @@ html,body{height:100%}
 body{margin:0;background:var(--ground);color:var(--ink);font:16px/1.5 "Avenir Next",Avenir,"Segoe UI",Nunito,system-ui,sans-serif;display:flex;flex-direction:column;overflow-x:clip}
 header{display:flex;flex-wrap:wrap;align-items:center;gap:8px 20px;padding:12px 16px}
 h1{font:700 23px/1.1 "Avenir Next",Avenir,"Segoe UI",Nunito,system-ui,sans-serif;margin:0;letter-spacing:.01em}
+#sceneName{display:none;margin:0;font:inherit;overflow-wrap:anywhere}
+#sceneName:empty{visibility:hidden}
 #tools{display:contents}
 body:fullscreen #tools{display:flex;align-items:center;gap:10px;flex:1}
 #tools > button{justify-content:center;padding-inline:.25em;min-width:4.25em}
@@ -66,9 +68,11 @@ a{color:var(--lamp)}
 #ab{display:flex;gap:12px}#ab button{width:64px;height:64px;border-radius:50%;font-size:20px}#ab button:first-child{margin-top:26px}
 #ss{justify-content:flex-end;display:flex;gap:8px;margin-top:10px}#ss button{height:44px;width:68px;font-size:15px}
 #ab{justify-content:flex-end}#pick{display:none}
+nav.compact .set{display:none}nav.compact #pick{display:block;width:100%}
+#games button,#pick,#pause,.file{scroll-margin:6px}
 @media(max-width:350px){#cross{grid-template:repeat(3,44px)/repeat(3,44px)}#ab button{width:56px;height:56px}#ss button{width:60px}}
 @media(pointer:coarse){#pad{display:flex}#stage{width:min(100%,560px)}main{align-content:start}#pad{order:1}.row{order:2}#say{order:3}}
-#leave,body:fullscreen :is(h1,nav,footer,.row,#say){display:none}
+#leave,body:fullscreen :is(h1,#sceneName,nav,footer,.row,#say){display:none}
 body:fullscreen #leave{display:inline-flex}
 body:fullscreen #tools{justify-content:space-between}
 body:fullscreen header{padding:8px 16px}
@@ -77,11 +81,12 @@ body:fullscreen #stage{min-width:0;width:min(100%,111.11cqh)}
 @media(pointer:coarse) and (min-height:501px),(pointer:coarse) and (max-width:479px){
   body:fullscreen #stage{width:min(100%,calc((100cqh - 212px)*1.1111))}
 }
-@media(max-width:700px),(pointer:coarse){header{padding:8px 16px}h1{flex:none}nav .set{display:none}nav{flex:1;margin:0}#pick{display:block;width:100%}main{padding-top:8px;gap:12px}.row .set{flex-basis:100%;justify-content:center}}
+@media(max-width:700px),(pointer:coarse){header{padding:8px 16px}h1{flex:none}nav{flex:1;margin:0}main{padding-top:8px;gap:12px}.row .set{flex-basis:100%;justify-content:center}}
 @media(pointer:coarse) and (max-height:500px) and (min-width:480px){main{grid-template-columns:164px minmax(0,1fr) 164px;align-items:center;padding:8px 16px}#pad{display:contents}#cross{grid-area:1/1}#stage{grid-area:1/2;min-width:0;width:min(100%,calc((100vh - 16px)*1.1111))}#right{grid-area:1/3}.row,#say{grid-column:1/-1}}
 @media(max-width:700px),(pointer:coarse){
   header{flex-wrap:wrap;gap:10px}
   h1 span{display:none}
+  #sceneName{display:block;flex-basis:100%;min-height:1.5em}
   #tools{display:flex;align-items:center;gap:10px;flex:1 0 min(100%,13em)}
   nav{flex-basis:8em}
   #cross{flex-shrink:0}
@@ -100,6 +105,7 @@ body:fullscreen #stage{min-width:0;width:min(100%,111.11cqh)}
     <button id="pause" disabled>Play</button>
     <button id="leave" aria-label="Exit full screen">Exit</button>
   </div>
+  <h2 id="sceneName"></h2>
 </header>
 <main>
   <noscript>Playing needs JavaScript. You can still <a href="https://github.com/locke-explorations/lamplit/blob/main/scenes/README.md">read about the scenes</a>.</noscript>
@@ -128,7 +134,7 @@ body:fullscreen #stage{min-width:0;width:min(100%,111.11cqh)}
   <p id="about"></p>
   <p>The <b>ordinary cartridges</b> run without a lighting add-on. Several use colors calculated in advance. An earlier version of the plain sunset ran on an unmodified Chromatic. We haven't confirmed these scenes on a Nintendo Game Boy Color.</p>
   <p>With <b>the light part</b>, the emulator works out light while you play. On one Chromatic, a custom chip design ran a demo built into it, with the cartridge slot empty. <a href="https://github.com/locke-explorations/lamplit/blob/main/TESTED.md">See what was tested</a>. Your own files stay in this browser.</p>
-  <p><a href="maker.html">Make your own scene</a>, or see <a href="https://github.com/locke-explorations/lamplit">the whole project</a>: free, open source, and made with AI (Anthropic's Claude).</p>
+  <p><a href="maker.html">Make your own scene</a>, <a href="kit/editor.html">open the light editor</a>, or see <a href="https://github.com/locke-explorations/lamplit">the whole project</a>: free, open source, and made with AI (Anthropic's Claude).</p>
   <p>Built on <a href="https://github.com/LIJI32/SameBoy">SameBoy</a> 1.0.5 by Lior Halphon (Expat license). Not made by or connected to ModRetro or Nintendo.</p>
 </footer>
 <div id="drop">Drop a .gbc game, a .table, or both</div>
@@ -317,17 +323,47 @@ const menu = baked => GAMES.map((g, i) => !g.baked == !baked ? `<option value="$
 nav.insertAdjacentHTML('beforeend', `<select id="pick" aria-label="Scenes"><option value="" disabled hidden selected>Choose a scene</option><optgroup label="Ordinary cartridges">${menu(true)}</optgroup><optgroup label="With the light part">${menu(false)}</optgroup><option value="own" hidden>Your game</option></select>`)
 $('pick').onchange = e => { const v = e.target.value.trim(), i = v ? Number(v) : NaN; if (Number.isInteger(i) && GAMES[i]) choose(i) }
 const small = matchMedia('(max-width:700px),(pointer:coarse)')
+let menuOrigin
+$('pick').onblur = $('pick').oninput = () => { menuOrigin = null }
+// Only repeat a key that began on this control. A held arrow can change the
+// menu selection, and Enter or Space can restart a scene when buttons return.
+const menuKeys = new Set()
+nav.addEventListener('focusin', () => menuKeys.clear())
+nav.addEventListener('keydown', e => {
+  if (!e.repeat) { menuKeys.add(e.code); return }
+  if (menuKeys.has(e.code)) return
+  const choosing = e.target === $('pick') && e.key !== 'Tab' && !e.ctrlKey && !e.metaKey && !e.altKey
+  if (choosing || e.key === 'Enter' || e.key === ' ') e.preventDefault()
+})
+function refocus(control) {
+  control.focus({preventScroll:true})
+  // The file input itself is only one pixel wide. Show its label.
+  const visible = control.closest('label') || control
+  visible.scrollIntoView({block:'nearest', inline:'nearest'})
+}
 function placePlay() {
   const next = small.matches || document.fullscreenElement ? $('leave') : $('sound')
   const play = $('pause')
   if (play.nextElementSibling == next) return
   const focused = document.activeElement == play
   next.before(play)
-  if (focused) play.focus({preventScroll:true})
+  if (focused) refocus(play)
 }
 function place() {
-  small.matches ? document.querySelector('main .row').append($('yours')) : $('pick').before($('yours'))
+  // Remember focus before hiding the old controls. A CSS breakpoint alone can blur them first.
+  const active = document.activeElement, yours = $('yours'), pick = $('pick')
+  const origin = menuOrigin
+  small.matches ? document.querySelector('main .row').append(yours) : pick.before(yours)
+  nav.classList.toggle('compact', small.matches)
   placePlay()
+  if (yours.contains(active)) refocus(active)
+  else if (small.matches && active?.matches('#games button')) {
+    menuOrigin = {button: active, value: pick.value}
+    refocus(pick)
+  } else if (!small.matches && active === pick) {
+    const scene = $('g-' + pick.value) || (pick.value === 'own' ? $('file') : nav.querySelector('button'))
+    refocus(origin?.value === pick.value ? origin.button : scene)
+  }
 }
 small.onchange = place; place()
 const unpack = async text => new Uint8Array(await new Response(new Blob([bytes(text)]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer())
@@ -381,6 +417,13 @@ function waitForScene(i) {
 async function open(i) {
   dismiss?.()
   const g = GAMES[i], n = asked = ++choices
+  function failed(reason) {
+    if (n != asked) return
+    // Keep the requested link for reload. Retry needs a fresh script and a new change event.
+    delete parts[g.id]
+    syncPicker()
+    say(`${g.name} ${reason}. Pick it again to retry or choose another scene.`)
+  }
   if (!g.rom && !parts[g.id]) {
     waitForScene(i)
     try {
@@ -388,19 +431,20 @@ async function open(i) {
       if (n != asked) return
       if (!parts[g.id]) throw new Error('Scene did not register')
     } catch {
-      if (n == asked) {
-        syncPicker() // Keep the requested link for reload, but allow the same choice to fire change again.
-        say(`${g.name} didn’t arrive. Pick it again to retry or choose another scene.`)
-      }
-      return
+      return failed('didn’t arrive')
     } finally { if (n == asked) dismiss?.() }
   }
-  const {rom, table, state} = g.rom ? g : parts[g.id]
+  let next
   decoding = n
   try {
+    const {rom, table, state} = g.rom ? g : parts[g.id]
     const data = await unpack(rom)
-    if (n == asked) start({...g, rom: data, table: table && bytes(table), state: state && bytes(state)})
+    if (n != asked) return
+    next = {...g, rom: data, table: table && bytes(table), state: state && bytes(state)}
+  } catch {
+    return failed('couldn’t be read')
   } finally { if (n == decoding) decoding = null }
+  start(next)
 }
 /* every scene has its own address, such as play.html#turning-island, to link to it */
 const find = id => GAMES.findIndex(g => g.id == id), named = () => { const i = find(location.hash.slice(1)); return i < 0 ? find('lakeside-night') : i } // without a name: one of the small ones inside this file
@@ -448,6 +492,8 @@ function start(g) {
   if (g.state) for (const gb of [lit, plain]) gb.loadState(g.state)
   GAMES.forEach((o, i) => $('g-' + i).setAttribute('aria-pressed', o.name == g.name && !g.own))
   $('own').setAttribute('aria-pressed', !!g.own); syncPicker()
+  // Long names can clip in the native menu. Keep the current title until the next scene loads.
+  $('sceneName').textContent = g.own ? 'Your game' : g.name
   $('about').innerHTML = ''
   if (g.own) $('about').textContent = g.name; else $('about').innerHTML = g.about
   since = 0; due = 0; before = after = null; soundAt = 0
