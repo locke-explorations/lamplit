@@ -37,8 +37,14 @@ let requests = 0, choices = 0;
 // Reference search. Scan right and down, merge sets by enumeration and
 // try every channel value instead of rounding a mean.
 function check(input) {
-  const {width, frames, base, transitions, corners, locks} = input;
-  const height = frames[0].length / width, seen = Array(32).fill(0), edges = [];
+  const {width, base, transitions, corners, locks, bands} = input;
+  const frames = bands ? input.frames.map(p => p.map((s, i) => {
+    for (let k = bands.length - 1; k >= 0; k--) {
+      if (i >= bands[k].y * width) return bands[k].words[s];
+    }
+    throw Error('unmapped slot');
+  })) : input.frames;
+  const height = frames[0].length / width, seen = Array(base.length).fill(0), edges = [];
   function add(l, r, kind) {
     if (base[l] === base[r] && l !== r) edges.push([l, r, kind]);
   }
@@ -56,7 +62,7 @@ function check(input) {
   for (const [f, g] of transitions) {
     for (let i = 0; i < width * height; i++) add(frames[g][i], frames[f][i], 'time');
   }
-  const groups = seq(32, i => [i]);
+  const groups = seq(base.length, i => [i]);
   for (const [x, y] of edges) {
     const a = groups.findIndex(g => g.includes(x)), b = groups.findIndex(g => g.includes(y));
     if (a !== b) groups[a].push(...groups.splice(b, 1)[0]);
@@ -71,15 +77,25 @@ function check(input) {
   model.usage.fill(22);
 
   for (let i = 0; i < 4; i++) {
-    const words = seq(32, () => roll(32768)), report = model.inspect(words);
+    const words = seq(base.length, () => roll(32768)), report = model.inspect(words);
     const lost = {across: 0, down: 0, corner: 0, time: 0};
     for (const [a, b, kind] of edges) if (words[a] !== words[b]) lost[kind]++;
     assert.deepEqual(report.counts, lost);
     assert.deepEqual(report.moved, locks.filter(j => words[j] !== base[j]));
-    const weights = i ? seq(32, () => roll(50)) : seen;
+    const weights = i ? seq(base.length, () => roll(50)) : seen;
     const fit = i ? model.fit(words, weights) : model.fit(words);
     assert(model.inspect(fit).ok);
     assert.deepEqual(model.fit(fit, weights), fit);
+    const edits = model.corrections(words, weights);
+    const patched = words.slice();
+    for (const {word, before, after} of edits) {
+      assert(seen[word] || locks.includes(word));
+      assert.equal(patched[word], before);
+      assert.notEqual(after, before);
+      patched[word] = after;
+    }
+    assert(model.inspect(patched).ok);
+    assert.deepEqual(patched, fit.map((v, j) => seen[j] || locks.includes(j) ? v : words[j]));
     for (const g of groups) {
       if (g.some(j => locks.includes(j)) || g.every(j => !weights[j])) {
         for (const j of g) assert.equal(fit[j], base[j]);
@@ -123,4 +139,58 @@ proposed[1] = 31;
 pair.inspect(proposed).conflicts[0].first.across[1] = 99;
 assert.equal(pair.inspect(proposed).conflicts[0].first.across[1], 1);
 assert.equal(pair.fit(proposed)[1], 16);
-console.log({requests, choices});
+const single = {requests, choices};
+
+// A wall straddles the upload. Slot 3 is reused for a fresh word. Slot 5
+// keeps its old word. Word 9 only appears above the split. Word 31 belongs
+// to an unrelated picture and should be left alone by the sparse edit.
+const upper = seq(32, i => i), lower = upper.slice();
+lower[3] = 32;
+const bands = [{y: 0, words: upper}, {y: 1, words: lower}];
+const wall = seq(33, i => 200 + i);
+wall[3] = wall[5] = wall[32] = 4;
+const across = {base: wall, bands, width: 3, transitions: [],
+  frames: [Uint8Array.of(9, 3, 5, 5, 3, 5)]};
+const paint = joins(across);
+const dusk = wall.slice();
+dusk[9] = 12;
+dusk[31] = 22;
+dusk[32] = 14;
+assert.deepEqual(paint.inspect(dusk).counts, {across: 2, down: 1, corner: 0, time: 0});
+assert.deepEqual(paint.usage.slice(31), [0, 1]);
+assert.equal(paint.usage[5], 3);
+assert.equal(paint.fit(dusk)[9], 12);
+assert.deepEqual(paint.corrections(dusk), [3, 5, 32].map(word => ({word, before: dusk[word], after: 6})));
+assert.deepEqual(joins({...across, locks: [31, 32]}).corrections(dusk), [
+  {word: 31, before: 22, after: wall[31]}, {word: 32, before: 14, after: 4}
+]);
+assert.deepEqual(joins({...across, base: seq(33, i => i)}).inspect(dusk).conflicts, []);
+for (const bad of [[], null, [bands[1]], [bands[0], bands[0]], [...bands, {y: 2, words: lower}],
+  [bands[0], {y: 0.5, words: lower}], [bands[0], {y: -1, words: lower}],
+  ...[upper.slice(1), new Array(32), ...[-1, 33, 2.5].map(i => [...upper.slice(1), i])]
+    .map(words => [{y: 0, words}])]) {
+  assert.throws(() => joins({...across, bands: bad}));
+}
+assert.throws(() => joins({...across, base: Array(257).fill(0)}));
+assert.throws(() => joins({...across, frames: [Uint8Array.of(3, 5, 6, 32, 3, 5)]}));
+
+for (let i = 0; i < 96; i++) {
+  const n = 1 + roll(5), width = 1 + roll(10), height = 3 + roll(9), size = 1 + roll(84);
+  const slots = seq(n, () => Uint8Array.from(seq(width * height, () => roll(32))));
+  const strips = [0, 1, height - 1].map(y => ({y, words: seq(32, () => roll(size))}));
+  check({width, bands: strips, frames: slots, base: seq(size, () => roll(1 + i % 15)),
+    transitions: seq(n - 1, j => [j, j + 1]), locks: seq(size, j => j).filter(() => !roll(12)),
+    corners: !!(i % 2)});
+}
+
+// One connected class at the upper weight limit. At half a unit on
+// the red channel the last vote must still distinguish below from above.
+const ladder = seq(8, y => ({y, words: seq(32, i => y * 32 + i)}));
+const ramp = joins({width: 32, bands: ladder, transitions: [], base: Array(256).fill(0),
+  frames: [Uint8Array.from(seq(256, i => i % 32))]});
+const almost = seq(256, i => i < 128 ? 32767 : 32766);
+const heavy = Array(256).fill(2 ** 40 - 1);
+assert.deepEqual(ramp.fit(almost, heavy), Array(256).fill(32767));
+heavy[0]--;
+assert.deepEqual(ramp.fit(almost, heavy), Array(256).fill(32766));
+console.log({single, combined: {requests, choices}});

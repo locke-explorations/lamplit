@@ -33,7 +33,7 @@ console.log(m.inspect(fixed).ok, fixed[13] === dusk[13]); // true true
 
 ## Give the tool real joins
 
-1. Take a region with one stable source palette. Resolve the tile map, bank,
+1. For a single palette table, resolve the tile map, bank,
    flips and attributes for every pose. Store each visible background pixel
    as **4 × palette number + pen**, from 0 to 31. Use equal-sized row-major
    Uint8Arrays. A screenshot alone cannot recover which ink was used.
@@ -56,6 +56,49 @@ console.log(m.inspect(fixed).ok, fixed[13] === dusk[13]); // true true
 
 Check the result with the actual player. Review new color collisions, detail
 and contrast separately. A missing pose can hide a join, and intentional
-motion can put unrelated objects at the same coordinate. Split a picture at
-raster palette changes and review those boundaries separately. The helper
+motion can put unrelated objects at the same coordinate. The helper
 neither schedules palette transfers nor estimates scanline timing.
+
+## When an upload changes a slot partway down the picture
+
+A wall crosses two rows that use different words for the same hardware slot.
+Checking the two halves separately misses this edge. Conversely, a color
+shared by sky and ground needs a single answer. Supply a map for each band.
+
+```js
+const { joins } = require('./index.js');
+const words = Array.from({length: 33}, (_, i) => 100 + i);
+words[32] = words[3];                   // wall originally one shade
+const top = Array.from({length: 32}, (_, i) => i);
+const bottom = top.slice();
+bottom[3] = 32;                         // other slots still share their words
+const m = joins({
+  base: words, width: 2, frames: [Uint8Array.of(3, 3, 3, 3)], transitions: [],
+  bands: [{y: 0, words: top}, {y: 1, words: bottom}]
+});
+const evening = words.slice();
+evening[32] = 80;
+evening[7] = 900;                       // used in a different picture
+console.log(m.inspect(evening).counts.down); // 2
+const weights = m.usage.slice();
+weights[32] = 0;                        // prefer the upper wall's evening color
+for (const change of m.corrections(evening, weights)) {
+  evening[change.word] = change.after;
+}
+console.log(m.inspect(evening).ok, evening[7]); // true 900
+```
+
+With `bands`, pass 1 to 256 RGB555 words. Each map has exactly 32 word indices
+in hardware slot order. Start at row zero and list changes in increasing row
+order. A map applies from that row through the row before the next change.
+The maps must apply to every pose. Supply the first row that actually uses the
+new word. Staggered uploads can require several maps.
+
+Frames still contain slots 0 to 31. Locks, weights, reported edges and
+edits now refer to the underlying **word indices**. A lock keeps the source
+color. A zero weight gives other members of a joined group the deciding vote.
+With either input format, `corrections(target, weights)` returns only the
+changed words used here or explicitly locked, in word order. Use these edits
+when other pictures share the table. A complete `fit` keeps the original
+source values of zero-weight groups, even outside the visible area.
+Always check every other use of a changed word.
