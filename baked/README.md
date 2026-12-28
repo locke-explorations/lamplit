@@ -87,7 +87,54 @@ It needs `--half` left out, `--gbdk` cannot make it yet, and the ground can't ru
 node make.js day1.png day2.png day3.png out --time 12
 ```
 
-`--time 12` shows each for 12 refreshes (60 are a second). Without it, A and B turn the pages. `--half` needs half the processor time and half the space, and looks a little rougher.
+`--time 12` shows each for 12 refreshes (60 are a second). Without it, A and B turn the pages. `--half` needs half the processor time and half the space, and looks a little rougher. `--report-space` (alias `--table-space`) runs `baked/table-space` after baking and prints exact raw vs deduplicated tile/look byte counts and savings.
+
+### Time-of-day curves and dappled sunlight
+
+To animate sky gradients, lamps, and patterned sunlight on independent clocks straight into a `.gbc` cartridge, add `"curves"` to `scene.json` (using [`light-curves`](light-curves/) and optionally [`sun-cast`](sun-cast/)). It accepts `2` to `85` frames and works with `--time N`, `--half`, `--lake`, `--gbdk`, `--gbstudio`, and `--report-space`:
+
+```json
+{
+  "name": "SUNCURVE",
+  "art": "art.png",
+  "haze": 0.02,
+  "curves": {
+    "frames": 8,
+    "ambient": [
+      { "y": 0, "keys": [[0, "#78a8ea"], [3, "#ff8b54"], [7, "#191b43"]] },
+      { "y": 72, "keys": [[0, "#ffe6ce"], [3, "#fd9472"], [7, "#4c4a87"]] },
+      { "y": 143, "keys": [[0, "#b5c8c8"], [3, "#73587c"], [7, "#242443"]] }
+    ],
+    "lamps": [
+      [[0, 1], [3, 0.7], [5, 0]],
+      [[2, 0], [5, 1]]
+    ]
+  },
+  "lamps": [
+    {
+      "name": "sun",
+      "color": "#ffe5ac",
+      "power": 0.4,
+      "sunCast": {
+        "pattern": ["...#....", "..###...", ".##.##..", "###.#..#", "..##.##.", "..#....."],
+        "camera": { "height": 1.8, "focal": 96, "repeat": 3.4, "poses": 16 },
+        "placement": { "left": -0.4, "span": 1.25, "depth": 1.4, "position": 0.65, "skew": 0.175, "rake": -0.044, "penumbra": 0.05 },
+        "horizon": 72,
+        "samples": 2,
+        "pose": 0,
+        "poseStep": 1
+      }
+    },
+    { "name": "window", "color": "#ffb04a", "power": 0.85, "spots": [{ "x": 115, "y": 55, "r": 4 }] }
+  ]
+}
+```
+
+```sh
+node make.js scene.json out --time 6 --report-space
+```
+
+You can also put `"curve": [[0, 0], [4, 1]]` directly on individual lamps instead of `"curves.lamps"` (do not use both in the same file). A lamp with `"sunCast"` may omit `"spots"` and optionally set `"ground": "mask.png"` to limit dappled light to ground pixels.
 
 ## Put it in your own game
 
