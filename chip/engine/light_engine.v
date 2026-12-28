@@ -337,7 +337,7 @@ module chromatic_light #(parameter [22:0] BASE=23'h400000)(
   output wire m_req, output wire m_rnw, output wire [22:0] m_addr, output wire [10:0] m_len, output wire [15:0] m_din,
   input  wire m_wnext, input wire m_done, input wire m_dvalid, input wire [15:0] m_dout);
   wire cap_req,row_req,row_we,row_ack; wire [6:0] cap_row,row_num; wire [7:0] cap_ra,row_wa; wire [15:0] cap_rd,row_wd;
-  light_core #(BASE) core(.clk(clk),.rst(rst),.fstart(fstart),.enable(on),.cap_req(cap_req),.cap_row(cap_row),.cap_ra(cap_ra),.cap_rd(cap_rd),.row_req(row_req),.row_num(row_num),.row_we(row_we),.row_wa(row_wa),.row_wd(row_wd),.row_ack(row_ack),.busy(busy),
+  light_core #(.BASE(BASE)) core(.clk(clk),.rst(rst),.fstart(fstart),.enable(on),.cap_req(cap_req),.cap_row(cap_row),.cap_ra(cap_ra),.cap_rd(cap_rd),.row_req(row_req),.row_num(row_num),.row_we(row_we),.row_wa(row_wa),.row_wd(row_wd),.row_ack(row_ack),.busy(busy),
     .m_req(m_req),.m_rnw(m_rnw),.m_addr(m_addr),.m_len(m_len),.m_din(m_din),.m_wnext(m_wnext),.m_done(m_done),.m_dvalid(m_dvalid),.m_dout(m_dout));
   light_pixel pix(.clk(clk),.rst(rst),.reg_we(reg_we),.reg_a(reg_a),.reg_d(reg_d),.on(on),.fstart(fstart),.px_valid(px_valid),.px_c(px_c),.px_tag(px_tag),.out_valid(out_valid),.out_rgb(out_rgb),
     .cap_req(cap_req),.cap_row(cap_row),.cap_ra(cap_ra),.cap_rd(cap_rd),.row_req(row_req),.row_num(row_num),.row_we(row_we),.row_wa(row_wa),.row_wd(row_wd),.row_ack(row_ack));

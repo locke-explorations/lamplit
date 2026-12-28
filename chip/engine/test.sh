@@ -29,6 +29,9 @@ env POISON=1 ./obj/engine/Vchromatic_light frames.bin
 build obj/nodsp --build-jobs 4 --x-assign fast -DLT_NO_DSP -CFLAGS "-O2 -I$here" light_engine.v light_checks.sv "$here/tb.cpp" --top-module chromatic_light -Mdir obj/nodsp
 ./obj/nodsp/Vchromatic_light frames.bin 0 4
 
+build obj/base20 --build-jobs 4 --x-assign fast -GBASE="23'h200000" -CFLAGS "-O2 -I$here -DLIGHT_BASE=0x200000u" light_engine.v light_checks.sv dsp_model.v "$here/tb.cpp" --top-module chromatic_light -Mdir obj/base20
+./obj/base20/Vchromatic_light frames.bin 0 4
+
 tap() { build "obj/$1" --build-jobs 4 --x-assign unique --x-initial unique "$2" tap_stub.v "$here/tap_test.cpp" --top-module light_tap -Mdir "obj/$1"; }
 tap tap light_tap.v; ./obj/tap/Vlight_tap
 
