@@ -108,11 +108,11 @@ function optimize(frames, pairs) {
   }
   const plans = [];
   for (let delta = lo; delta <= hi; delta++)
-    plans.push({delta, tiles: new Map(pairs.map(p => [p, move(p, delta)])),
+    plans.push({delta, tiles: new Map(pairs.map(p => [p, delta === 0 ? p : move(p, delta)])),
       recovered: 0, peak: 0, excess: 0, missing: 0});
 
   function adjust(frame, plan) {
-    return frame.map(p => plan.tiles.has(p.data)
+    return frame.map(p => plan.delta !== 0 && plan.tiles.has(p.data)
       ? {...p, data: plan.tiles.get(p.data), y: p.y + (p.yflip ? -plan.delta : plan.delta)}
       : p);
   }

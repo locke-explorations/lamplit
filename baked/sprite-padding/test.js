@@ -74,7 +74,12 @@ const one = new Uint8Array(32);
 one[1] = 1;
 const veto = [...crowd(29), a[9], {x: 8, y: 14, data: one, yflip: true}];
 assert.equal(compare(veto, [...crowd(29), best.frames[0][9], veto[10]]).lost, 1);
-assert.equal(optimize([a, veto], [mote]).delta, 0);
+const unchanged = optimize([a, veto], [mote]);
+assert.equal(unchanged.delta, 0);
+// A later pass on a subset of poses can still match the original target.
+assert.equal(unchanged.frames[0][9], a[9]);
+assert.equal(unchanged.pairs[0], mote);
+assert.equal(optimize([unchanged.frames[0]], [mote]).recovered, 8);
 for (const y of [-16, 144, 239]) {
   const off = [{x: 12, y, data: mote, yflip: y === 239}];
   assert.equal(select(off).peak, 0);
