@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Copyright (C) 2026 locke-explorations
 //
-// Baseline empty top module for GW5A-LV25MG121NES (GW5A-25A) with ZERO
+// Baseline empty top module for GW5A-EV25UG256CC1/I0 (GW5A-25A, UBGA256C) with ZERO
 // external I/O pins and NO GW_JTAG instance.
 //
 // Build in Gowin EDA with the exact same device, package, and bitstream

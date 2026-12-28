@@ -2,7 +2,7 @@
 // Copyright (C) 2026 locke-explorations
 //
 // Minimal synthesizable GW_JTAG USER1 (0x42) / USER2 (0x43) loopback design
-// for GW5A-LV25MG121NES (GW5A-25A).
+// for GW5A-EV25UG256CC1/I0 (GW5A-25A, UBGA256C).
 //
 // Drives ZERO external I/O pins so it is safe to load into volatile SRAM on a
 // Chromatic board with an empty cartridge slot. Power-cycling reverts cleanly.

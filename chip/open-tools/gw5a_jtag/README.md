@@ -1,6 +1,6 @@
 # GW5A-25A `GW_JTAG` Discovery & Apicula Patching Toolkit
 
-Self-contained kit for discovering the `GW5A-25A` (`GW5A-LV25MG121NES`)
+Self-contained kit for discovering the `GW5A-25A` (`GW5A-EV25UG256CC1/I0` (UBGA256C))
 `GW_JTAG` tile, wires, and fuse bits so `USER1 (0x42)` / `USER2 (0x43)` work in
 `nextpnr-himbaechel` + `gowin_pack`.
 
@@ -32,7 +32,7 @@ python3 chip/open-tools/gw5a_jtag/probe_gw5a_jtag.py inspect-chipdb \
   --json gw5a_chipdb_jtag.json
 ```
 
-In Gowin EDA, create two projects targeting `GW5A-LV25MG121NES` with the exact
+In Gowin EDA, create two projects targeting `GW5A-EV25UG256CC1/I0` (UBGA256C) with the exact
 same bitstream options and **no pin constraints** (zero external I/O pins):
 
 1. `gw_jtag_empty.v` (top: `gw_jtag_empty`) -> `gw_jtag_empty.fs`
