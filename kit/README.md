@@ -129,16 +129,20 @@ itself ignores that bit. "Only this" in the editor uses it, so a lamp can shine 
 
 | | GBDK | RGBDS |
 |---|---|---|
-| Is the light part there? | `light_found()` | `call LightFound`, nz if so |
+| Is the light part there (format 1)? | `light_found()` | `call LightFound`, nz if so |
+| Load a 68-byte one-set table (`$80`-`$C3`) | `light_set_one(table68);` | `ld hl, table68`, `call LightSetOne` |
 | Change the mark of background palette 2, color 1 | `light_mark(LIGHT_BKG(2, 1), LIGHT_GLOW(8));` | `ld b, LIGHT_BG + 2*4 + 1`, `ld c, LIGHT_GLOW*8`, `call LightMark` |
 | The same in the second set | `LIGHT_BKG(2, 1) + LIGHT_SECOND_MARKS` | `LIGHT_BG + LIGHT_SECOND_MARKS + 2*4 + 1` |
 | Sprite palette 2, color 1 | `LIGHT_SPRITE(2, 1)` | `LIGHT_OBJ + 2*4 + 1` |
 | Light everywhere: red, green, blue | `light_ambient(9, 12, 26);` | `b`, `c`, `d`, then `call LightAmbient` |
-| Stop all of it, so the picture looks as on an ordinary console, and start again | `light_off();` `light_on();` | `call LightOff`, `call LightOn` |
+| Set control byte (`$C3`) directly | `light_control(LIGHT_OFF_TWO);` | `ld a, LIGHT_OFF_TWO`, `call LightControl` |
+| Stop all of it (`$00`), and start two-set again (`$03`) | `light_off();` `light_on();` | `call LightOff`, `call LightOn` |
 
+- **Ordinary consoles and newer formats:** `light_found()` / `LightFound` checks `$FF78 == $4C` and, only on a match, `$FF79 == $01`. Every kit call checks this first and makes zero writes to `$FF78` or `$FF79` otherwise.
+- **Pause and resume without changing sets:** `light_off()` / `LightOff` writes `$00` (clearing bit 1) and `light_on()` / `LightOn` writes `$03` (`LIGHT_ON`). For a two-set scene, pause with `light_control(LIGHT_OFF_TWO)` (`$02`) and resume with `light_control(LIGHT_ON_TWO)` (`$03`) so bit 1 stays set across the transition. For a one-set scene, use `LIGHT_OFF_ONE` (`$00`) and `LIGHT_ON_ONE` (`$01`).
 - **Switch one lamp off and on:** click the lamp in the editor. Its last box has the lines, with the right palette and color.
   They take the brightness from your table, so there is only one place to change it.
-- **Another room:** save a table for each, under its own name, and call `light_set` or `LightSet` when the room starts.
+- **Another room:** save a table for each, under its own name, and call `light_set` or `LightSet` (or `light_set_one` / `LightSetOne` for 68-byte tables) when the room starts.
 - **Day to night:** draw your colors as they look by day. `255, 255, 255` is full day and `9, 12, 26` a moonlit night. Change it a little each picture to fade.
 - **Night on ordinary consoles:** they show your day colors. If you want night there too, press "Save night colors" in the editor, under "Other files", and load those palettes when `light_found()` says no.
 - **Best moment to change marks:** right after VBlank starts. It works at any time, but halfway down the screen it can show for one picture.
