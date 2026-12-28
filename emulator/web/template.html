@@ -137,7 +137,7 @@ body:fullscreen #stage{min-width:0;width:min(100%,111.11cqh)}
   <p><a href="maker.html">Make your own scene</a>, <a href="kit/editor.html">open the light editor</a>, or see <a href="https://github.com/locke-explorations/lamplit">the whole project</a>: free, open source, and made with AI (Anthropic's Claude).</p>
   <p>Built on <a href="https://github.com/LIJI32/SameBoy">SameBoy</a> 1.0.5 by Lior Halphon (Expat license). Not made by or connected to ModRetro or Nintendo.</p>
 </footer>
-<div id="drop">Drop a .gbc game, a .table, or both</div>
+<div id="drop">Drop a .gbc game, a .table, or a .lamplit bundle</div>
 <script>/*LIGHTCORE*/</script>
 <script>/*GAMES*/</script>
 <script>
@@ -150,7 +150,7 @@ let core, lit, plain, game, held = 0, touched = 0, paused = false, view = 'both'
 /* ---- games */
 const nav = $('games')
 const buttons = baked => GAMES.map((g, i) => !g.baked == !baked ? `<button id="g-${i}" aria-pressed="false">${g.name}</button>` : '').join('')
-nav.innerHTML = '<span class="set"><b>Ordinary cartridges</b>' + buttons(true) + '</span><span class="set"><b>With the light part</b>' + buttons(false) + '</span><span class="set" id="yours"><b>Yours</b><a class="file" href="maker.html">Make a scene</a><label class="file" id="own">Open a game<input type="file" id="file" multiple accept=".gb,.gbc,.table"></label></span>'
+nav.innerHTML = '<span class="set"><b>Ordinary cartridges</b>' + buttons(true) + '</span><span class="set"><b>With the light part</b>' + buttons(false) + '</span><span class="set" id="yours"><b>Yours</b><a class="file" href="maker.html">Make a scene</a><label class="file" id="own">Open a game<input type="file" id="file" multiple accept=".gb,.gbc,.cgb,.table,.lamplit"></label></span>'
 const menu = baked => GAMES.map((g, i) => !g.baked == !baked ? `<option value="${i}">${g.name}</option>` : '').join('') // on a small screen the buttons become one menu
 nav.insertAdjacentHTML('beforeend', `<select id="pick" aria-label="Scenes"><option value="" disabled hidden selected>Choose a scene</option><optgroup label="Ordinary cartridges">${menu(true)}</optgroup><optgroup label="With the light part">${menu(false)}</optgroup><option value="own" hidden>Your game</option></select>`)
 $('pick').onchange = e => { const v = e.target.value.trim(), i = v ? Number(v) : NaN; if (Number.isInteger(i) && GAMES[i]) choose(i) }
@@ -335,8 +335,92 @@ function start(g) {
 }
 const say = text => { $('message').textContent = text + (text && $('pending').textContent ? ' ' : '') }
 
+const MAX_BUNDLE_SIZE = 16 * 1024 * 1024
+const GB_LOGO = 'ceed6666cc0d000b03730083000c000d0008111f8889000edccc6ee6ddddd999bbbb67636e0eecccdddc999fbbb9333e'
+const SHA256_RE = /^[0-9a-f]{64}$/
+const BASE64_RE = /^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/
+
+function decodeBase64Strict(text) {
+  if (typeof text !== 'string' || !text.length || !BASE64_RE.test(text)) return null
+  let bin
+  try { bin = atob(text) } catch { return null }
+  const out = new Uint8Array(bin.length)
+  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i)
+  if (text.endsWith('=')) {
+    const last = text.slice(-4), tail = out.subarray(out.length - (last[2] === '=' ? 1 : 2))
+    if (btoa(String.fromCharCode(...tail)) !== last) return null
+  }
+  return out
+}
+async function sha256Hex(data) {
+  if (!globalThis.crypto?.subtle?.digest) throw new Error('this browser cannot verify SHA-256 checksums.')
+  const digest = await globalThis.crypto.subtle.digest('SHA-256', data)
+  return [...new Uint8Array(digest)].map(b => b.toString(16).padStart(2, '0')).join('')
+}
+function validRomHeader(rom) {
+  if (!rom || rom.length < 0x8000 || rom.length > 0x800000) return false
+  for (let i = 0; i < 48; i++) {
+    if (rom[0x104 + i].toString(16).padStart(2, '0') !== GB_LOGO.slice(i * 2, i * 2 + 2)) return false
+  }
+  let sum = 0
+  for (let i = 0x134; i < 0x14d; i++) sum = (sum - rom[i] - 1) & 0xff
+  return sum === rom[0x14d]
+}
+function expandTable(b) {
+  if (b.length === 132) return b
+  const full = new Uint8Array(132)
+  full.set(b, 64)
+  return full
+}
+async function parseBundle(text, fileName) {
+  let obj
+  try { obj = JSON.parse(text) } catch { throw new Error('couldn’t parse JSON.') }
+  if (!obj || typeof obj !== 'object' || Array.isArray(obj)) throw new Error('expected a JSON object.')
+  if (obj.format !== 'lamplit-bundle' || obj.version !== 1) throw new Error('unsupported format or version.')
+  if (obj.name !== undefined && typeof obj.name !== 'string') throw new Error('name must be a string.')
+  if (obj.title !== undefined && typeof obj.title !== 'string') throw new Error('title must be a string.')
+  if (obj.cgb !== undefined && (!Number.isInteger(obj.cgb) || obj.cgb < 0 || obj.cgb > 255)) throw new Error('cgb flag must be a byte (0–255).')
+  const rom = decodeBase64Strict(obj.rom)
+  if (!rom) throw new Error('ROM is not valid canonical base64.')
+  if (rom.length < 0x8000 || rom.length > 0x800000) throw new Error('ROM size must be between 32 KB and 8 MB.')
+  if (!Number.isInteger(obj.romSize) || obj.romSize !== rom.length) throw new Error('ROM size does not match metadata.')
+  if (!validRomHeader(rom)) throw new Error('ROM does not have a valid Game Boy header.')
+  if (obj.cgb !== undefined && obj.cgb !== rom[0x143]) throw new Error('CGB flag does not match ROM header.')
+  if (typeof obj.romSha256 !== 'string' || !SHA256_RE.test(obj.romSha256)) throw new Error('ROM SHA-256 must be 64 lowercase hex characters.')
+  if ((await sha256Hex(rom)) !== obj.romSha256) throw new Error('ROM SHA-256 checksum mismatch.')
+  let table
+  const hasTable = obj.table !== undefined || obj.tableSize !== undefined || obj.tableSha256 !== undefined
+  if (hasTable) {
+    if (obj.table === undefined || obj.tableSize === undefined || obj.tableSha256 === undefined) throw new Error('incomplete light table metadata.')
+    if (obj.tableSize !== 132 && obj.tableSize !== 68) throw new Error('light table size must be 132 or 68 bytes.')
+    if (typeof obj.tableSha256 !== 'string' || !SHA256_RE.test(obj.tableSha256)) throw new Error('light table SHA-256 must be 64 lowercase hex characters.')
+    const rawTable = decodeBase64Strict(obj.table)
+    if (!rawTable) throw new Error('light table is not valid canonical base64.')
+    if (rawTable.length !== obj.tableSize) throw new Error('light table size does not match metadata.')
+    if ((await sha256Hex(rawTable)) !== obj.tableSha256) throw new Error('light table SHA-256 checksum mismatch.')
+    table = expandTable(rawTable)
+  }
+  const name = (obj.name || '').trim() || fileName.replace(/\.lamplit$/i, '')
+  return {name, rom, table, own: true, say: table ? `Loaded ${name} bundle with light table.` : `Loaded ${name} bundle.`}
+}
+async function openBundle(f, n) {
+  const fail = why => { if (n > asked) say(`${f.name} isn’t a valid .lamplit bundle: ${why}`) }
+  if (!(typeof f.size === 'number' && f.size > 0 && f.size <= MAX_BUNDLE_SIZE)) {
+    return fail(f.size > MAX_BUNDLE_SIZE ? 'file is too large (max 16 MiB).' : 'file size is out of range.')
+  }
+  let text
+  try { text = await f.text() } catch { if (n > asked) say('Couldn’t read ' + f.name + '.'); return }
+  let res
+  try { res = await parseBundle(text, f.name) } catch (e) { return fail(e.message) }
+  await ready
+  if (n > asked) { asked = n; start(res) }
+}
 async function take(files) {
   const n = ++choices
+  if (files.some(f => /\.lamplit$/i.test(f.name))) {
+    if (files.length > 1) return say('Open one .lamplit bundle at a time.')
+    return openBundle(files[0], n)
+  }
   for (const f of files) {
     if (!(f.size == 132 || f.size == 68 || (f.size >= 0x8000 && f.size <= 0x800000)))
       return say(f.name + ' is not a Game Boy game or a light table.')
@@ -346,7 +430,7 @@ async function take(files) {
     let b
     try { b = new Uint8Array(await f.arrayBuffer()) } catch { return say('Couldn’t read ' + f.name + '.') }
     if (b.length == 132 || b.length == 68) table = b
-    else if (b.length >= 0x8000 && b.length <= 0x800000) rom = {name: f.name.replace(/\.gbc?$/i, ''), rom: b, own: true}
+    else if (b.length >= 0x8000 && b.length <= 0x800000) rom = {name: f.name.replace(/\.(?:gbc?|cgb)$/i, ''), rom: b, own: true}
     else return say(f.name + ' is not a Game Boy game or a light table.')
   }
   if (rom) {
@@ -557,7 +641,7 @@ $('cut').onkeydown = e => {
   slide(moves[e.key])
 }
 $('pause').onclick = e => {
-  if ($('say').textContent == playHint) say('')
+  if ($('message').textContent.trim() == playHint) say('')
   setPaused(!paused); afterClick(e)
   if (paused && !painted) $('startup').textContent = 'Startup paused'
   if (!paused && document.fullscreenElement) stage.focus({preventScroll:true})
