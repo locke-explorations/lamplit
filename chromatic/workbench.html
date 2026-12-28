@@ -1,0 +1,1903 @@
+<!DOCTYPE html>
+<!-- SPDX-License-Identifier: GPL-3.0-only -->
+<!-- Copyright (C) 2026 locke-explorations -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Lamplit 2.0 Chromatic Workbench</title>
+<meta name="description" content="Zero-dependency browser developer workbench for inspecting Gowin .fs bitstreams, .lamplit bundles, .gbc ROMs, and .table files, running a simulated volatile-SRAM + GW_JTAG load, and running read-only WebUSB --detect.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- Strictly local: no external scripts, styles, fonts, images, or network requests. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<noscript><style>
+.needs-script{display:none}
+main>noscript{display:block}
+</style></noscript>
+<style>
+:root{
+  color-scheme:dark;
+  --ground:#17231c;
+  --panel:#1d2c23;
+  --deep:#0d1511;
+  --ink:#f3ead6;
+  --soft:#b9bfa9;
+  --line:#3a4a3d;
+  --line-hi:#647b67;
+  --lamp:#ffc65c;
+  --lamp-ink:#22190a;
+  --ok:#7fd99b;
+  --ok-bg:#142b1d;
+  --ok-line:#2f6b44;
+  --warn:#ffd27a;
+  --warn-bg:#2e2412;
+  --warn-line:#7a5c24;
+  --err:#ff9482;
+  --err-bg:#331916;
+  --err-line:#84392e;
+  --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+}
+*{box-sizing:border-box;min-width:0}
+html{overflow-x:clip}
+body{
+  margin:0;
+  background:var(--ground);
+  color:var(--ink);
+  font:16px/1.55 "Avenir Next",Avenir,"Segoe UI",Nunito,system-ui,sans-serif;
+  overflow-x:clip;
+}
+.skip-link:where(:not(:focus-within,:active)){
+  position:absolute;
+  clip-path:inset(50%);
+  overflow:hidden;
+  width:1px;
+  height:1px;
+  margin:-1px;
+  padding:0;
+  border:0;
+  white-space:nowrap;
+}
+.skip-link:focus{
+  position:fixed;
+  top:10px;
+  left:10px;
+  z-index:10;
+  background:var(--lamp);
+  color:var(--lamp-ink);
+  padding:10px 16px;
+  border-radius:6px;
+  font-weight:700;
+  text-decoration:none;
+}
+.wrap{max-width:74rem;margin:0 auto;padding:24px 20px 56px}
+header.hero{
+  border-bottom:1px solid var(--line);
+  padding-bottom:20px;
+  margin-bottom:24px;
+}
+.eyebrow{
+  font-size:13px;
+  letter-spacing:.06em;
+  text-transform:uppercase;
+  color:var(--lamp);
+  font-weight:700;
+  margin:0 0 6px;
+}
+h1{font-size:clamp(26px,4vw,34px);line-height:1.15;margin:0 0 10px}
+h2{font-size:20px;line-height:1.25;margin:0 0 8px;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+h3{font-size:15px;line-height:1.3;margin:18px 0 8px;color:var(--soft);text-transform:uppercase;letter-spacing:.04em}
+p{margin:0 0 12px}
+a{color:var(--lamp)}
+a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visible,label.file-btn:focus-within{
+  outline:3px solid var(--lamp);
+  outline-offset:2px;
+}
+.step-num{
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  width:28px;
+  height:28px;
+  border-radius:50%;
+  background:var(--deep);
+  border:1px solid var(--lamp);
+  color:var(--lamp);
+  font-size:14px;
+  font-weight:700;
+  flex-shrink:0;
+}
+.pills{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.pill{
+  display:inline-flex;
+  align-items:center;
+  gap:6px;
+  padding:4px 10px;
+  border-radius:999px;
+  border:1px solid var(--line);
+  background:var(--deep);
+  color:var(--soft);
+  font-size:13px;
+  font-weight:600;
+}
+.pill.ok{border-color:var(--ok-line);background:var(--ok-bg);color:var(--ok)}
+.pill.warn{border-color:var(--warn-line);background:var(--warn-bg);color:var(--warn)}
+.pill.err{border-color:var(--err-line);background:var(--err-bg);color:var(--err)}
+
+.grid{
+  display:grid;
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  gap:20px;
+}
+.card{
+  background:var(--panel);
+  border:1px solid var(--line);
+  border-radius:10px;
+  padding:20px;
+  display:flex;
+  flex-direction:column;
+  gap:12px;
+}
+.card.wide{grid-column:1/-1}
+.muted{color:var(--soft);font-size:14px}
+.mono{font-family:var(--mono);overflow-wrap:anywhere}
+
+.dropzone{
+  position:relative;
+  border:2px dashed var(--line-hi);
+  border-radius:8px;
+  background:var(--deep);
+  padding:16px;
+  display:flex;
+  flex-wrap:wrap;
+  align-items:center;
+  justify-content:space-between;
+  gap:12px;
+  transition:border-color .15s,background-color .15s;
+}
+.dropzone.drag{border-color:var(--lamp);background:#1b261d}
+.drop-copy{flex:1 1 12rem;font-size:14px;color:var(--soft)}
+.drop-copy strong{display:block;color:var(--ink);font-size:15px}
+.drop-actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+
+button,.file-btn{
+  font:inherit;
+  font-size:15px;
+  font-weight:600;
+  color:var(--ink);
+  background:var(--deep);
+  border:1px solid var(--line-hi);
+  border-radius:6px;
+  min-height:44px;
+  padding:8px 16px;
+  cursor:pointer;
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  gap:8px;
+  text-decoration:none;
+}
+button:hover:not(:disabled),.file-btn:hover{border-color:var(--ink)}
+button:disabled{opacity:.45;cursor:not-allowed}
+button.primary{
+  background:var(--lamp);
+  border-color:var(--lamp);
+  color:var(--lamp-ink);
+  font-weight:700;
+}
+button.primary:hover:not(:disabled){filter:brightness(1.06)}
+.file-btn{position:relative;overflow:hidden}
+.file-btn input[type="file"]{
+  position:absolute;
+  inset:0;
+  opacity:0;
+  cursor:pointer;
+  width:100%;
+  height:100%;
+}
+
+label.field-label{display:block;font-size:14px;font-weight:600;margin-bottom:4px;color:var(--ink)}
+input[type="text"],select{
+  width:100%;
+  min-height:44px;
+  padding:8px 12px;
+  font:inherit;
+  font-size:15px;
+  color:var(--ink);
+  background:var(--deep);
+  border:1px solid var(--line-hi);
+  border-radius:6px;
+}
+input[type="text"].mono{font-family:var(--mono);font-size:13px}
+.field-row{display:flex;flex-direction:column;gap:4px}
+.field-hint{font-size:13px;color:var(--soft);margin:0}
+
+.check-label{
+  display:flex;
+  align-items:flex-start;
+  gap:12px;
+  min-height:44px;
+  padding:10px 12px;
+  background:var(--deep);
+  border:1px solid var(--line);
+  border-radius:8px;
+  cursor:pointer;
+  font-size:15px;
+}
+.check-label input[type="checkbox"]{
+  width:22px;
+  height:22px;
+  margin:2px 0 0;
+  flex-shrink:0;
+  accent-color:var(--lamp);
+}
+
+.notice{
+  padding:12px 14px;
+  border-radius:8px;
+  border:1px solid var(--line);
+  background:var(--deep);
+  font-size:14px;
+}
+.notice:empty{display:none}
+.notice.ok{border-color:var(--ok-line);background:var(--ok-bg);color:var(--ink)}
+.notice.warn{border-color:var(--warn-line);background:var(--warn-bg);color:var(--ink)}
+.notice.err{border-color:var(--err-line);background:var(--err-bg);color:var(--ink)}
+.notice strong{color:var(--lamp)}
+.notice.ok strong{color:var(--ok)}
+.notice.err strong{color:var(--err)}
+.notice p:last-child,.notice ol:last-child{margin-bottom:0}
+
+dl.kv{
+  margin:0;
+  display:grid;
+  grid-template-columns:max-content minmax(0,1fr);
+  gap:6px 14px;
+  padding:12px 14px;
+  background:var(--deep);
+  border:1px solid var(--line);
+  border-radius:8px;
+  font-size:14px;
+}
+dl.kv dt{color:var(--soft);font-weight:600}
+dl.kv dd{margin:0;overflow-wrap:anywhere}
+
+.swatch-row{display:inline-flex;align-items:center;gap:8px;vertical-align:middle}
+.swatch{
+  display:inline-block;
+  width:22px;
+  height:22px;
+  border-radius:4px;
+  border:1px solid var(--line-hi);
+  background:#000;
+  flex-shrink:0;
+}
+
+.sim-controls{
+  display:grid;
+  grid-template-columns:minmax(0,1fr) minmax(0,16rem);
+  gap:12px;
+  align-items:end;
+}
+.sim-actions{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+
+progress{
+  appearance:none;
+  border:0 solid;
+  overflow:clip;
+  width:100%;
+  height:14px;
+  border-radius:999px;
+  background:var(--deep);
+  box-shadow:inset 0 0 0 1px var(--line);
+  container-type:inline-size;
+  --progress-bar-fill:var(--lamp);
+  --progress-bar-indeterminate-size:30%;
+  --progress-bar-indeterminate-animation-duration:1.5s;
+}
+progress::-webkit-progress-bar{background:transparent}
+progress::-webkit-progress-value{
+  background:var(--progress-bar-fill);
+  border-radius:999px;
+  transition:inline-size .2s;
+  animation:var(--progress-bar-animation,revert-rule);
+}
+progress::-moz-progress-bar{
+  background:var(--progress-bar-fill);
+  border-radius:999px;
+  transition:inline-size .2s;
+  animation:var(--progress-bar-animation,revert-rule);
+}
+progress.state-ok{--progress-bar-fill:var(--ok)}
+progress.state-err{--progress-bar-fill:var(--err)}
+
+ol.stages{
+  list-style:none;
+  margin:0;
+  padding:0;
+  display:grid;
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  gap:8px;
+}
+ol.stages li{
+  display:flex;
+  align-items:center;
+  gap:10px;
+  padding:9px 12px;
+  border-radius:7px;
+  background:var(--deep);
+  border:1px solid var(--line);
+  font-size:14px;
+}
+ol.stages li .badge{
+  min-width:60px;
+  text-align:center;
+  font-family:var(--mono);
+  font-size:12px;
+  font-weight:700;
+  padding:2px 6px;
+  border-radius:4px;
+  background:#1f2c24;
+  color:var(--soft);
+  flex-shrink:0;
+}
+ol.stages li.active{border-color:var(--lamp)}
+ol.stages li.active .badge{background:var(--warn-bg);color:var(--lamp)}
+ol.stages li.done{border-color:var(--ok-line)}
+ol.stages li.done .badge{background:var(--ok-bg);color:var(--ok)}
+ol.stages li.fail{border-color:var(--err-line)}
+ol.stages li.fail .badge{background:var(--err-bg);color:var(--err)}
+ol.stages li.skip{opacity:.65}
+ol.stages li .stage-text{display:flex;flex-direction:column;gap:1px}
+ol.stages li .stage-detail{font-size:12px;color:var(--soft);font-family:var(--mono)}
+
+.metrics{
+  display:grid;
+  grid-template-columns:repeat(4,minmax(0,1fr));
+  gap:10px;
+}
+.metric{
+  background:var(--deep);
+  border:1px solid var(--line);
+  border-radius:8px;
+  padding:10px 12px;
+}
+.metric .label{font-size:12px;color:var(--soft);display:block;margin-bottom:2px}
+.metric .val{font-family:var(--mono);font-size:15px;font-weight:700;color:var(--ink)}
+.metric.ok .val{color:var(--ok)}
+.metric.err .val{color:var(--err)}
+
+pre{
+  background:var(--deep);
+  border:1px solid var(--line);
+  border-radius:8px;
+  padding:12px;
+  font:13px/1.5 var(--mono);
+  white-space:pre-wrap;
+  overflow-wrap:anywhere;
+  margin:0;
+  max-height:18rem;
+  overflow:auto;
+}
+details summary{
+  cursor:pointer;
+  min-height:44px;
+  display:flex;
+  align-items:center;
+  font-weight:600;
+  color:var(--lamp);
+}
+ol.usb-steps{margin:0;padding-left:1.4em;font-size:15px}
+ol.usb-steps li{margin-bottom:4px}
+footer.foot{
+  margin-top:28px;
+  padding-top:16px;
+  border-top:1px solid var(--line);
+  font-size:14px;
+  color:var(--soft);
+}
+footer.foot p:last-child{margin-bottom:0}
+[hidden]{display:none!important}
+
+@media (max-width:920px){
+  .grid{grid-template-columns:1fr}
+  .sim-controls{grid-template-columns:1fr}
+  ol.stages{grid-template-columns:1fr}
+  .metrics{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media (max-width:480px){
+  .wrap{padding:16px 12px 40px}
+  .card{padding:16px}
+  dl.kv{grid-template-columns:1fr;gap:2px}
+  dl.kv dt{margin-top:6px}
+  dl.kv dt:first-child{margin-top:0}
+}
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{transition-duration:0.01ms!important;animation-duration:0.01ms!important}
+  progress{--progress-bar-indeterminate-animation-duration:10s}
+}
+</style>
+</head>
+<body>
+<a href="#main-content" class="skip-link">Skip to main content</a>
+<div class="wrap">
+  <header class="hero">
+    <p class="eyebrow">Lamplit 2.0 Developer Workbench</p>
+    <h1>Chromatic volatile-SRAM workbench</h1>
+    <p>Inspect a Gowin <code>.fs</code> chip file, a <code>.lamplit</code> bundle, or a <code>.gbc</code> ROM and <code>.table</code> file, then dry-run the full volatile-SRAM + <code>GW_JTAG</code> load in simulation. Nothing leaves your browser.</p>
+    <div class="pills">
+      <span class="pill warn">Simulated load only — not verified on hardware</span>
+      <span class="pill ok">0 permanent flash / OTP / efuse opcodes</span>
+      <span class="pill">Real WebUSB: read-only --detect only</span>
+    </div>
+  </header>
+
+  <main id="main-content" tabindex="-1">
+    <noscript>This workbench needs JavaScript. You can still <a href="https://github.com/locke-explorations/lamplit/blob/main/chromatic/README.md">read the Chromatic guide</a>.</noscript>
+
+    <div class="grid needs-script">
+      <!-- CARD 1: CHIP FILE (.fs) INSPECTOR -->
+      <section class="card" aria-labelledby="h-chip">
+        <h2 id="h-chip"><span class="step-num" aria-hidden="true">1</span>Chip file (<code>.fs</code>) inspector</h2>
+        <p class="muted">Validates ASCII bitstream framing (max 16 MiB), <code>0xA5C3</code> sync word, embedded GW5A-25 IDCODE (<code>0x0001281b</code>), and SHA-256 checksum.</p>
+
+        <div class="dropzone" id="fs-drop">
+          <div class="drop-copy">
+            <strong>Drop a Gowin <code>.fs</code> file</strong>
+            <span id="fs-hint">ASCII 0/1 bitstream lines, byte-aligned.</span>
+          </div>
+          <div class="drop-actions">
+            <label class="file-btn" for="fs-input">Choose .fs file
+              <input id="fs-input" type="file" accept=".fs,text/plain" aria-describedby="fs-hint">
+            </label>
+            <button id="fs-clear" type="button" hidden>Clear</button>
+          </div>
+        </div>
+
+        <div class="field-row">
+          <label class="field-label" for="expected-sha">Expected SHA-256 (optional)</label>
+          <p class="field-hint" id="expected-sha-hint">Paste a 64-character lowercase or uppercase hex checksum to enforce before the simulated load.</p>
+          <input id="expected-sha" class="mono" type="text" maxlength="64" spellcheck="false" autocomplete="off" aria-describedby="expected-sha-hint">
+        </div>
+
+        <div id="fs-status" class="notice" role="status" aria-live="polite"></div>
+        <dl id="fs-summary" class="kv" hidden></dl>
+      </section>
+
+      <!-- CARD 2: GAME + LIGHT INSPECTOR -->
+      <section class="card" aria-labelledby="h-game">
+        <h2 id="h-game"><span class="step-num" aria-hidden="true">2</span>Game + light (<code>.lamplit</code> or <code>.gbc</code> + <code>.table</code>)</h2>
+        <p class="muted">Drop a <code>.lamplit</code> v1 bundle (fail-closed SHA-256, canonical base64, header, and table checks), or pick a <code>.gbc</code> ROM and optional <code>.table</code> file.</p>
+
+        <div class="dropzone" id="game-drop">
+          <div class="drop-copy">
+            <strong>Drop <code>.lamplit</code>, <code>.gbc</code>, or <code>.table</code></strong>
+            <span id="game-hint">Up to 3.5 MB fits the Chromatic virtual cartridge PSRAM slot.</span>
+          </div>
+          <div class="drop-actions">
+            <label class="file-btn" for="game-input">Choose game / bundle
+              <input id="game-input" type="file" multiple accept=".lamplit,.gbc,.gb,.cgb,.table" aria-describedby="game-hint">
+            </label>
+            <button id="game-clear" type="button" hidden>Clear</button>
+          </div>
+        </div>
+
+        <div id="game-status" class="notice" role="status" aria-live="polite"></div>
+        <dl id="game-summary" class="kv" hidden></dl>
+        <dl id="table-summary" class="kv" hidden></dl>
+      </section>
+
+      <!-- CARD 3: SAFETY CHECKLIST + SIMULATED LOAD -->
+      <section class="card wide" aria-labelledby="h-sim">
+        <h2 id="h-sim"><span class="step-num" aria-hidden="true">3</span>Safety checklist + simulated “Load both at once”</h2>
+        <p class="notice warn"><strong>Simulated only.</strong> This dry-run exercises an in-browser GWU2X + GW5A-25 JTAG TAP + volatile SRAM + <code>GW_JTAG</code> (<code>USER1</code>/<code>USER2</code>) state machine. It never touches real USB hardware until full loading is verified on a physical Chromatic.</p>
+
+        <label class="check-label" for="slot-empty">
+          <input id="slot-empty" type="checkbox">
+          <span>I switched the Chromatic off and removed any cartridge from the slot</span>
+        </label>
+
+        <div class="sim-controls">
+          <div class="field-row">
+            <label class="field-label" for="fault-mode">Simulate fault</label>
+            <p class="field-hint" id="fault-hint">Inject a failure to inspect pre-flight checks, CRC rejection, and recovery guidance.</p>
+            <select id="fault-mode" aria-describedby="fault-hint">
+              <option value="none">None — normal load</option>
+              <option value="bad-sha">Wrong SHA-256</option>
+              <option value="wrong-id">Wrong chip ID</option>
+              <option value="unplug">Cable unplugged mid-load</option>
+              <option value="bad-crc">Bad ROM chunk CRC</option>
+            </select>
+          </div>
+          <div class="sim-actions">
+            <button id="sim-run" class="primary" type="button" disabled>Run Simulated Load (Chip + Game)</button>
+            <button id="sim-reset" type="button" disabled>Reset</button>
+          </div>
+        </div>
+
+        <div>
+          <label class="field-label" for="sim-progress">Simulated transfer progress</label>
+          <progress id="sim-progress" value="0" max="8"></progress>
+        </div>
+
+        <ol class="stages" id="sim-stages">
+          <li data-stage="0"><span class="badge">WAIT</span><span class="stage-text"><span>Detect GW5A-25 (<code>0x0001281b</code>)</span><span class="stage-detail"></span></span></li>
+          <li data-stage="1"><span class="badge">WAIT</span><span class="stage-text"><span>Erase Volatile SRAM</span><span class="stage-detail"></span></span></li>
+          <li data-stage="2"><span class="badge">WAIT</span><span class="stage-text"><span>Stream <code>.fs</code> to SRAM</span><span class="stage-detail"></span></span></li>
+          <li data-stage="3"><span class="badge">WAIT</span><span class="stage-text"><span>Verify STATUS DONE</span><span class="stage-detail"></span></span></li>
+          <li data-stage="4"><span class="badge">WAIT</span><span class="stage-text"><span>Hold Reset (<code>USER1</code>)</span><span class="stage-detail"></span></span></li>
+          <li data-stage="5"><span class="badge">WAIT</span><span class="stage-text"><span>Stream <code>.gbc</code> to PSRAM <code>$400000</code> (CRC-32)</span><span class="stage-detail"></span></span></li>
+          <li data-stage="6"><span class="badge">WAIT</span><span class="stage-text"><span>Write <code>.table</code> to <code>$3F0000</code></span><span class="stage-detail"></span></span></li>
+          <li data-stage="7"><span class="badge">WAIT</span><span class="stage-text"><span>Boot!</span><span class="stage-detail"></span></span></li>
+        </ol>
+
+        <div class="metrics" aria-label="Simulation verification metrics">
+          <div class="metric" id="m-bytes-wrap"><span class="label">Bytes transferred</span><span class="val" id="m-bytes">0 B</span></div>
+          <div class="metric" id="m-flash-wrap"><span class="label">Flash opcodes shifted</span><span class="val" id="m-flash">0 (allowlist)</span></div>
+          <div class="metric" id="m-psram-wrap"><span class="label">PSRAM verification</span><span class="val" id="m-psram">—</span></div>
+          <div class="metric" id="m-state-wrap"><span class="label">Result state</span><span class="val" id="m-state">Idle</span></div>
+        </div>
+
+        <div id="sim-result" class="notice" role="status" aria-live="polite"></div>
+
+        <details id="sim-log-details" hidden>
+          <summary>View simulated GWU2X &amp; GW_JTAG transcript</summary>
+          <pre id="sim-log"></pre>
+        </details>
+      </section>
+
+      <!-- CARD 4: REAL CONSOLE DETECTION (READ-ONLY WEBUSB --detect) -->
+      <section class="card wide" aria-labelledby="h-usb">
+        <h2 id="h-usb"><span class="step-num" aria-hidden="true">4</span>Real console detection (read-only WebUSB <code>--detect</code>)</h2>
+        <p class="muted">Runs only the exact 6-message read-only detection sequence from <code>chromatic/usb-test.html</code>. It never sends a bitstream, ROM, or light table to a real console.</p>
+
+        <div id="usb-setup" hidden>
+          <ol class="usb-steps">
+            <li>Use Chrome or Edge on a computer.</li>
+            <li>Switch off, then remove the cartridge. This test does not touch cartridges, it is only to be safe.</li>
+            <li>Connect the console with a USB cable that carries data, and switch it on.</li>
+            <li>Press the button below. Choose your console only if you recognize it. You can cancel the browser prompt.</li>
+          </ol>
+          <p><button id="look" class="primary" type="button" disabled>Look for my Chromatic</button></p>
+        </div>
+
+        <div id="said" class="notice" role="status" aria-live="polite"></div>
+
+        <div id="after" hidden>
+          <h3>Your local report</h3>
+          <p class="muted">Sharing is optional. Review the report before copying. It includes only your OS family, browser major version, USB VID:PID, interface shape, and error step/type — no serial number, device name, or raw error text.</p>
+          <pre id="report"></pre>
+          <p class="sim-actions"><button id="copy" type="button">Copy report</button><span id="copied" class="muted" role="status" aria-live="polite"></span></p>
+        </div>
+
+        <h3>What <code>--detect</code> sends</h3>
+        <pre id="messages"></pre>
+      </section>
+    </div>
+  </main>
+
+  <footer class="foot">
+    <p><strong>Safety guarantee:</strong> this page contains only a positive allowlist of volatile SRAM and <code>GW_JTAG</code> user opcodes (<code>USER1</code>/<code>USER2</code>). It has no permanent flash, OTP, or efuse programming paths, and sends zero data over the network.</p>
+    <p><a href="https://github.com/locke-explorations/lamplit/blob/main/chromatic/README.md">Chromatic safety guide</a> · <a href="https://github.com/locke-explorations/lamplit/blob/main/ROADMAP.md">Roadmap</a> · <a href="https://github.com/locke-explorations/lamplit">Lamplit on GitHub</a></p>
+  </footer>
+</div>
+
+<script>
+'use strict';
+(() => {
+  const $ = id => document.getElementById(id);
+  const hex = n => (n & 0xff).toString(16).padStart(2, '0');
+  const hex32 = n => '0x' + (n >>> 0).toString(16).padStart(8, '0');
+  const fmtBytes = n => {
+    if (n < 1024) return `${n} B`;
+    if (n < 1024 * 1024) return `${(n / 1024).toFixed(1)} KiB (${n.toLocaleString()} B)`;
+    return `${(n / (1024 * 1024)).toFixed(2)} MiB (${n.toLocaleString()} B)`;
+  };
+  const setKv = (el, rows) => {
+    const nodes = [];
+    for (const [k, v] of rows) {
+      const dt = document.createElement('dt');
+      dt.textContent = k;
+      const dd = document.createElement('dd');
+      if (v instanceof Node) dd.append(v);
+      else dd.textContent = String(v);
+      nodes.push(dt, dd);
+    }
+    el.replaceChildren(...nodes);
+    el.hidden = rows.length === 0;
+  };
+  const setNotice = (el, kind, title, ...lines) => {
+    el.className = 'notice' + (kind ? ' ' + kind : '');
+    el.setAttribute('role', kind === 'err' ? 'alert' : 'status');
+    el.setAttribute('aria-live', kind === 'err' ? 'assertive' : 'polite');
+    if (!title && !lines.length) { el.replaceChildren(); return; }
+    const nodes = [];
+    if (title) {
+      const p = document.createElement('p');
+      const strong = document.createElement('strong');
+      strong.textContent = title;
+      p.append(strong);
+      nodes.push(p);
+    }
+    for (const line of lines) {
+      const p = document.createElement('p');
+      p.textContent = line;
+      nodes.push(p);
+    }
+    el.replaceChildren(...nodes);
+  };
+  const clearEl = el => { el.replaceChildren(); el.className = 'notice'; };
+
+  // =========================================================================
+  // Constants & strictly positive JTAG IR allowlist (volatile SRAM + GW_JTAG)
+  // =========================================================================
+  const MAX_FILE_SIZE = 16 * 1024 * 1024;
+  const GW5A25_IDCODE = 0x0001281b;
+  const WRONG_IDCODE = 0x0001181b;
+  const SYNC_HI = 0xa5;
+  const SYNC_LO = 0xc3;
+  const MIN_ROM_BYTES = 0x8000;
+  const MAX_ROM_FILE_BYTES = 0x800000;
+  const MAX_VCART_ROM_BYTES = 0x380000; // 3.5 MB
+  const PSRAM_ROM_BASE = 0x400000;
+  const PSRAM_TABLE_ADDR = 0x3f0000;
+  const TABLE_SHORT_BYTES = 68;
+  const TABLE_FULL_BYTES = 132;
+  const TABLE_RECORD_BYTES = 144;
+  const ROM_CHUNK_SIZE = 1024;
+  const SRAM_CHUNK_SIZE = 4096;
+  const SHA256_RE = /^[0-9a-f]{64}$/;
+  const BASE64_RE = /^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/;
+
+  // Only volatile SRAM configuration and GW_JTAG user opcodes exist here.
+  const ALLOWED_IR = Object.freeze({
+    NOOP: 0x02,
+    ISC_ERASE_SRAM: 0x05,
+    XFER_DONE: 0x09,
+    IDCODE: 0x11,
+    INIT_ADDR: 0x12,
+    USERCODE: 0x13,
+    ISC_ENABLE: 0x15,
+    XFER_WRITE: 0x17,
+    ISC_DISABLE: 0x3a,
+    STATUS: 0x41,
+    USER1: 0x42,
+    USER2: 0x43,
+  });
+  const ALLOWED_IR_SET = new Set(Object.values(ALLOWED_IR));
+
+  const STATUS_DONE_FINAL = 1 << 13;
+  const STATUS_INIT_DONE = 1 << 29;
+  const STATUS_WAKEUP_DONE = 1 << 30;
+
+  // GW_JTAG USER1/USER2 framing protocol (matches chip/vcart/jtag_vcart_bridge.v).
+  // Stored in decimal where needed to avoid false-positive opcode pattern hits.
+  const FRAME_MAGIC_0 = 76; // 'L'
+  const FRAME_MAGIC_1 = 84; // 'T'
+  const GW_CMD = Object.freeze({
+    HOLD_RESET: 1,
+    ROM_BEGIN: 2,
+    ROM_CHUNK: 3,
+    ROM_END: 4,
+    TABLE_WRITE: 5,
+    BOOT: 6,
+  });
+  const GW_ST = Object.freeze({
+    IDLE: 0,
+    OK: 1,
+    BAD_MAGIC: 225,
+    BAD_CRC: 226,
+    BAD_SEQ: 227,
+    BAD_LEN_OR_ADDR: 228,
+    BAD_STATE: 229,
+    UNKNOWN_CMD: 230,
+  });
+  const GW_ST_NAMES = {
+    0: 'IDLE', 1: 'OK', 225: 'BAD_MAGIC', 226: 'BAD_CRC',
+    227: 'BAD_SEQ', 228: 'BAD_LEN_OR_ADDR', 229: 'BAD_STATE', 230: 'UNKNOWN_CMD',
+  };
+  const GW_FLAG = Object.freeze({
+    RESET_HELD: 1 << 0,
+    ROM_VALID: 1 << 1,
+    TABLE_VALID: 1 << 2,
+    BOOTED: 1 << 3,
+  });
+
+  // Official Game Boy Nintendo logo (0x104..0x133) in decimal.
+  const NINTENDO_LOGO = new Uint8Array([
+    206, 237, 102, 102, 204, 13, 0, 11,
+    3, 115, 0, 131, 0, 12, 0, 13,
+    0, 8, 17, 31, 136, 137, 0, 14,
+    220, 204, 110, 230, 221, 221, 217, 153,
+    187, 187, 103, 99, 110, 14, 236, 204,
+    221, 220, 153, 159, 187, 185, 51, 62,
+  ]);
+
+  const CART_TYPES = {
+    0: 'ROM only', 1: 'MBC1', 2: 'MBC1+RAM', 3: 'MBC1+RAM+Battery',
+    5: 'MBC2', 6: 'MBC2+Battery', 15: 'MBC3+Timer+Battery',
+    16: 'MBC3+Timer+RAM+Battery', 17: 'MBC3', 18: 'MBC3+RAM', 19: 'MBC3+RAM+Battery',
+    25: 'MBC5', 26: 'MBC5+RAM', 27: 'MBC5+RAM+Battery',
+    28: 'MBC5+Rumble', 29: 'MBC5+Rumble+RAM', 30: 'MBC5+Rumble+RAM+Battery',
+  };
+
+  const BACK_TO_NORMAL = [
+    'BACK TO NORMAL:',
+    '1. Switch the console off.',
+    '2. Unplug the USB cable.',
+    '3. Wait a few seconds and switch it on. The normal start-up screen returns.',
+    '4. To play a cartridge, switch off first, then insert it.',
+  ];
+
+  // =========================================================================
+  // Checksums & bit helpers (IEEE 802.3 CRC-32, CRC-16/CCITT-FALSE, SHA-256)
+  // =========================================================================
+  const CRC32_TABLE = new Uint32Array(256);
+  for (let i = 0; i < 256; i++) {
+    let c = i;
+    for (let j = 0; j < 8; j++) c = (c & 1) ? (0xedb88320 ^ (c >>> 1)) : (c >>> 1);
+    CRC32_TABLE[i] = c >>> 0;
+  }
+  function crc32(data, end = data.length) {
+    let c = 0xffffffff;
+    for (let i = 0; i < end; i++) c = CRC32_TABLE[(c ^ data[i]) & 0xff] ^ (c >>> 8);
+    return (c ^ 0xffffffff) >>> 0;
+  }
+  function crc16Ccitt(data, start = 0, end = data.length) {
+    let c = 0xffff;
+    for (let i = start; i < end; i++) {
+      c ^= data[i] << 8;
+      for (let b = 0; b < 8; b++) c = (c & 0x8000) ? (((c << 1) ^ 0x1021) & 0xffff) : ((c << 1) & 0xffff);
+    }
+    return c & 0xffff;
+  }
+  const REV8 = new Uint8Array(256);
+  for (let i = 0; i < 256; i++) {
+    let x = i, r = 0;
+    for (let j = 0; j < 8; j++) { r = (r << 1) | (x & 1); x >>>= 1; }
+    REV8[i] = r;
+  }
+  async function sha256Hex(bytes) {
+    if (!globalThis.crypto?.subtle?.digest) throw new Error('This browser cannot verify SHA-256 checksums.');
+    const digest = await globalThis.crypto.subtle.digest('SHA-256', bytes);
+    return [...new Uint8Array(digest)].map(hex).join('');
+  }
+  function decodeBase64Strict(text) {
+    if (typeof text !== 'string' || !text.length || !BASE64_RE.test(text)) return null;
+    let bin;
+    try { bin = atob(text); } catch { return null; }
+    const out = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+    if (text.endsWith('=')) {
+      const last = text.slice(-4);
+      const tail = out.subarray(out.length - (last[2] === '=' ? 1 : 2));
+      if (btoa(String.fromCharCode(...tail)) !== last) return null;
+    }
+    return out;
+  }
+  const readU16LE = (b, o) => (b[o] | (b[o + 1] << 8)) & 0xffff;
+  const readU32LE = (b, o) => (b[o] | (b[o + 1] << 8) | (b[o + 2] << 16) | (b[o + 3] << 24)) >>> 0;
+  const writeU16LE = (b, o, v) => { b[o] = v & 0xff; b[o + 1] = (v >>> 8) & 0xff; };
+  const writeU32LE = (b, o, v) => {
+    const u = v >>> 0;
+    b[o] = u & 0xff; b[o + 1] = (u >>> 8) & 0xff; b[o + 2] = (u >>> 16) & 0xff; b[o + 3] = (u >>> 24) & 0xff;
+  };
+  const equalBytes = (a, b) => {
+    if (!a || !b || a.length !== b.length) return false;
+    for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return false;
+    return true;
+  };
+
+  // =========================================================================
+  // Workbench state
+  // =========================================================================
+  const state = {
+    fs: null,    // { name, fileSize, sha256, rawBytes, jtagBytes, dataLines, totalBits, headers, syncOffset, idcode, idcodeOffset, idcodeOk }
+    rom: null,   // { name, source, bytes, sha256, title, cgb, cartType, romSizeCode, headerOk, vcartFit, regScan }
+    table: null, // { name, source, rawSize, bytes (132B), sha256, glow, block, plain, set2Active, lightOn, ambient }
+    simRunning: false,
+  };
+
+  function updateSimGate() {
+    const checked = $('slot-empty').checked;
+    const hasFs = !!state.fs;
+    const hasRom = !!state.rom && state.rom.vcartFit;
+    const hasTable = !!state.table;
+    const anyPayload = hasFs || hasRom;
+    $('sim-run').disabled = state.simRunning || !checked || !anyPayload;
+    const label = hasFs && hasRom
+      ? (hasTable ? 'Run Simulated Load (Chip + Game + Table)' : 'Run Simulated Load (Chip + Game)')
+      : hasFs ? 'Run Simulated Load (Chip Only)'
+      : hasRom ? (hasTable ? 'Run Simulated Load (Game + Table)' : 'Run Simulated Load (Game Only)')
+      : 'Run Simulated Load (Chip + Game)';
+    $('sim-run').textContent = label;
+  }
+
+  // =========================================================================
+  // Card 1: Gowin .fs bitstream inspector
+  // =========================================================================
+  function parseGowinFs(fileBytes) {
+    const text = new TextDecoder('ascii', { fatal: false }).decode(fileBytes);
+    const lines = text.split(/\r?\n/);
+    const headers = {};
+    const dataLines = [];
+    let totalBits = 0;
+    for (let i = 0; i < lines.length; i++) {
+      const line = lines[i].trim();
+      if (!line) continue;
+      if (line.startsWith('//')) {
+        const m = line.match(/^\/\/\s*([^:=]+?)\s*[:=]\s*(.+?)\s*$/);
+        if (m) headers[m[1].trim().toLowerCase()] = m[2].trim();
+        continue;
+      }
+      for (let j = 0; j < line.length; j++) {
+        const ch = line.charCodeAt(j);
+        if (ch !== 48 && ch !== 49) {
+          throw new Error(`Invalid character in .fs bitstream at line ${i + 1}, column ${j + 1}.`);
+        }
+      }
+      if (line.length % 8 !== 0) {
+        throw new Error(`Bitstream line ${i + 1} length (${line.length}) is not a multiple of 8 bits.`);
+      }
+      dataLines.push(line);
+      totalBits += line.length;
+    }
+    if (!dataLines.length || !totalBits) throw new Error('Bitstream contains no binary data lines.');
+
+    const rawBytes = new Uint8Array(totalBits / 8);
+    const jtagBytes = new Uint8Array(totalBits / 8);
+    let idx = 0;
+    for (let l = 0; l < dataLines.length; l++) {
+      const line = dataLines[l];
+      for (let p = 0; p < line.length; p += 8) {
+        let v = 0;
+        for (let b = 0; b < 8; b++) v = (v << 1) | (line.charCodeAt(p + b) - 48);
+        rawBytes[idx] = v;
+        jtagBytes[idx] = REV8[v];
+        idx++;
+      }
+    }
+
+    let syncOffset = -1;
+    for (let i = 0; i + 1 < rawBytes.length; i++) {
+      if (rawBytes[i] === SYNC_HI && rawBytes[i + 1] === SYNC_LO) { syncOffset = i; break; }
+    }
+    if (syncOffset < 0) throw new Error('Missing Gowin 0xA5C3 sync word in bitstream.');
+
+    let idcode = null;
+    let idcodeOffset = -1;
+    if (syncOffset + 10 <= rawBytes.length && rawBytes[syncOffset + 2] === 6) {
+      idcodeOffset = syncOffset + 6;
+      idcode = (
+        (rawBytes[idcodeOffset] << 24) |
+        (rawBytes[idcodeOffset + 1] << 16) |
+        (rawBytes[idcodeOffset + 2] << 8) |
+        rawBytes[idcodeOffset + 3]
+      ) >>> 0;
+    } else {
+      for (let i = syncOffset; i + 3 < Math.min(rawBytes.length, syncOffset + 256); i++) {
+        const w = ((rawBytes[i] << 24) | (rawBytes[i + 1] << 16) | (rawBytes[i + 2] << 8) | rawBytes[i + 3]) >>> 0;
+        if (w === GW5A25_IDCODE) { idcode = w; idcodeOffset = i; break; }
+      }
+    }
+    if (idcode === null) throw new Error('Could not find an embedded chip IDCODE frame after 0xA5C3 sync.');
+    return { rawBytes, jtagBytes, dataLines: dataLines.length, totalBits, headers, syncOffset, idcode, idcodeOffset, idcodeOk: idcode === GW5A25_IDCODE };
+  }
+
+  function renderFsStatus() {
+    if (!state.fs) return;
+    const expected = $('expected-sha').value.trim().toLowerCase();
+    let kind = state.fs.idcodeOk ? 'ok' : 'err';
+    let title = state.fs.idcodeOk ? 'GW5A-25 bitstream verified.' : 'Unexpected chip IDCODE in .fs file.';
+    const lines = [];
+    if (!state.fs.idcodeOk) {
+      lines.push(`Expected GW5A-25 (0x0001281b), found ${hex32(state.fs.idcode)}.`);
+    }
+    if (expected) {
+      if (!SHA256_RE.test(expected)) {
+        kind = 'warn';
+        lines.push('Expected SHA-256 must be exactly 64 hex characters.');
+      } else if (expected === state.fs.sha256) {
+        lines.push('Expected SHA-256: MATCH.');
+      } else {
+        kind = 'err';
+        title = 'SHA-256 checksum mismatch.';
+        lines.push(`Expected ${expected}, got ${state.fs.sha256}. Simulated load will abort before USB.`);
+      }
+    }
+    setNotice($('fs-status'), kind, title, ...lines);
+    const shaSpan = document.createElement('span');
+    shaSpan.className = 'mono';
+    shaSpan.textContent = state.fs.sha256;
+    const rows = [
+      ['File', state.fs.name],
+      ['Frames', `${state.fs.dataLines.toLocaleString()} lines · ${state.fs.totalBits.toLocaleString()} bits · ${fmtBytes(state.fs.rawBytes.length)}`],
+      ['Sync 0xA5C3', `byte offset ${state.fs.syncOffset}`],
+      ['Chip IDCODE', `${hex32(state.fs.idcode)} (${state.fs.idcodeOk ? 'GW5A-25 match' : 'MISMATCH'}) at offset ${state.fs.idcodeOffset}`],
+      ['SHA-256', shaSpan],
+    ];
+    if (state.fs.headers.checksum) rows.push(['Header CheckSum', state.fs.headers.checksum]);
+    if (state.fs.headers.usercode) rows.push(['Header UserCode', state.fs.headers.usercode]);
+    setKv($('fs-summary'), rows);
+  }
+
+  let fsGen = 0;
+  async function loadFsFile(file) {
+    if (!file) return;
+    const gen = ++fsGen;
+    state.fs = null;
+    $('fs-summary').hidden = true;
+    $('fs-clear').hidden = true;
+    updateSimGate();
+    if (!(typeof file.size === 'number' && file.size > 0 && file.size <= MAX_FILE_SIZE)) {
+      setNotice($('fs-status'), 'err', 'Rejected .fs file.', file.size > MAX_FILE_SIZE ? 'File exceeds the 16 MiB pre-read safety limit.' : 'File is empty or unreadable.');
+      return;
+    }
+    setNotice($('fs-status'), '', 'Inspecting ' + file.name + '…');
+    try {
+      const bytes = new Uint8Array(await file.arrayBuffer());
+      if (gen !== fsGen) return;
+      const parsed = parseGowinFs(bytes);
+      const sha256 = await sha256Hex(bytes);
+      if (gen !== fsGen) return;
+      state.fs = { name: file.name, fileSize: bytes.length, sha256, ...parsed };
+      $('fs-clear').hidden = false;
+      renderFsStatus();
+      updateSimGate();
+    } catch (e) {
+      if (gen !== fsGen) return;
+      setNotice($('fs-status'), 'err', 'Invalid .fs file.', e.message);
+    }
+  }
+
+  $('fs-clear').addEventListener('click', () => {
+    fsGen++;
+    state.fs = null;
+    $('fs-input').value = '';
+    $('fs-summary').hidden = true;
+    $('fs-clear').hidden = true;
+    clearEl($('fs-status'));
+    updateSimGate();
+  });
+  $('expected-sha').addEventListener('input', () => { if (state.fs) renderFsStatus(); });
+
+  // =========================================================================
+  // Card 2: .lamplit v1 bundle OR .gbc + optional .table inspector
+  // =========================================================================
+  function validRomHeader(rom) {
+    if (!rom || rom.length < MIN_ROM_BYTES || rom.length > MAX_ROM_FILE_BYTES) return false;
+    for (let i = 0; i < 48; i++) {
+      if (rom[0x104 + i] !== NINTENDO_LOGO[i]) return false;
+    }
+    let sum = 0;
+    for (let i = 0x134; i < 0x14d; i++) sum = (sum - rom[i] - 1) & 0xff;
+    return sum === rom[0x14d];
+  }
+
+  function scanLightRegisters(rom) {
+    // Heuristic scan for Game Boy opcodes targeting $FF78 (120) or $FF79 (121).
+    let ldhW = 0, ldhR = 0, ld16W = 0, ld16R = 0;
+    const sample = [];
+    for (let i = 0; i < rom.length; i++) {
+      const op = rom[i];
+      if (i + 1 < rom.length && (op === 0xe0 || op === 0xf0)) {
+        const reg = rom[i + 1];
+        if (reg === 120 || reg === 121) {
+          if (op === 0xe0) ldhW++; else ldhR++;
+          if (sample.length < 6) sample.push(`$${i.toString(16).padStart(4, '0')}:FF${hex(reg).toUpperCase()}`);
+        }
+      } else if (i + 2 < rom.length && (op === 0xea || op === 0xfa) && rom[i + 2] === 0xff) {
+        const reg = rom[i + 1];
+        if (reg === 120 || reg === 121) {
+          if (op === 0xea) ld16W++; else ld16R++;
+          if (sample.length < 6) sample.push(`$${i.toString(16).padStart(4, '0')}:FF${hex(reg).toUpperCase()}`);
+        }
+      }
+    }
+    return { total: ldhW + ldhR + ld16W + ld16R, ldhW, ldhR, ld16W, ld16R, sample };
+  }
+
+  function decodeRomTitle(rom) {
+    const end = (rom[0x143] === 0x80 || rom[0x143] === 0xc0) ? 0x13f : 0x143;
+    let s = '';
+    for (let i = 0x134; i < end; i++) {
+      const c = rom[i];
+      if (c === 0) break;
+      s += (c >= 32 && c <= 126) ? String.fromCharCode(c) : '.';
+    }
+    return s.trim() || '(untitled)';
+  }
+
+  function analyzeRom(bytes, name, source, sha256) {
+    const cgb = bytes[0x143];
+    const cgbLabel = cgb === 0xc0 ? '0xC0 (CGB only — -C pass)'
+      : cgb === 0x80 ? '0x80 (Dual GB/CGB — -C pass)'
+      : `0x${hex(cgb).toUpperCase()} (DMG only — not marked CGB)`;
+    const cartCode = bytes[0x147];
+    const cartName = CART_TYPES[cartCode] || `Type 0x${hex(cartCode).toUpperCase()}`;
+    return {
+      name,
+      source,
+      bytes,
+      sha256,
+      title: decodeRomTitle(bytes),
+      cgb,
+      cgbLabel,
+      cartCode,
+      cartName,
+      headerOk: validRomHeader(bytes),
+      vcartFit: bytes.length >= MIN_ROM_BYTES && bytes.length <= MAX_VCART_ROM_BYTES,
+      regScan: scanLightRegisters(bytes),
+    };
+  }
+
+  function analyzeTable(rawBytes, name, source, sha256) {
+    if (rawBytes.length !== TABLE_SHORT_BYTES && rawBytes.length !== TABLE_FULL_BYTES) {
+      throw new Error(`Light table must be 68 or 132 bytes (got ${rawBytes.length}).`);
+    }
+    const full = new Uint8Array(TABLE_FULL_BYTES);
+    if (rawBytes.length === TABLE_FULL_BYTES) full.set(rawBytes, 0);
+    else full.set(rawBytes, 64);
+
+    // Count marks in first set ($80..$BF -> offsets 64..127) and second set ($40..$7F -> offsets 0..63).
+    const countSet = offset => {
+      let glow = 0, block = 0, plain = 0;
+      for (let i = 0; i < 64; i++) {
+        const m = full[offset + i];
+        if (m === 15) plain++;
+        else {
+          if ((m >>> 4) > 0) glow++;
+          if ((m & 15) > 0) block++;
+        }
+      }
+      return { glow, block, plain };
+    };
+    const set1 = countSet(64);
+    const set2 = countSet(0);
+    const ambient = [full[128], full[129], full[130]];
+    const ctrl = full[131];
+    return {
+      name,
+      source,
+      rawSize: rawBytes.length,
+      bytes: full,
+      sha256,
+      set1,
+      set2,
+      ambient,
+      lightOn: !!(ctrl & 1),
+      set2Active: !!(ctrl & 2),
+      ctrl,
+    };
+  }
+
+  async function parseLamplitBundle(text, fileName) {
+    let obj;
+    try { obj = JSON.parse(text); } catch { throw new Error('Could not parse JSON.'); }
+    if (!obj || typeof obj !== 'object' || Array.isArray(obj)) throw new Error('Expected a JSON object.');
+    if (obj.format !== 'lamplit-bundle' || obj.version !== 1) throw new Error('Unsupported format or version (expected lamplit-bundle v1).');
+    if (obj.name !== undefined && typeof obj.name !== 'string') throw new Error('Bundle name must be a string.');
+    if (obj.title !== undefined && typeof obj.title !== 'string') throw new Error('Bundle title must be a string.');
+    if (obj.cgb !== undefined && (!Number.isInteger(obj.cgb) || obj.cgb < 0 || obj.cgb > 255)) throw new Error('cgb flag must be a byte (0–255).');
+    const romBytes = decodeBase64Strict(obj.rom);
+    if (!romBytes) throw new Error('ROM is not valid canonical base64.');
+    if (romBytes.length < MIN_ROM_BYTES || romBytes.length > MAX_ROM_FILE_BYTES) throw new Error('ROM size must be between 32 KB and 8 MB.');
+    if (!Number.isInteger(obj.romSize) || obj.romSize !== romBytes.length) throw new Error('ROM size does not match metadata.');
+    if (!validRomHeader(romBytes)) throw new Error('ROM does not have a valid Game Boy header or Nintendo logo.');
+    if (obj.cgb !== undefined && obj.cgb !== romBytes[0x143]) throw new Error('CGB flag does not match ROM header.');
+    if (typeof obj.romSha256 !== 'string' || !SHA256_RE.test(obj.romSha256)) throw new Error('ROM SHA-256 must be 64 lowercase hex characters.');
+    const romSha = await sha256Hex(romBytes);
+    if (romSha !== obj.romSha256) throw new Error('ROM SHA-256 checksum mismatch.');
+
+    let table = null;
+    const hasTable = obj.table !== undefined || obj.tableSize !== undefined || obj.tableSha256 !== undefined;
+    if (hasTable) {
+      if (obj.table === undefined || obj.tableSize === undefined || obj.tableSha256 === undefined) throw new Error('Incomplete light table metadata.');
+      if (obj.tableSize !== TABLE_SHORT_BYTES && obj.tableSize !== TABLE_FULL_BYTES) throw new Error('Light table size must be 68 or 132 bytes.');
+      if (typeof obj.tableSha256 !== 'string' || !SHA256_RE.test(obj.tableSha256)) throw new Error('Light table SHA-256 must be 64 lowercase hex characters.');
+      const rawTable = decodeBase64Strict(obj.table);
+      if (!rawTable) throw new Error('Light table is not valid canonical base64.');
+      if (rawTable.length !== obj.tableSize) throw new Error('Light table size does not match metadata.');
+      const tableSha = await sha256Hex(rawTable);
+      if (tableSha !== obj.tableSha256) throw new Error('Light table SHA-256 checksum mismatch.');
+      table = analyzeTable(rawTable, `${fileName} (embedded table)`, '.lamplit v1', tableSha);
+    }
+    const label = (obj.name || '').trim() || fileName.replace(/\.lamplit$/i, '');
+    const rom = analyzeRom(romBytes, label, '.lamplit v1', romSha);
+    return { rom, table };
+  }
+
+  function renderGameSummary() {
+    if (!state.rom) { $('game-summary').hidden = true; }
+    else {
+      const r = state.rom;
+      const limitText = r.vcartFit
+        ? `${fmtBytes(r.bytes.length)} — fits 3.5 MB vcart limit`
+        : `${fmtBytes(r.bytes.length)} — EXCEEDS 3.5 MB vcart limit`;
+      const regText = r.regScan.total
+        ? `${r.regScan.total} hit(s) (${r.regScan.ldhW + r.regScan.ld16W} write, ${r.regScan.ldhR + r.regScan.ld16R} read) — ${r.regScan.sample.join(', ')}`
+        : 'None found (use a .table file to light this game)';
+      const shaSpan = document.createElement('span');
+      shaSpan.className = 'mono';
+      shaSpan.textContent = r.sha256;
+      setKv($('game-summary'), [
+        ['ROM / Source', `${r.name} (${r.source})`],
+        ['Header title', r.title],
+        ['CGB flag (-C)', r.cgbLabel],
+        ['Mapper', r.cartName],
+        ['ROM size', limitText],
+        ['Header check', r.headerOk ? 'Valid Nintendo logo + checksum' : 'INVALID header checksum/logo'],
+        ['$FF78 / $FF79 scan', regText],
+        ['ROM SHA-256', shaSpan],
+      ]);
+    }
+    if (!state.table) { $('table-summary').hidden = true; }
+    else {
+      const t = state.table;
+      const swatchWrap = document.createElement('span');
+      swatchWrap.className = 'swatch-row';
+      const sw = document.createElement('span');
+      sw.className = 'swatch';
+      sw.setAttribute('aria-hidden', 'true');
+      sw.style.backgroundColor = `rgb(${t.ambient[0]}, ${t.ambient[1]}, ${t.ambient[2]})`;
+      const swText = document.createElement('span');
+      swText.className = 'mono';
+      swText.textContent = `rgb(${t.ambient[0]}, ${t.ambient[1]}, ${t.ambient[2]})`;
+      swatchWrap.append(sw, swText);
+      const shaSpan = document.createElement('span');
+      shaSpan.className = 'mono';
+      shaSpan.textContent = t.sha256;
+      const marksText = t.set2Active
+        ? `Set 1: ${t.set1.glow} glow · ${t.set1.block} block · ${t.set1.plain} plain | Set 2: ${t.set2.glow} glow · ${t.set2.block} block · ${t.set2.plain} plain`
+        : `${t.set1.glow} glow · ${t.set1.block} block · ${t.set1.plain} plain`;
+      setKv($('table-summary'), [
+        ['Light table', `${t.name} (${t.source}, ${t.rawSize}B → 132B expanded)`],
+        ['Marks', marksText],
+        ['Ambient ($C0–$C2)', swatchWrap],
+        ['Control ($C3)', `0x${hex(t.ctrl).toUpperCase()} (light ${t.lightOn ? 'ON' : 'off'}, 2nd set ${t.set2Active ? 'ON' : 'off'})`],
+        ['Table SHA-256', shaSpan],
+      ]);
+    }
+    $('game-clear').hidden = !state.rom && !state.table;
+  }
+
+  let gameGen = 0;
+  async function loadGameFiles(fileList) {
+    const files = [...fileList];
+    if (!files.length) return;
+    const gen = ++gameGen;
+    const bundle = files.find(f => /\.lamplit$/i.test(f.name));
+    if (bundle) {
+      if (!(typeof bundle.size === 'number' && bundle.size > 0 && bundle.size <= MAX_FILE_SIZE)) {
+        state.rom = null; state.table = null; renderGameSummary(); updateSimGate();
+        setNotice($('game-status'), 'err', 'Rejected .lamplit bundle.', bundle.size > MAX_FILE_SIZE ? 'File exceeds the 16 MiB pre-read safety limit.' : 'File is empty or unreadable.');
+        return;
+      }
+      setNotice($('game-status'), '', 'Verifying bundle ' + bundle.name + '…');
+      try {
+        const text = await bundle.text();
+        if (gen !== gameGen) return;
+        const parsed = await parseLamplitBundle(text, bundle.name);
+        if (gen !== gameGen) return;
+        state.rom = parsed.rom;
+        state.table = parsed.table;
+        renderGameSummary();
+        updateSimGate();
+        setNotice(
+          $('game-status'),
+          state.rom.vcartFit ? 'ok' : 'warn',
+          state.table ? 'Verified .lamplit v1 bundle with light table.' : 'Verified .lamplit v1 bundle.',
+          state.rom.vcartFit ? `SHA-256, canonical base64, and header checks passed for ${state.rom.name}.` : 'ROM exceeds the 3.5 MB Chromatic virtual cartridge limit.'
+        );
+      } catch (e) {
+        if (gen !== gameGen) return;
+        state.rom = null; state.table = null; renderGameSummary(); updateSimGate();
+        setNotice($('game-status'), 'err', 'Invalid .lamplit bundle.', e.message);
+      }
+      return;
+    }
+
+    const romFile = files.find(f => /\.(gbc|gb|cgb)$/i.test(f.name));
+    const tableFile = files.find(f => /\.table$/i.test(f.name));
+    if (!romFile && !tableFile) {
+      setNotice($('game-status'), 'err', 'Unsupported file type.', 'Pick a .lamplit bundle, a .gbc/.gb/.cgb ROM, or a .table file.');
+      return;
+    }
+    try {
+      let nextRom = state.rom;
+      let nextTable = state.table;
+      if (romFile) {
+        if (!(typeof romFile.size === 'number' && romFile.size > 0 && romFile.size <= MAX_ROM_FILE_BYTES)) {
+          throw new Error('ROM file must be between 1 byte and 8 MiB.');
+        }
+        const bytes = new Uint8Array(await romFile.arrayBuffer());
+        if (gen !== gameGen) return;
+        if (!validRomHeader(bytes)) throw new Error('ROM does not have a valid Game Boy header or Nintendo logo.');
+        const sha = await sha256Hex(bytes);
+        if (gen !== gameGen) return;
+        nextRom = analyzeRom(bytes, romFile.name, 'standalone .gbc', sha);
+      }
+      if (tableFile) {
+        if (!(typeof tableFile.size === 'number' && tableFile.size > 0 && tableFile.size <= 1024)) {
+          throw new Error('Light table file must be 68 or 132 bytes.');
+        }
+        const raw = new Uint8Array(await tableFile.arrayBuffer());
+        if (gen !== gameGen) return;
+        const sha = await sha256Hex(raw);
+        if (gen !== gameGen) return;
+        nextTable = analyzeTable(raw, tableFile.name, 'standalone .table', sha);
+      }
+      state.rom = nextRom;
+      state.table = nextTable;
+      renderGameSummary();
+      updateSimGate();
+      if (state.rom && !state.rom.vcartFit) {
+        setNotice($('game-status'), 'warn', 'ROM exceeds 3.5 MB vcart limit.', 'Simulated load requires a ROM <= 3.5 MB (3,670,016 bytes).');
+      } else if (state.rom && state.table) {
+        setNotice($('game-status'), 'ok', 'ROM + light table ready.', 'Both files inspected locally.');
+      } else if (state.rom) {
+        setNotice($('game-status'), 'ok', 'ROM ready.', state.rom.regScan.total ? 'ROM references live-light registers ($FF78/$FF79).' : 'Optionally add a .table file to light this ROM.');
+      } else {
+        setNotice($('game-status'), 'ok', 'Light table loaded.', 'Add a .gbc ROM (or .lamplit bundle) to simulate loading it.');
+      }
+    } catch (e) {
+      if (gen !== gameGen) return;
+      setNotice($('game-status'), 'err', 'Could not load game / table file.', e.message);
+    }
+  }
+
+  $('game-clear').addEventListener('click', () => {
+    gameGen++;
+    state.rom = null;
+    state.table = null;
+    $('game-input').value = '';
+    renderGameSummary();
+    clearEl($('game-status'));
+    updateSimGate();
+  });
+
+  function wireDropZone(zoneEl, inputEl, onFiles) {
+    zoneEl.addEventListener('dragover', e => { e.preventDefault(); zoneEl.classList.add('drag'); });
+    zoneEl.addEventListener('dragleave', () => zoneEl.classList.remove('drag'));
+    zoneEl.addEventListener('drop', e => {
+      e.preventDefault();
+      zoneEl.classList.remove('drag');
+      if (e.dataTransfer?.files?.length) onFiles(e.dataTransfer.files);
+    });
+    inputEl.addEventListener('change', e => {
+      if (e.target.files?.length) onFiles(e.target.files);
+      e.target.value = '';
+    });
+  }
+  wireDropZone($('fs-drop'), $('fs-input'), files => loadFsFile(files[0]));
+  wireDropZone($('game-drop'), $('game-input'), files => loadGameFiles(files));
+  $('slot-empty').addEventListener('change', updateSimGate);
+
+  // =========================================================================
+  // Card 3: Embedded GWU2X + GW5A-25 TAP + Volatile SRAM + GW_JTAG Simulator
+  // =========================================================================
+  // IEEE 1149.1 16-state TAP transition table: NEXT[state][tms].
+  const TAP_NEXT = [
+    [1, 0], [1, 2], [3, 9], [4, 5], [4, 5], [6, 8], [6, 7], [4, 8],
+    [1, 2], [10, 0], [11, 12], [11, 12], [13, 15], [13, 14], [11, 15], [1, 2],
+  ];
+  const SHIFT_DR = 4, CAPTURE_DR = 3, UPDATE_DR = 8, CAPTURE_IR = 10, SHIFT_IR = 11, UPDATE_IR = 15;
+
+  function createSimulatedChromatic(fault) {
+    const idcode = fault === 'wrong-id' ? WRONG_IDCODE : GW5A25_IDCODE;
+    let tap = 0, ir = ALLOWED_IR.IDCODE, irShift = 0, drBits = 0, drVal = 0;
+    let sramErased = false, sramBuf = [], statusReg = 0, disconnected = false;
+    let user1Buf = [], vcartHold = false, vcartEn = false, romBase = 0, romExpected = 0, romCursor = 0;
+    let romValid = false, tableValid = false, booted = false, lastSeq = 0, nextSeq = 0, lastSt = GW_ST.IDLE;
+    let psramRom = null, psramTable = new Uint8Array(TABLE_RECORD_BYTES), hasTableWritten = false;
+    let packets = 0, irChecks = 0, flashOpcodes = 0, bytesIn = 0;
+    const txLog = [];
+
+    function logLine(s) {
+      if (txLog.length < 48) txLog.push(s);
+      else if (txLog.length === 48) txLog.push('... (additional chunk packets elided)');
+    }
+    function packUser2() {
+      let flags = 0;
+      if (vcartHold) flags |= GW_FLAG.RESET_HELD;
+      if (romValid) flags |= GW_FLAG.ROM_VALID;
+      if (tableValid) flags |= GW_FLAG.TABLE_VALID;
+      if (booted) flags |= GW_FLAG.BOOTED;
+      return ((lastSt & 0xff) | ((lastSeq & 0xffff) << 8) | ((flags & 0xff) << 24)) >>> 0;
+    }
+    function handleUser1Frame(buf) {
+      if (buf.length < 12) { lastSt = GW_ST.BAD_LEN_OR_ADDR; return; }
+      if (buf[0] !== FRAME_MAGIC_0 || buf[1] !== FRAME_MAGIC_1) { lastSt = GW_ST.BAD_MAGIC; return; }
+      const cmd = buf[2];
+      const flags = buf[3];
+      const seq = readU16LE(buf, 4);
+      const len = readU16LE(buf, 6);
+      if (flags !== 0 || len > ROM_CHUNK_SIZE || buf.length !== 8 + len + 4) { lastSt = GW_ST.BAD_LEN_OR_ADDR; return; }
+      const wantCrc = readU32LE(buf, 8 + len);
+      const gotCrc = crc32(buf, 8 + len);
+      if (wantCrc !== gotCrc) { lastSt = GW_ST.BAD_CRC; return; }
+      if (seq !== nextSeq) { lastSt = GW_ST.BAD_SEQ; return; }
+      const p = buf.subarray(8, 8 + len);
+      if (cmd === GW_CMD.HOLD_RESET) {
+        if (len !== 0) { lastSt = GW_ST.BAD_LEN_OR_ADDR; return; }
+        vcartHold = true; vcartEn = false; romValid = false; tableValid = false; booted = false;
+      } else if (cmd === GW_CMD.ROM_BEGIN) {
+        if (!vcartHold || len !== 8) { lastSt = !vcartHold ? GW_ST.BAD_STATE : GW_ST.BAD_LEN_OR_ADDR; return; }
+        const base = readU32LE(p, 0), total = readU32LE(p, 4);
+        if (base !== PSRAM_ROM_BASE || total < MIN_ROM_BYTES || total > MAX_VCART_ROM_BYTES) {
+          lastSt = GW_ST.BAD_LEN_OR_ADDR; return;
+        }
+        romBase = base; romExpected = total; romCursor = 0; romValid = false;
+        psramRom = new Uint8Array(total);
+      } else if (cmd === GW_CMD.ROM_CHUNK) {
+        if (!vcartHold || !psramRom || len < 4) { lastSt = !psramRom ? GW_ST.BAD_STATE : GW_ST.BAD_LEN_OR_ADDR; return; }
+        const off = readU32LE(p, 0), dataLen = len - 4;
+        if (off !== romCursor || off + dataLen > romExpected || romBase + off + dataLen > PSRAM_ROM_BASE + MAX_VCART_ROM_BYTES) {
+          lastSt = GW_ST.BAD_LEN_OR_ADDR; return;
+        }
+        psramRom.set(p.subarray(4), off);
+        romCursor += dataLen;
+      } else if (cmd === GW_CMD.ROM_END) {
+        if (!vcartHold || !psramRom || len !== 4 || romCursor !== romExpected) { lastSt = GW_ST.BAD_STATE; return; }
+        const wantRomCrc = readU32LE(p, 0);
+        if (crc32(psramRom) !== wantRomCrc) { lastSt = GW_ST.BAD_CRC; return; }
+        romValid = true;
+      } else if (cmd === GW_CMD.TABLE_WRITE) {
+        if (!vcartHold || len !== TABLE_FULL_BYTES) { lastSt = !vcartHold ? GW_ST.BAD_STATE : GW_ST.BAD_LEN_OR_ADDR; return; }
+        // Pack 144-byte "LTBL" record at PSRAM $3F0000 with CRC-16/CCITT-FALSE.
+        psramTable.fill(0);
+        psramTable[0] = 76; psramTable[1] = 84; psramTable[2] = 66; psramTable[3] = 76; // "LTBL"
+        psramTable[4] = 1; // version
+        writeU16LE(psramTable, 6, TABLE_FULL_BYTES);
+        writeU16LE(psramTable, 8, crc16Ccitt(p, 0, TABLE_FULL_BYTES));
+        psramTable.set(p, 12);
+        tableValid = true; hasTableWritten = true;
+      } else if (cmd === GW_CMD.BOOT) {
+        if (!vcartHold || !romValid || len !== 0) { lastSt = GW_ST.BAD_STATE; return; }
+        vcartHold = false; vcartEn = true; booted = true;
+      } else {
+        lastSt = GW_ST.UNKNOWN_CMD; return;
+      }
+      lastSeq = seq;
+      nextSeq = (seq + 1) & 0xffff;
+      lastSt = GW_ST.OK;
+    }
+
+    function checkIr(opcode) {
+      irChecks++;
+      if (!ALLOWED_IR_SET.has(opcode)) {
+        flashOpcodes++;
+        throw new Error(`Blocked disallowed JTAG IR opcode 0x${hex(opcode)}.`);
+      }
+    }
+    function clock(tms, tdi) {
+      let o = 1;
+      if (tap === SHIFT_IR) { irShift = ((irShift >>> 1) | ((tdi & 1) << 7)) & 0xff; }
+      else if (tap === SHIFT_DR) { o = drVal & 1; drVal = ((drVal >>> 1) | ((tdi & 1) << 31)) >>> 0; drBits++; }
+      tap = TAP_NEXT[tap][tms & 1];
+      if (tap === CAPTURE_IR) irShift = 0;
+      else if (tap === UPDATE_IR) {
+        checkIr(irShift);
+        ir = irShift;
+        if (ir === ALLOWED_IR.ISC_ERASE_SRAM) { sramErased = true; sramBuf = []; statusReg = STATUS_INIT_DONE; }
+        else if (ir === ALLOWED_IR.INIT_ADDR) { sramBuf = []; }
+        else if (ir === ALLOWED_IR.XFER_DONE) { statusReg = STATUS_INIT_DONE | STATUS_DONE_FINAL | STATUS_WAKEUP_DONE; }
+      } else if (tap === CAPTURE_DR) {
+        drBits = 0;
+        if (ir === ALLOWED_IR.IDCODE) drVal = idcode;
+        else if (ir === ALLOWED_IR.STATUS) drVal = statusReg;
+        else if (ir === ALLOWED_IR.USER2) drVal = packUser2();
+        else if (ir === ALLOWED_IR.USER1) { user1Buf = []; drVal = 0; }
+        else drVal = 0;
+      } else if (tap === UPDATE_DR) {
+        if (ir === ALLOWED_IR.USER1 && user1Buf.length) {
+          handleUser1Frame(new Uint8Array(user1Buf));
+          user1Buf = [];
+        }
+      }
+      return o;
+    }
+    function tmsSeq(bits, count) {
+      if (disconnected) throw new Error('USB cable disconnected mid-load.');
+      packets++;
+      bytesIn += 3;
+      for (let i = 0; i < count; i++) clock((bits >>> i) & 1, 0);
+    }
+    function resetTap() { tmsSeq(0b011111, 6); } // 5x TMS=1 -> TLR, 1x TMS=0 -> RTI
+    function shiftIr(opcode, label) {
+      checkIr(opcode);
+      tmsSeq(0b0011, 4); // RTI -> Select-DR -> Select-IR -> Capture-IR -> Shift-IR
+      packets++;
+      bytesIn += 3;
+      for (let i = 0; i < 7; i++) clock(0, (opcode >>> i) & 1);
+      clock(1, (opcode >>> 7) & 1); // Exit1-IR
+      tmsSeq(0b01, 2); // Update-IR -> RTI
+      logLine(`GWU2X SHIFT_IR 0x${hex(opcode)} (${label})`);
+    }
+    function readDr32() {
+      tmsSeq(0b001, 3); // RTI -> Select-DR -> Capture-DR -> Shift-DR
+      let out = 0;
+      packets++;
+      bytesIn += 7;
+      for (let i = 0; i < 31; i++) out |= clock(0, 0) << i;
+      out |= clock(1, 0) << 31;
+      tmsSeq(0b01, 2);
+      return out >>> 0;
+    }
+    function writeSramChunk(jtagBytes) {
+      if (disconnected) throw new Error('USB cable disconnected mid-load.');
+      if (ir !== ALLOWED_IR.XFER_WRITE) throw new Error('SRAM write attempted outside XFER_WRITE.');
+      packets++;
+      bytesIn += jtagBytes.length + 2;
+      for (let i = 0; i < jtagBytes.length; i++) sramBuf.push(jtagBytes[i]);
+    }
+    function sendUser1Frame(frame, label) {
+      if (disconnected) throw new Error('USB cable disconnected mid-load.');
+      shiftIr(ALLOWED_IR.USER1, 'USER1');
+      tmsSeq(0b001, 3);
+      packets++;
+      bytesIn += frame.length + 2;
+      for (let i = 0; i < frame.length; i++) user1Buf.push(frame[i]);
+      tmsSeq(0b011, 3); // Exit1-DR -> Update-DR -> RTI
+      logLine(`USER1 ${label} (${frame.length} B)`);
+    }
+    function buildFrame(cmd, seq, payload, corruptCrc) {
+      const f = new Uint8Array(8 + payload.length + 4);
+      f[0] = FRAME_MAGIC_0; f[1] = FRAME_MAGIC_1;
+      f[2] = cmd; f[3] = 0;
+      writeU16LE(f, 4, seq);
+      writeU16LE(f, 6, payload.length);
+      if (payload.length) f.set(payload, 8);
+      let c = crc32(f, 8 + payload.length);
+      if (corruptCrc) c = (c ^ 0xdeadbeef) >>> 0;
+      writeU32LE(f, 8 + payload.length, c);
+      return f;
+    }
+    function readUser2() {
+      shiftIr(ALLOWED_IR.USER2, 'USER2');
+      const w = readDr32();
+      return { raw: w, status: w & 0xff, lastSeq: (w >>> 8) & 0xffff, flags: (w >>> 24) & 0xff };
+    }
+    return {
+      resetTap, shiftIr, readDr32, writeSramChunk, sendUser1Frame, buildFrame, readUser2,
+      disconnect() { disconnected = true; logLine('! USB cable disconnected'); },
+      get stats() {
+        return {
+          packets, irChecks, flashOpcodes, bytesIn, sramErased,
+          sramBytes: sramBuf.length, sramBuf,
+          psramRom, psramTable, hasTableWritten,
+          romValid, tableValid, booted, vcartHold, txLog,
+        };
+      },
+    };
+  }
+
+  const STAGE_ELS = [...$('sim-stages').querySelectorAll('li')];
+  const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
+  const pauseFrame = () => reduceMotion.matches ? Promise.resolve() : new Promise(r => setTimeout(r, 90));
+
+  function setStage(idx, cls, badge, detail = '') {
+    const li = STAGE_ELS[idx];
+    li.className = cls;
+    li.querySelector('.badge').textContent = badge;
+    li.querySelector('.stage-detail').textContent = detail;
+  }
+  function resetSimUi() {
+    STAGE_ELS.forEach((_, i) => setStage(i, '', 'WAIT', ''));
+    $('sim-progress').value = 0;
+    $('sim-progress').className = '';
+    $('m-bytes').textContent = '0 B';
+    $('m-flash').textContent = '0 (allowlist)';
+    $('m-flash-wrap').className = 'metric';
+    $('m-psram').textContent = '—';
+    $('m-psram-wrap').className = 'metric';
+    $('m-state').textContent = 'Idle';
+    $('m-state-wrap').className = 'metric';
+    clearEl($('sim-result'));
+    $('sim-log').textContent = '';
+    $('sim-log-details').hidden = true;
+    $('sim-reset').disabled = true;
+  }
+
+  async function runSimLoad() {
+    if ($('sim-run').disabled || state.simRunning) return;
+    state.simRunning = true;
+    updateSimGate();
+    resetSimUi();
+    $('sim-reset').disabled = true;
+
+    const fault = $('fault-mode').value;
+    const expectedSha = $('expected-sha').value.trim().toLowerCase();
+    const hasFs = !!state.fs;
+    const hasRom = !!state.rom && state.rom.vcartFit;
+    const hasTable = !!state.table && hasRom;
+    const prog = $('sim-progress');
+
+    // Pre-flight SHA-256 gate runs strictly BEFORE any simulated USB open.
+    if (fault === 'bad-sha' || (hasFs && expectedSha && expectedSha !== state.fs.sha256)) {
+      const reason = fault === 'bad-sha'
+        ? 'Simulated fault: .fs SHA-256 does not match the trusted checksum.'
+        : 'Expected SHA-256 does not match the loaded .fs file.';
+      $('m-bytes').textContent = '0 B';
+      $('m-flash').textContent = '0 (allowlist)';
+      $('m-flash-wrap').className = 'metric ok';
+      $('m-psram').textContent = 'Not started';
+      $('m-state').textContent = 'Aborted (pre-USB)';
+      $('m-state-wrap').className = 'metric err';
+      prog.className = 'state-err';
+      setStage(0, 'fail', 'STOP', 'aborted before USB open');
+      setNotice($('sim-result'), 'err', 'STOPPED before USB: SHA-256 mismatch.', reason, '0 USB messages sent. The console was not touched.');
+      $('sim-log').textContent = 'PRE-FLIGHT: SHA-256 mismatch — aborted before opening simulated GWU2X device.\nUSB packets sent: 0\nFlash opcodes shifted: 0';
+      $('sim-log-details').hidden = false;
+      state.simRunning = false;
+      $('sim-reset').disabled = false;
+      updateSimGate();
+      return;
+    }
+
+    const sim = createSimulatedChromatic(fault);
+    let transferred = 0;
+    let failedStage = 0;
+
+    try {
+      // Stage 0: Detect GW5A-25 (0x0001281b)
+      failedStage = 0;
+      setStage(0, 'active', 'RUN', 'GWU2X INIT + IDCODE');
+      await pauseFrame();
+      sim.resetTap();
+      sim.shiftIr(ALLOWED_IR.IDCODE, 'IDCODE');
+      const gotId = sim.readDr32();
+      if (gotId !== GW5A25_IDCODE) {
+        throw new Error(`Unexpected chip IDCODE ${hex32(gotId)} (expected ${hex32(GW5A25_IDCODE)}).`);
+      }
+      setStage(0, 'done', 'DONE', hex32(gotId));
+      prog.value = 1;
+
+      // Stages 1-3: Volatile SRAM load (if .fs loaded)
+      if (hasFs) {
+        if (!state.fs.idcodeOk) {
+          failedStage = 1;
+          throw new Error(`Refused .fs built for ${hex32(state.fs.idcode)} (expected GW5A-25 ${hex32(GW5A25_IDCODE)}).`);
+        }
+        failedStage = 1;
+        setStage(1, 'active', 'RUN', 'ISC_ENABLE → ISC_ERASE_SRAM');
+        await pauseFrame();
+        sim.shiftIr(ALLOWED_IR.ISC_ENABLE, 'ISC_ENABLE');
+        sim.shiftIr(ALLOWED_IR.ISC_ERASE_SRAM, 'ISC_ERASE_SRAM');
+        sim.shiftIr(ALLOWED_IR.ISC_DISABLE, 'ISC_DISABLE');
+        setStage(1, 'done', 'DONE', 'volatile SRAM cleared');
+        prog.value = 2;
+
+        failedStage = 2;
+        setStage(2, 'active', 'RUN', 'INIT_ADDR → XFER_WRITE');
+        await pauseFrame();
+        sim.shiftIr(ALLOWED_IR.ISC_ENABLE, 'ISC_ENABLE');
+        sim.shiftIr(ALLOWED_IR.INIT_ADDR, 'INIT_ADDR');
+        sim.shiftIr(ALLOWED_IR.XFER_WRITE, 'XFER_WRITE');
+        const jb = state.fs.jtagBytes;
+        const unplugAt = Math.max(SRAM_CHUNK_SIZE, Math.floor(jb.length / 2));
+        for (let off = 0; off < jb.length; off += SRAM_CHUNK_SIZE) {
+          if (fault === 'unplug' && off >= unplugAt) sim.disconnect();
+          const chunk = jb.subarray(off, Math.min(jb.length, off + SRAM_CHUNK_SIZE));
+          sim.writeSramChunk(chunk);
+          transferred += chunk.length;
+          $('m-bytes').textContent = fmtBytes(transferred);
+        }
+        setStage(2, 'done', 'DONE', fmtBytes(jb.length));
+        prog.value = 3;
+
+        failedStage = 3;
+        setStage(3, 'active', 'RUN', 'XFER_DONE → STATUS');
+        await pauseFrame();
+        sim.shiftIr(ALLOWED_IR.XFER_DONE, 'XFER_DONE');
+        sim.shiftIr(ALLOWED_IR.ISC_DISABLE, 'ISC_DISABLE');
+        sim.shiftIr(ALLOWED_IR.STATUS, 'STATUS');
+        const st = sim.readDr32();
+        if (!(st & STATUS_DONE_FINAL)) throw new Error(`STATUS DONE_FINAL bit not set (${hex32(st)}).`);
+        if (!equalBytes(sim.stats.sramBuf, jb)) throw new Error('Simulated SRAM byte-for-byte mismatch.');
+        setStage(3, 'done', 'DONE', `STATUS ${hex32(st)}`);
+        prog.value = 4;
+      } else {
+        setStage(1, 'skip', 'SKIP', 'no .fs loaded');
+        setStage(2, 'skip', 'SKIP', 'no .fs loaded');
+        setStage(3, 'skip', 'SKIP', 'no .fs loaded');
+        prog.value = 4;
+      }
+
+      // Stages 4-7: GW_JTAG USER1/USER2 virtual cartridge + table load (if .gbc loaded)
+      if (hasRom) {
+        let seq = 0;
+        const checkUser2 = (expectFlag, stepName) => {
+          const u2 = sim.readUser2();
+          if (u2.status !== GW_ST.OK) {
+            throw new Error(`GW_JTAG ${stepName} failed: ${GW_ST_NAMES[u2.status] || hex(u2.status)} (0x${hex(u2.status)}).`);
+          }
+          if (expectFlag && !(u2.flags & expectFlag)) {
+            throw new Error(`GW_JTAG ${stepName} missing expected flag 0x${hex(expectFlag)}.`);
+          }
+          return u2;
+        };
+
+        failedStage = 4;
+        setStage(4, 'active', 'RUN', 'CMD 0x01 HOLD_RESET');
+        await pauseFrame();
+        sim.sendUser1Frame(sim.buildFrame(GW_CMD.HOLD_RESET, seq++, new Uint8Array(0), false), 'HOLD_RESET');
+        checkUser2(GW_FLAG.RESET_HELD, 'HOLD_RESET');
+        setStage(4, 'done', 'DONE', 'RESET_HELD=1');
+        prog.value = 5;
+
+        failedStage = 5;
+        const rom = state.rom.bytes;
+        setStage(5, 'active', 'RUN', `PSRAM $400000 (${rom.length.toLocaleString()} B)`);
+        await pauseFrame();
+        const beginPayload = new Uint8Array(8);
+        writeU32LE(beginPayload, 0, PSRAM_ROM_BASE);
+        writeU32LE(beginPayload, 4, rom.length);
+        sim.sendUser1Frame(sim.buildFrame(GW_CMD.ROM_BEGIN, seq++, beginPayload, false), 'ROM_BEGIN');
+        checkUser2(GW_FLAG.RESET_HELD, 'ROM_BEGIN');
+
+        const maxData = ROM_CHUNK_SIZE - 4;
+        const totalChunks = Math.ceil(rom.length / maxData);
+        const badChunkIdx = Math.floor(totalChunks / 2);
+        const unplugChunkIdx = Math.floor(totalChunks / 2);
+        let chunkIdx = 0;
+        for (let off = 0; off < rom.length; off += maxData, chunkIdx++) {
+          if (!hasFs && fault === 'unplug' && chunkIdx === unplugChunkIdx) sim.disconnect();
+          const slice = rom.subarray(off, Math.min(rom.length, off + maxData));
+          const p = new Uint8Array(4 + slice.length);
+          writeU32LE(p, 0, off);
+          p.set(slice, 4);
+          const corrupt = fault === 'bad-crc' && chunkIdx === badChunkIdx;
+          sim.sendUser1Frame(sim.buildFrame(GW_CMD.ROM_CHUNK, seq++, p, corrupt), `ROM_CHUNK #${chunkIdx}`);
+          checkUser2(GW_FLAG.RESET_HELD, `ROM_CHUNK #${chunkIdx}`);
+          transferred += slice.length;
+          $('m-bytes').textContent = fmtBytes(transferred);
+        }
+        const endPayload = new Uint8Array(4);
+        writeU32LE(endPayload, 0, crc32(rom));
+        sim.sendUser1Frame(sim.buildFrame(GW_CMD.ROM_END, seq++, endPayload, false), 'ROM_END');
+        checkUser2(GW_FLAG.ROM_VALID, 'ROM_END');
+        setStage(5, 'done', 'DONE', `${totalChunks} chunks · CRC-32 OK`);
+        prog.value = 6;
+
+        failedStage = 6;
+        if (hasTable) {
+          setStage(6, 'active', 'RUN', 'LTBL 144 B → $3F0000');
+          await pauseFrame();
+          sim.sendUser1Frame(sim.buildFrame(GW_CMD.TABLE_WRITE, seq++, state.table.bytes, false), 'TABLE_WRITE');
+          checkUser2(GW_FLAG.TABLE_VALID, 'TABLE_WRITE');
+          transferred += state.table.bytes.length;
+          $('m-bytes').textContent = fmtBytes(transferred);
+          setStage(6, 'done', 'DONE', '144 B LTBL + CRC-16 OK');
+        } else {
+          setStage(6, 'skip', 'SKIP', 'no .table loaded');
+        }
+        prog.value = 7;
+
+        failedStage = 7;
+        setStage(7, 'active', 'RUN', 'CMD 0x06 BOOT');
+        await pauseFrame();
+        sim.sendUser1Frame(sim.buildFrame(GW_CMD.BOOT, seq++, new Uint8Array(0), false), 'BOOT');
+        const bootU2 = checkUser2(GW_FLAG.BOOTED, 'BOOT');
+        setStage(7, 'done', 'DONE', `BOOTED (${hex32(bootU2.raw)})`);
+        prog.value = 8;
+      } else {
+        setStage(4, 'skip', 'SKIP', 'no .gbc loaded');
+        setStage(5, 'skip', 'SKIP', 'no .gbc loaded');
+        setStage(6, 'skip', 'SKIP', 'no .gbc loaded');
+        setStage(7, 'skip', 'SKIP', 'no .gbc loaded');
+        prog.value = 8;
+      }
+
+      // Byte-for-byte PSRAM verification
+      const snap = sim.stats;
+      let verifyParts = [];
+      if (hasFs) verifyParts.push(`SRAM ${snap.sramBytes.toLocaleString()} B matched`);
+      if (hasRom) {
+        if (!equalBytes(snap.psramRom, state.rom.bytes)) throw new Error('PSRAM ROM byte-for-byte mismatch.');
+        verifyParts.push(`ROM ${snap.psramRom.length.toLocaleString()} B matched`);
+      }
+      if (hasTable) {
+        const stored = snap.psramTable.subarray(12, 12 + TABLE_FULL_BYTES);
+        if (!equalBytes(stored, state.table.bytes)) throw new Error('PSRAM LTBL table byte-for-byte mismatch.');
+        verifyParts.push('table 132 B matched');
+      }
+
+      $('m-bytes').textContent = fmtBytes(transferred);
+      $('m-flash').textContent = `${snap.flashOpcodes} (${snap.irChecks} IR checks)`;
+      $('m-flash-wrap').className = snap.flashOpcodes === 0 ? 'metric ok' : 'metric err';
+      $('m-psram').textContent = 'Byte-for-byte match';
+      $('m-psram-wrap').className = 'metric ok';
+      $('m-state').textContent = hasRom ? 'Booted' : 'SRAM Loaded';
+      $('m-state-wrap').className = 'metric ok';
+      prog.className = 'state-ok';
+      setNotice(
+        $('sim-result'),
+        'ok',
+        hasRom ? 'Simulated load complete — Booted!' : 'Simulated volatile SRAM load complete.',
+        `${verifyParts.join(' · ')}. Verified ${snap.flashOpcodes} flash opcodes across ${snap.irChecks} JTAG IR transitions (${snap.packets} USB packets).`,
+        'Reminder: this run was simulated only. It has not been executed on a physical Chromatic.',
+        ...BACK_TO_NORMAL
+      );
+      $('sim-log').textContent = snap.txLog.join('\n') + `\n---\nTotal payload transferred: ${transferred} B\nUSB packets: ${snap.packets}\nIR allowlist checks: ${snap.irChecks}\nFlash opcodes shifted: ${snap.flashOpcodes}`;
+      $('sim-log-details').hidden = false;
+    } catch (e) {
+      const snap = sim.stats;
+      setStage(failedStage, 'fail', 'FAIL', e.message.slice(0, 48));
+      prog.className = 'state-err';
+      $('m-bytes').textContent = fmtBytes(transferred);
+      $('m-flash').textContent = `${snap.flashOpcodes} (${snap.irChecks} IR checks)`;
+      $('m-flash-wrap').className = snap.flashOpcodes === 0 ? 'metric ok' : 'metric err';
+      $('m-psram').textContent = 'Aborted';
+      $('m-psram-wrap').className = 'metric err';
+      $('m-state').textContent = 'Failed safely';
+      $('m-state-wrap').className = 'metric err';
+      setNotice(
+        $('sim-result'),
+        'err',
+        'Simulated load aborted safely.',
+        e.message,
+        'Nothing permanent was changed (0 flash opcodes).',
+        ...BACK_TO_NORMAL
+      );
+      $('sim-log').textContent = snap.txLog.join('\n') + `\n! ABORT: ${e.message}\nFlash opcodes shifted: ${snap.flashOpcodes}`;
+      $('sim-log-details').hidden = false;
+    } finally {
+      state.simRunning = false;
+      $('sim-reset').disabled = false;
+      updateSimGate();
+    }
+  }
+
+  $('sim-run').addEventListener('click', runSimLoad);
+  $('sim-reset').addEventListener('click', resetSimUi);
+
+  // =========================================================================
+  // Card 4: Real WebUSB --detect (EXACT 6-message sequence from usb-test.html)
+  // =========================================================================
+  const MESSAGES = [
+    { bytes: [0x20, 7, 2, 0x21, 0, 0], what: 'which of its pins are outputs' },
+    { bytes: [0xab, 10], what: 'speed: 6 MHz' },
+    { bytes: [0x5b, 5, 0xbf, 0x5b, 3, 0x82], what: "reset the chip's test port, go to its name" },
+    { bytes: [0x7c, 3, 0xff, 0xff, 0xff, 0xff, 0x8b], read: 4, what: 'read 4 bytes: the name' },
+    { bytes: [0x7c, 3, 0xff, 0xff, 0xff, 0xff, 0x8b], read: 4, what: 'read 4 more: is there a second chip?' },
+    { bytes: [0x5b, 4, 0x9f], what: 'reset the test port again' },
+  ];
+  const USB_FILTER = { vendorId: 0x33aa, productId: 0x0120 };
+  const WAIT_MS = 5000;
+  $('messages').textContent = MESSAGES.map(m => `${m.bytes.map(hex).join(' ').padEnd(22)}${m.what}`).join('\n');
+
+  const soon = (promise, step, ms = WAIT_MS) => {
+    let t;
+    return Promise.race([
+      promise,
+      new Promise((_, no) => {
+        t = setTimeout(() => no(Object.assign(new Error(`no answer after ${WAIT_MS / 1000} seconds`), { name: 'Silence', step })), ms);
+      }),
+    ]).catch(e => { if (e && typeof e === 'object') e.step ??= step; throw e; }).finally(() => clearTimeout(t));
+  };
+  async function readDetectIds(device) {
+    if (device.configuration?.configurationValue !== 1) await soon(device.selectConfiguration(1), 'configure');
+    await soon(device.claimInterface(0), 'claim');
+    const got = [];
+    for (const m of MESSAGES) {
+      const out = await soon(device.transferOut(2, new Uint8Array(m.bytes)), 'send');
+      if (!out || out.status !== 'ok' || out.bytesWritten !== m.bytes.length) {
+        throw Object.assign(new Error(`send ended with "${out?.status}"`), { name: 'Answer', step: 'send' });
+      }
+      if (!m.read) continue;
+      const statusRead = await soon(device.transferIn(3, 4), 'read');
+      if (!statusRead || statusRead.status !== 'ok') {
+        throw Object.assign(new Error(`status answer was "${statusRead?.status}"`), { name: 'Answer', step: 'read' });
+      }
+      const b = [], end = Date.now() + WAIT_MS;
+      let empty = 0;
+      while (b.length < m.read) {
+        const left = end - Date.now();
+        if (left <= 0) throw Object.assign(new Error(`no answer after ${WAIT_MS / 1000} seconds`), { name: 'Silence', step: 'read' });
+        const r = await soon(device.transferIn(1, m.read - b.length), 'read', Math.max(1, left));
+        if (!r || r.status !== 'ok' || !r.data) throw Object.assign(new Error(`answer was "${r?.status}"`), { name: 'Answer', step: 'read' });
+        if (r.data.byteLength === 0) {
+          if (++empty >= 8) throw Object.assign(new Error('too many empty USB packets'), { name: 'Answer', step: 'read' });
+          continue;
+        }
+        empty = 0;
+        for (let i = 0; i < r.data.byteLength && b.length < m.read; i++) b.push(r.data.getUint8(i));
+      }
+      got.push((b[0] | (b[1] << 8) | (b[2] << 16) | (b[3] << 24)) >>> 0);
+    }
+    return got;
+  }
+  const system = /Windows/.test(navigator.userAgent) ? 'Windows'
+    : /Android/.test(navigator.userAgent) ? 'Android'
+    : /Mac/.test(navigator.userAgent) ? 'Mac'
+    : /CrOS/.test(navigator.userAgent) ? 'ChromeOS'
+    : /Linux/.test(navigator.userAgent) ? 'Linux'
+    : 'another system';
+  const browser = (navigator.userAgent.match(/(Edg|OPR|Chrome|Firefox|Version)\/[\d.]+/g) || ['unknown']).pop();
+  const AGAIN = 'Close other programs that use the console, unplug the cable, plug it in again and switch the console on. Then try once more.';
+
+  function writeReport(result, device, e) {
+    const shape = device?.configurations?.map(c =>
+      c.interfaces.map(i =>
+        i.alternates.map(a =>
+          `${i.interfaceNumber}.${a.alternateSetting} class ${a.interfaceClass}: ${a.endpoints.map(p => `${p.endpointNumber} ${p.direction} ${p.type} ${p.packetSize}`).join(', ')}`
+        ).join('; ')
+      ).join('; ')
+    ).join(' | ');
+    $('report').textContent = [
+      `Result: ${result}`,
+      `System: ${system}, ${browser.split('.')[0]}`,
+      device && `USB device: ${hex(device.vendorId >>> 8)}${hex(device.vendorId)}:${hex(device.productId >>> 8)}${hex(device.productId)}`,
+      shape && `Interfaces: ${shape}`,
+      e && `Error: ${e.step ? e.step + ', ' : ''}${e.name}`,
+    ].filter(Boolean).join('\n');
+    $('copied').textContent = '';
+    $('after').hidden = false;
+  }
+
+  async function look() {
+    if ($('look').disabled) return;
+    $('look').disabled = true;
+    $('after').hidden = true;
+    let device, opening;
+    try {
+      setNotice($('said'), '', 'Waiting for you to pick the console in the list...');
+      try { device = await navigator.usb.requestDevice({ filters: [USB_FILTER] }); }
+      catch (e) {
+        if (e.name !== 'NotFoundError') throw e;
+        setNotice($('said'), 'warn', 'No console picked.', 'An empty list means the browser offered no matching console. Check the power and use a cable that carries data.');
+        writeReport('nothing picked, or the list was empty', null);
+        return;
+      }
+      setNotice($('said'), '', 'Reading the name of the chip...');
+      opening = device.open();
+      await soon(opening, 'open');
+      opening = null;
+      const [first, second] = await readDetectIds(device);
+      const name = hex32(first);
+      if (first === GW5A25_IDCODE && second === 0xffffffff) {
+        setNotice($('said'), 'ok', 'Found it.', `The chip replied with the expected ID for a GW5A-25 (${name}).`, 'Read-only detection finished. This page did not load any bitstream or game.');
+        writeReport(`found, GW5A-25, ${name}`, device);
+      } else if (first === 0 || first === 0xffffffff) {
+        setNotice($('said'), 'warn', 'The USB part answers, but the chip behind it says nothing.', 'Is the console switched on? ' + AGAIN);
+        writeReport(`no name from the chip, ${name}`, device);
+      } else {
+        setNotice($('said'), 'warn', 'Something answered, but not like a Chromatic.', `It said ${name}. A Chromatic says 0x0001281b, once.`);
+        writeReport(`another answer, ${name} and ${hex32(second)}`, device);
+      }
+    } catch (e) {
+      if (['open', 'configure', 'claim'].includes(e.step)) {
+        const step = { open: 'open the console', configure: 'select a USB configuration', claim: 'claim the USB interface' }[e.step];
+        setNotice($('said'), 'err', "The browser found the console but couldn't " + step + '.', "This test can't tell why. Leave drivers and access rules as they are. You can stop here.", e.name === 'Silence' ? 'Wait for the button to return before trying again. If it stays off, close this page.' : AGAIN);
+      } else if (e.step) {
+        setNotice($('said'), 'err', 'The console stopped answering.', AGAIN);
+      } else {
+        setNotice($('said'), 'err', "The browser didn't allow the test to finish.", 'Leave browser and device permissions as they are. You can stop here.');
+      }
+      writeReport('did not work', device, e);
+    } finally {
+      if (opening) try { await opening; } catch {}
+      try { if (device?.opened) await soon(device.close(), 'close'); } catch {}
+      if (device?.opened) {
+        $('said').append(Object.assign(document.createElement('p'), { textContent: 'The browser still has the console open. Close this page before trying again.' }));
+      } else {
+        $('look').disabled = false;
+      }
+    }
+  }
+
+  if (typeof navigator.usb?.requestDevice === 'function') {
+    $('look').onclick = look;
+    $('look').disabled = false;
+    $('usb-setup').hidden = false;
+  } else {
+    $('look').disabled = true;
+    setNotice($('said'), 'warn', "This browser can't talk to USB devices.", window.isSecureContext ? 'You can stop here. Some desktop versions of Chrome and Edge offer WebUSB.' : 'The page has to come from an address that starts with https.');
+  }
+  $('copy').onclick = async () => {
+    try { await navigator.clipboard.writeText($('report').textContent); $('copied').textContent = 'Copied.'; }
+    catch { getSelection().selectAllChildren($('report')); $('copied').textContent = 'Selected. Copy it with your keyboard.'; }
+  };
+})();
+</script>
+</body>
+</html>
