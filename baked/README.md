@@ -202,6 +202,7 @@ host tools. A checkout can contain a subset while the changes are reviewed.
 | `light-curves` | Time a sunset, warm windows and reflections independently |
 | `borrowed-glints` | Check whether an existing animated tile can light another surface |
 | `table-space` | Compare exact storage costs before changing a player |
+| `sprite-stitch` | Fit an accent onto a spare color and free a sprite slot |
 
 The tools leave the stock file formats, playback and timing unchanged.
 Check any new art or data with the target game before using it on hardware.

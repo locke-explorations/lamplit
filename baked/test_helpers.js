@@ -9,7 +9,7 @@ const path = require('node:path');
 
 const tools = [
   'sun-cast', 'registration', 'sprite-padding', 'ink-joins',
-  'light-curves', 'borrowed-glints', 'table-space'
+  'light-curves', 'borrowed-glints', 'table-space', 'sprite-stitch'
 ];
 
 function runHelpers(test) {
