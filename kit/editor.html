@@ -40,8 +40,14 @@ main{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(320px,1fr);gap:2
   #cursor{scroll-margin-bottom:4em}
 }
 #stage.frozen{cursor:crosshair;touch-action:none}
+#splitHandle{position:absolute;top:0;bottom:0;width:24px;margin-left:-12px;cursor:ew-resize;touch-action:none;z-index:2;display:flex;align-items:center;justify-content:center;forced-color-adjust:none}
+#splitHandle::before{content:"";position:absolute;top:0;bottom:0;left:50%;width:2px;margin-left:-1px;background:#fff;box-shadow:0 0 0 1px #000}
+#splitHandle::after{content:"";width:18px;height:18px;border-radius:50%;background:var(--ink);border:2px solid #000;box-shadow:0 1px 4px #0008;z-index:1}
+#splitHandle:focus-visible{outline:3px solid var(--hat);outline-offset:-2px;border-radius:4px}
 .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .under{margin-top:12px;justify-content:space-between}
+.moment{margin-top:8px}
+.moment button{min-height:36px;padding:4px 12px;font-size:15px}
 button,.file{min-height:44px;padding:8px 16px;border:1px solid var(--line);border-radius:6px;background:var(--panel);color:var(--ink);font:inherit;font-weight:600;cursor:pointer;display:inline-flex;align-items:center}
 button:hover,.file:hover{border-color:var(--ink)}
 button.main,.file.main{background:var(--hat);border-color:var(--hat);color:var(--hatink)}
@@ -52,7 +58,8 @@ button:disabled{opacity:.45;cursor:default}
 .pick{display:inline-flex;border:1px solid var(--line);border-radius:6px;overflow:hidden}
 .pick label{position:relative;min-height:44px;padding:8px 14px;display:flex;align-items:center;cursor:pointer;font-weight:600;text-align:center}
 .pick label+label{border-left:1px solid var(--line)}
-.pick input{position:absolute;opacity:0}
+/* Keep native selection and focus wherever :has() is unavailable. */
+@supports selector(label:has(:checked)){.pick input{position:absolute;opacity:0}}
 .pick label:has(:checked){background:var(--ink);color:var(--ground)}
 .pick label:has(:focus-visible){outline:3px solid currentColor;outline-offset:-3px}
 #which{display:grid;grid-template-columns:1fr 1fr;width:100%;margin-bottom:8px}#which label{justify-content:center}#split{margin-bottom:12px}#split p{margin:0}
@@ -125,12 +132,12 @@ aside{container-type:inline-size}
   <h1>Lamplit: light your game</h1>
   <button id="undo" disabled>Undo</button>
   <button id="sample">Open the garden example</button>
-  <label class="file main">Open your game<input type="file" id="rom" accept=".gbc,.gb,.cgb"></label>
+  <label class="file main">Open game or marks<input type="file" id="rom" accept=".gbc,.gb,.cgb,.lamplit,.h,.inc"></label>
 </header>
 <main>
   <noscript>The light editor needs JavaScript. You can still <a href="https://github.com/locke-explorations/lamplit/blob/main/kit/README.md">read the editor guide</a>.</noscript>
   <div>
-    <div id="stage" role="group" aria-label="Game screen" tabindex="-1"><canvas id="pic" width="160" height="144" aria-label="The game"></canvas><canvas id="marks" aria-hidden="true" width="960" height="864"></canvas><span id="cursor" hidden aria-hidden="true"></span></div>
+    <div id="stage" role="group" aria-label="Game screen" tabindex="-1"><canvas id="pic" width="160" height="144" aria-label="The game"></canvas><canvas id="marks" aria-hidden="true" width="960" height="864"></canvas><span id="cursor" hidden aria-hidden="true"></span><div id="splitHandle" role="slider" tabindex="0" aria-label="Compare plain and lit" aria-valuemin="0" aria-valuemax="160" aria-valuenow="80" hidden></div></div>
     <p id="position" role="status" aria-atomic="true"></p>
     <div class="row under">
       <button id="freeze" class="main">Freeze the picture</button>
@@ -138,7 +145,12 @@ aside{container-type:inline-size}
       <div class="pick" id="view" role="radiogroup" aria-label="Show">
         <label><input type="radio" name="view" value="lit" checked>With the light</label>
         <label><input type="radio" name="view" value="plain">Without the light</label>
+        <label><input type="radio" name="view" value="split">Split</label>
       </div>
+    </div>
+    <div class="row moment">
+      <button id="pin" disabled>Pin moment</button>
+      <button id="back" disabled>Back to moment</button>
     </div>
     <p id="areaHelp" hidden>Choose Select area. Arrows move one pixel, or eight with Shift. Enter or Space sets each corner. Escape cancels.</p>
     <div id="pad">
@@ -149,7 +161,7 @@ aside{container-type:inline-size}
     <p id="keys" class="soft" style="margin-top:10px">Using a keyboard? Escape on a button, choice or slider sends keys back to the game. Arrow keys walk. X is A, Z is B, Enter is Start. Tap Shift for Select or hold Backspace to keep it down. Space freezes the picture.</p>
     <p id="say" role="status"></p>
     <p id="whose" class="soft"></p>
-    <div class="note" id="unsaved" hidden><p><b id="unsavedname"></b> is ready to open, but you have marks you haven’t saved.</p>
+    <div class="note" id="unsaved" role="group" aria-labelledby="unsavedPrompt" tabindex="-1" hidden><p id="unsavedPrompt"><b id="unsavedname"></b> is ready to open, but you have marks you haven’t saved.</p>
       <div class="row"><button id="keepmarks" class="main">Open it and keep my marks</button><button id="dropmarks">Open it without them</button><button id="stay">Don’t open it</button></div></div>
     <details id="all"><summary>Every color in the game</summary>
       <p class="soft">G gives light, B blocks light, P is plain. The second set is for tiles and sprites with bit 4 set in their attribute byte.</p>
@@ -201,13 +213,22 @@ aside{container-type:inline-size}
       </div>
       <label for="label">Name of this scene's light</label>
       <input type="text" id="label" value="my_light" spellcheck="false" autocomplete="off">
-      <div class="row" style="margin-top:10px"><button id="save" class="main">Save the light table</button><button id="copy">Copy it</button></div>
+      <div class="row" style="margin-top:10px"><button id="save" class="main">Save the light table</button><button id="copy">Copy table</button></div>
+      <p class="note" id="placeNote" role="status" hidden></p>
+      <p class="soft" id="splitNote" role="status" hidden>Save the .h or .inc to reopen “Only this” marks with this game. To use them in play, apply the lines in step 2 and rebuild. A .table or .lamplit alone leaves out the placements.</p>
       <p id="saved" class="soft" role="status" style="margin-top:8px"></p>
       <p id="copyNote" class="soft" role="status" aria-atomic="true"></p>
       <div id="boxes"></div>
       <details><summary>Other files</summary>
-        <p class="soft">Night colors are for ordinary consoles, where the light does nothing. A .table file lights up a game that has no table of its own, in an emulator with the light part.</p>
-        <div class="row"><button id="savenight">Save night colors</button><button id="savetable">Save a .table file</button></div>
+        <p class="soft">A .table file contains lighting only. A .lamplit bundle includes the whole game. Share it only if you can share the game. Night colors are for ordinary consoles. A pinned moment stays in this editor.</p>
+        <p class="soft" id="bundleNote" role="status"></p>
+        <label id="gameLightChoice" hidden><input type="checkbox" id="gameLight" aria-describedby="bundleNote"> Keep the game’s own lighting and leave out my table</label>
+        <div class="row">
+          <button id="savenight">Save night colors</button>
+          <button id="savetable">Save a .table file</button>
+          <button id="savebundle" aria-describedby="bundleNote" disabled>Save .lamplit bundle</button>
+          <label class="file">Open a .table<input type="file" id="tablefile" accept=".table,.lamplit"></label>
+        </div>
       </details>
     </section>
   </aside>
@@ -348,14 +369,17 @@ if (typeof module != 'undefined') module.exports = createLightCore
 const $ = id => document.getElementById(id), W = 160, H = 144
 const PLAIN = 15, SPLIT = 64
 let core, gb, frozen = false, held = 0, tap = 0, selected = null, clicked = null
-let edits = new Map(), splits = new Map()     // table address -> mark. tile or sprite -> what it was when it was split off
+let edits = new Map(), splits = new Map()     // changes layered over a game or a file
+let imported = null, origin = null, readId = 0 // original table bytes, bundle metadata, newest open request
 let past = [], shot = null                    // undo steps. the picture being shown
 let color = true                              // is it a Game Boy Color game?
 let dirty = false, waiting = null, hush = 0   // marks not saved yet. a file waiting to be opened. hides the outline while you judge the light
+let romBytes = null, pinned = null, pinnedView = null, splitX = W / 2, draggingSplit = null
 
 /* ---- the table: what the game wrote, or a moonlit night, with your changes on top */
 const START = (() => { const t = new Uint8Array(132); t.fill(PLAIN, 0, 64); t.set([9, 12, 26, 3], 128); return t })()
 function table() { // as you see it now
+  if (imported) return saved() // external tables override the game's own, as in the player
   const own = gb.getTable(), t = brought(own) ? own.slice() : START.slice()
   if (!(t[131] & 2)) t.fill(PLAIN, 0, 64) // the game doesn't use the second set yet
   if (edits.size || splits.size) t[131] |= 3
@@ -364,11 +388,21 @@ function table() { // as you see it now
   return t
 }
 function saved() { // as it goes in the file: the table the game handed over, with your changes, but not what the game did since
-  const t = (base || START).slice(); if (!(t[131] & 2)) t.fill(PLAIN, 0, 64)
+  const t = imported ? normalizeTable(imported) : (base || START).slice()
+  if (!imported && !(t[131] & 2)) t.fill(PLAIN, 0, 64)
+  if (!imported) t[131] |= 3
+  else if (edits.size || splits.size) {
+    t[131] |= 1
+    if (!(t[131] & 2) && (splits.size || [...edits.keys()].some(at => at < 64))) {
+      // The flag applies to the whole screen. Start the other palettes with their visible marks.
+      t.copyWithin(0, 64, 128)
+      t[131] |= 2
+    }
+  }
   for (const [at, v] of edits) t[at] = v
-  t[131] |= 3
   return t
 }
+const outputBytes = () => imported && !edits.size && !splits.size ? imported.slice() : saved()
 const brought = own => own.some(v => v) // the game handed over a table
 /* after every picture: did the game hand over a table, or only change a few marks? A table is in its ROM, byte for byte */
 let base = null, marksWere = '', rom = '', again = false
@@ -381,7 +415,10 @@ function follow() {
   marksWere = marks
   if (!base || n > 15 || rom.includes(all) || !(own[131] & 2) && rom.includes(all.slice(64))) { base = own.slice(); again = true }
 }
-const seen = new Map()                        // what the game had there when you changed it
+let seen = new Map()                         // game value at the time of an edit
+// The same glow chosen at a different game value can change later frames.
+const editKey = () => JSON.stringify([imported && [...imported], Array.from(edits, ([at, v]) => [at, v, seen.get(at)]), [...splits]])
+let cleanKey = editKey()
 const edit = (at, v) => { edits.set(at, v); seen.set(at, gb.getTable()[at]) }
 /* a color is its label: palette*4 + color, +32 for a sprite, +64 in the second set. Its place in the table: */
 const place = label => label & SPLIT ? label & 63 : 64 + label
@@ -393,7 +430,12 @@ function updateUndo(keyboard = false) {
   else button.removeAttribute('aria-disabled')
 }
 $('undo').onblur = () => updateUndo()
-const remember = () => { dirty = true; past.push([new Map(edits), new Map(splits), selected, clicked && {...clicked}]); if (past.length > 200) past.shift(); updateUndo() }
+function remember() {
+  past.push([new Map(edits), new Map(splits), selected, clicked && {...clicked}, new Map(seen), imported])
+  if (past.length > 200) past.shift()
+  dirty = true
+  updateUndo()
+}
 
 /* ---- which tile or sprite made a pixel */
 function scene() {
@@ -417,17 +459,95 @@ const thingAt = (s, x, y, label) => label & 32 ? spriteAt(s, x, y, label >> 2 & 
 const isSplit = t => { const was = t && splits.get(t.key); return !!was && (t.sprite != null || was.tile == t.tile) && (was.attribute & 7) == (t.attribute & 7) }
 
 /* ---- the picture */
+function markPlacements(labels,s) {
+  // All background pixels in this tile-wide row share one map identity.
+  const win = s.lcdc & 32, wx = s.wx - 7
+  let sprites = false
+  for (const o of splits.values()) if (o.sprite != null) { sprites = true; break }
+  for (let y = 0; y < H; y++) {
+    const cut = win && y >= s.wy ? wx : W
+    for (let x = 0; x < W; ) {
+      const col = x < cut ? x + s.scx : x - cut
+      const end = Math.min(W, x < cut ? cut : W, x + 8 - (col & 7))
+      const marked = isSplit(tileAt(s,x,y))
+      if (marked || sprites) for (let j=x; j<end; j++) {
+        const i=y*W+j, l=labels[i]
+        if (l & 32 ? sprites && isSplit(spriteAt(s,j,y,l >> 2 & 7)) : marked) labels[i] |= SPLIT
+      }
+      x = end
+    }
+  }
+}
+/* Do saved "Only this" places still hold the same tile or sprite palette in the game that is open? */
+function checkPlaces(list) {
+  const s = scene(), found = {ready: 0, waiting: [], missing: []}
+  for (const o of list) {
+    let there, attribute
+    if (o.sprite != null) {
+      const [y, x, , a] = s.oam.subarray(o.sprite * 4, o.sprite * 4 + 4)
+      attribute = a; there = y > 0 && y < H + 16 && x > 0 && x < W + 8
+    } else {
+      attribute = s.vram[o.at - 0x6000]; there = s.vram[o.at - 0x8000] == o.tile
+    }
+    if (!there || (attribute & 7) != (o.attribute & 7)) found.missing.push(o)
+    else if (attribute & 16) found.ready++; else found.waiting.push(o) // bit 4 is LIGHT_SECOND: the game already asks for the second set
+  }
+  return found
+}
+const whereIs = o => o.sprite != null ? `sprite ${o.sprite}` : `${o.at < 0x9c00 ? '$9800' : '$9C00'} map column ${o.at & 31}, row ${o.at >> 5 & 31}`
+const listPlaces = list => list.slice(0, 3).map(whereIs).join('; ') + (list.length > 3 ? `; and ${list.length - 3} more` : '')
 function look() {
-  const labels = gb.labels(), colors = gb.pixels(), s = scene(), second = new Set()
+  const labels = (pinnedView ? pinnedView.labels : gb.labels()).slice(), colors = (pinnedView ? pinnedView.colors : gb.pixels()).slice(), s = scene(), second = new Set()
+  if (imported && !(table()[131] & 2)) for (let i = 0; i < labels.length; i++) labels[i] &= ~SPLIT
   for (const l of labels) if (l & SPLIT) second.add(l & 60) // palettes whose second set the game itself uses here
-  if (splits.size) for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const i = y * W + x; if (!(labels[i] & SPLIT) && isSplit(thingAt(s, x, y, labels[i]))) labels[i] |= SPLIT }
+  if (splits.size) markPlacements(labels, s)
   shot = {labels, colors, s, second}
+}
+const viewMode = () => $('view').querySelector(':checked').value
+function syncSplitHandle() {
+  const h = $('splitHandle'), show = !!gb && viewMode() == 'split'
+  h.hidden = !show
+  if (!show) return
+  const x = Math.max(0, Math.min(W, splitX | 0))
+  h.style.left = (x / W * 100) + '%'
+  h.setAttribute('aria-valuenow', String(x))
+  h.setAttribute('aria-valuetext', `${x} of ${W} plain`)
+}
+function setSplit(x) {
+  splitX = Math.max(0, Math.min(W, x | 0))
+  draw()
 }
 function draw() {
   if (!shot) return
-  const plain = $('view').querySelector(':checked').value == 'plain'
-  const rgba = plain ? gb.plain() : eveningOn() ? eveningPicture(shot.colors, shot.labels, table()) : core.render(shot.colors, shot.labels, table())
-  $('pic').getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(rgba), W, H), 0, 0)
+  const mode = viewMode()
+  // Preserve the actual emulated frame for untouched games, including baked colors.
+  // Reconstruct pixels only when a table, edit or selection changes the lighting.
+  const withoutLight = () => pinnedView ? pinnedView.plain : gb.plain()
+  const withLight = () => {
+    if (eveningOn()) return eveningPicture(shot.colors, shot.labels, table())
+    if (!hasExternal()) return pinnedView ? pinnedView.frame : gb.lit()
+    const t = table()
+    return (t[131] & 1) ? core.render(shot.colors, shot.labels, t) : withoutLight()
+  }
+  let rgba
+  if (mode == 'plain') {
+    rgba = new Uint8ClampedArray(withoutLight())
+  } else if (mode == 'split') {
+    const plain = withoutLight(), lit = withLight()
+    rgba = new Uint8ClampedArray(lit)
+    const cut = Math.max(0, Math.min(W, splitX | 0))
+    if (cut > 0) {
+      const rowBytes = W * 4, cutBytes = cut * 4
+      for (let y = 0; y < H; y++) {
+        const at = y * rowBytes
+        rgba.set(plain.subarray(at, at + cutBytes), at)
+      }
+    }
+  } else {
+    rgba = new Uint8ClampedArray(withLight())
+  }
+  $('pic').getContext('2d').putImageData(new ImageData(rgba, W, H), 0, 0)
+  syncSplitHandle()
 }
 function outline() {
   const c = $('marks').getContext('2d'); c.clearRect(0, 0, 960, 864)
@@ -491,11 +611,15 @@ function put(v) {
   if (clicked) for (const o of [0, 1, 2, 3]) if (o != (selected & 3) && table()[place(base + o)] != clicked.marks[o]) edit(place(base + o), clicked.marks[o])
   for (const o of with_) edit(place(base + o), v)
   edit(place(selected), v)
+  if (imported && selected & SPLIT) look()
 }
 /* a palette has one second set. Is something else using this one's already? */
 function taken(t) {
   const base = selected & 60, keys = new Set(t.group.map(o => o.key))
-  return [0, 1, 2, 3].some(c => table()[base + c] != PLAIN) || [...splits].some(([k, o]) => !keys.has(k) && (o.sprite != null) == !!(selected & 32) && (o.attribute & 7) == (base >> 2 & 7)) || shot.second.has(base)
+  const marks = table()
+  if (imported && !(marks[131] & 2)) return false
+  const wasOff = imported && !(imported[imported.length - 1] & 2)
+  return [0, 1, 2, 3].some(c => wasOff ? edits.has(base + c) : marks[base + c] != PLAIN) || [...splits].some(([k, o]) => !keys.has(k) && (o.sprite != null) == !!(selected & 32) && (o.attribute & 7) == (base >> 2 & 7)) || shot.second.has(base)
 }
 function splitPanel() {
   const t = clicked, off = t && isSplit(t); $('split').hidden = true
@@ -613,7 +737,7 @@ ${rows(0)}
 ${rows(64)}
     },
     {${amb}}, // light that is everywhere: red, green, blue
-    LIGHT_ON
+    ${t[131] === 3 ? 'LIGHT_ON' : '0x' + hex(t[131], 2)}
 };
 `
   return `${top}; Include it once, after light.inc. It brings its own section, so it can stand at the top of your file.
@@ -626,7 +750,7 @@ ${rows(0)}
     ; First set: everything else.
 ${rows(64)}
     db ${amb} ; light that is everywhere: red, green, blue
-    db LIGHT_ON
+    db ${t[131] === 3 ? 'LIGHT_ON' : '$' + hex(t[131], 2)}
 POPS
 `
 }
@@ -645,7 +769,7 @@ function rectangles(tiles, same) {
   return out
 }
 /* the lines for the game, in the order you need them: [where, lines] */
-function steps() {
+function sceneInstructions() {
   const n = label(), c = kit() == 'gbdk', k = c ? '//' : ';', scene = [], own = shot && shot.second.size
   const things = [...splits.values()], tiles = things.filter(t => t.at).sort((a, b) => a.at - b.at), sprites = things.filter(t => t.sprite != null)
   const count = (n, one) => n == 1 ? 'this ' + one : `these ${n} ${one}s`
@@ -668,10 +792,16 @@ function steps() {
       scene.push('    xor  a', '    ldh  [$FF4F], a')
     }
   }
+  if (sprites.length) scene.push(`${k} Do this wherever your game writes ${sprites.length > 1 ? 'these sprites\u2019' : 'this sprite\u2019s'} attributes. Writing them again without LIGHT_SECOND brings the shared marks back.`)
   for (const t of sprites) scene.push(...c ? [`${k} sprite ${t.sprite} has marks of its own`, `set_sprite_prop(${t.sprite}, ${t.attribute & 239 ? (t.attribute & 239) + ' | ' : ''}LIGHT_SECOND);`]
     : [`${k} sprite ${t.sprite} has marks of its own: its attribute byte is now $${hex(t.attribute & 239, 2)} | LIGHT_SECOND`])
   if (scene.length) scene.push('')
-  scene.push(...c ? ['// turn the light on', `light_set(&${n});`] : ['; turn the light on', `    ld   hl, ${n}`, '    call LightSet'])
+  const action = saved()[131] & 1 ? 'turn the light on' : 'load the table with the light switched off'
+  scene.push(...c ? [`// ${action}`, `light_set(&${n});`] : [`; ${action}`, `    ld   hl, ${n}`, '    call LightSet'])
+  return [c ? 'When the scene starts, after its map is drawn' : 'When the scene starts, after its map is drawn, screen still off', scene.join('\n')]
+}
+function steps() {
+  const n = label(), c = kit() == 'gbdk', k = c ? '//' : ';'
   const t = saved(), lit = selected == null ? [] : [0, 1, 2, 3].filter(c => { const m = t[place((selected & ~3) + c)]; return m != PLAIN && m >> 4 })
   const pal = selected >> 2 & 7, sprite = selected & 32, second = selected & SPLIT
   const name = o => c ? `LIGHT_${sprite ? 'SPRITE' : 'BKG'}(${pal}, ${o})${second ? ' + LIGHT_SECOND_MARKS' : ''}` : `LIGHT_${sprite ? 'OBJ' : 'BG'}${second ? ' + LIGHT_SECOND_MARKS' : ''} + ${pal}*4 + ${o}`
@@ -681,7 +811,7 @@ function steps() {
   return [
     ...lit.length ? [[`To switch ${second || sprite ? 'this lamp' : 'this color'} while your game runs`, [`${k} off`, ...off, '', `${k} on again, as bright as in the table`, ...on].join('\n'), true]] : [],
     ['At the top of your file', c ? `#include "light.h"\n#include "${n}.h"` : `INCLUDE "light.inc"\nINCLUDE "${n}.inc"`],
-    [c ? 'When the scene starts, after its map is drawn' : 'When the scene starts, after its map is drawn, screen still off', scene.join('\n')],
+    sceneInstructions(),
     ...eveningSteps(),
     ['Where you build it, with your own names', c ? 'lcc -Wm-yC -o game.gbc main.c light.c' : 'rgbasm -o main.o main.asm\nrgbasm -o light.o light.asm\nrgblink -o game.gbc main.o light.o\nrgbfix -v -C -p 0xFF game.gbc'],
   ]
@@ -745,16 +875,40 @@ function eveningPanel() {
   if ($('eveningNote').textContent !== say) $('eveningNote').textContent = say
 }
 function eveningOff() { if (eveningOn()) { $('evening').querySelector('[value=off]').checked = true; eveningPanel() } }
+const hasExternal = () => !!(imported || edits.size || splits.size)
+const includeTable = () => hasExternal() && !$('gameLight').checked
+function bundleNote() {
+  const has = hasExternal()
+  $('gameLightChoice').hidden = !has
+  if (!has) $('gameLight').checked = false
+  const note = includeTable()
+    ? 'This bundle includes a fixed light table. It overrides in-game changes such as switching a lamp off.'
+    : has ? 'Game only. This download leaves out your lighting edits.'
+    : 'Game only. Your game keeps its lighting controls. Change a mood or import a table to include fixed lighting.'
+  if ($('bundleNote').textContent !== note) $('bundleNote').textContent = note
+}
+$('gameLight').onchange = bundleNote
+function placeNote() {
+  const note = $('placeNote'), {missing} = splits.size ? checkPlaces(splits.values()) : {missing: []}
+  const text = missing.length ? `${missing.length} of ${splits.size} \u201cOnly this\u201d places don\u2019t match the game at this moment, so they have no effect here: ${listPlaces(missing)}. If this is another scene, go back to the one you marked. If you changed the map or built the game again, click those objects again before you save.` : ''
+  if (note.textContent !== text) note.textContent = text
+  note.hidden = !text
+}
 function whose() {
   if (!gb) return
-  const own = gb.getTable(), has = brought(own), c = kit() == 'gbdk', set = c ? 'light_set' : 'LightSet', say = []
+  const own = gb.getTable(), has = base != null || brought(own), c = kit() == 'gbdk', set = c ? 'light_set' : 'LightSet', say = []
+  bundleNote()
+  $('splitNote').hidden = !splits.size
+  placeNote()
+  if (splits.size && !globalThis.crypto?.subtle) $('splitNote').textContent = 'This browser can save instructions but cannot restore “Only this” marks. Apply the lines in step 2 and rebuild your game.'
   if (!color) { $('whose').textContent = ''; return }
-  if (!has) say.push(edits.size || splits.size ? 'This game has no light table yet. The light you see is yours.' : 'This game has no light table yet, so it is lit like a night without lamps.')
+  if (imported) say.push('Using your imported light table.' + (saved()[131] & 1 ? '' : ' Its light is off. Editing a mark or mood turns it on.'))
+  else if (!has) say.push(edits.size || splits.size ? 'Your edits add live lighting over the game’s own colors.' : 'Showing the game as it runs. Choose a mood or mark a light to preview a new lighting effect.')
   else if (!(own[131] & 1)) say.push(`This game has the light switched off here, or it never calls ${set}.`)
   else say.push('This game brings its own light table.')
-  if (!has && shot && shot.second.size) say.push(`Some tiles already ask for the second set, so a call to ${set} may be missing.`)
-  if (base && own.some((v, i) => v != base[i])) say.push('It has changed the light since, by switching a lamp or fading, say. Saving keeps the table as it was handed over, with your changes.')
-  if (frozen && base && base[131] & 2) for (let p = 0; p < 16; p++) if (base.subarray(p * 4, p * 4 + 4).some(m => m != PLAIN && m) && !shot.second.has(p * 4))
+  if (!imported && !has && shot && shot.second.size) say.push(`Some tiles already ask for the second set, so a call to ${set} may be missing.`)
+  if (!imported && base && own.some((v, i) => v != base[i])) say.push('It has changed the light since, by switching a lamp or fading, say. Saving keeps the table as it was handed over, with your changes.')
+  if (!imported && frozen && base && base[131] & 2) for (let p = 0; p < 16; p++) if (base.subarray(p * 4, p * 4 + 4).some(m => m != PLAIN && m) && !shot.second.has(p * 4))
     say.push(`The table has marks for ${p < 8 ? 'tiles' : 'sprites'} split off from ${p < 8 ? 'background' : 'sprite'} palette ${p & 7}, but none are in this picture. If one should be, its lines from step 2 are missing in your game, or they run before the map is drawn.`)
   if (dirty) say.push('Your changes aren\u2019t saved yet.')
   $('whose').textContent = say.join(' ')
@@ -763,7 +917,7 @@ function nightText() {
   const t = saved(), n = label() + '_night', c = kit() == 'gbdk', k = [0, 1, 2].map(i => Math.min(1, (t[128 + i] * 12 / 1024) ** (1 / 2.2)))
   look()
   const seen = new Set(shot.labels) // a color only seen in the second set, such as a menu's, follows that set
-  const cols = [...gb.palettes()].map((v, l) => { const m = t[place(seen.has(l | SPLIT) && !seen.has(l) ? l | SPLIT : l)]; return m == PLAIN || m >> 4 ? v : [0, 1, 2].reduce((o, i) => o | Math.round((v >> 5 * i & 31) * k[i]) << 5 * i, 0) })
+  const cols = [...gb.palettes()].map((v, l) => { const m = t[place(t[131] & 2 && seen.has(l | SPLIT) && !seen.has(l) ? l | SPLIT : l)]; return !(t[131] & 1) || m == PLAIN || m >> 4 ? v : [0, 1, 2].reduce((o, i) => o | Math.round((v >> 5 * i & 31) * k[i]) << 5 * i, 0) })
   const rows = Array.from({length: 16}, (_, p) => `    ${c ? '' : 'dw '}${cols.slice(p * 4, p * 4 + 4).map(v => (c ? '0x' : '$') + hex(v)).join(', ')}${c ? ',' : ''} ${c ? '//' : ';'} ${p < 8 ? 'background ' + p : 'sprite ' + (p - 8)}`).join('\n')
   return c ? `// Night colors for consoles without the light part, written by editor.html.\n// if (!light_found()) { set_bkg_palette(0, 8, ${n}); set_sprite_palette(0, 8, ${n} + 32); }\nconst uint16_t ${n}[64] = {\n${rows}\n};\n`
     : `; Night colors for consoles without the light part, written by editor.html.\n; 64 colors: background palettes 0 to 7, then sprite palettes 0 to 7.\n${n}:\n${rows}\n`
@@ -772,7 +926,7 @@ function nightText() {
 /* ---- saving and copying */
 function save(name, data) {
   const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([data])); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1e4)
-  $('saved').textContent = `Saved ${name} to your downloads. ${name.endsWith('.table') ? '' : 'Move it next to your source files.'}`
+  $('saved').textContent = `Saved ${name} to your downloads. ${name.endsWith('.table') || name.endsWith('.lamplit') ? '' : 'Move it next to your source files.'}`
 }
 const copyTimers = new WeakMap()
 function legacyCopy(text) {
@@ -827,25 +981,334 @@ async function copy(text, button) {
   return ok && !overlap
 }
 const ext = () => kit() == 'gbdk' ? '.h' : '.inc'
-const kept = () => { dirty = false; whose() }
-$('save').onclick = () => { save(label() + ext(), tableText()); kept() }
+function closeCleanPrompt() {
+  if (dirty || !waiting) return
+  const name = waiting.name, focused = document.activeElement?.closest('#unsaved')
+  waiting = null
+  $('unsaved').hidden = true
+  $('say').textContent = `Kept this game open. Choose ${name} again to open it.`
+  if (focused) $('rom').focus()
+}
+const kept = () => { cleanKey = editKey(); dirty = false; closeCleanPrompt(); whose() }
+/* Keep "Only this" placements in ordinary source comments. No game or runtime format changes. */
+const sourceHash = text => sha256Hex(new TextEncoder().encode(text))
+function placementText(reopenable = !!globalThis.crypto?.subtle, missing = checkPlaces(splits.values()).missing) {
+  const prefix = kit() === 'gbdk' ? '// ' : '; '
+  const [h, lines] = sceneInstructions()
+  const out = [
+    reopenable ? 'Open the same game, then this file, to restore your marks.' : 'Manual instructions only. This file cannot restore editor marks.',
+    'Apply these lines in your scene and rebuild to use them in play.',
+    ...missing.length ? [`WARNING: ${missing.length} of ${splits.size} places did not match the game when this was saved:`, listPlaces(missing), 'Check them before you copy these lines.'] : [],
+    h, ...lines.split('\n'), ''
+  ]
+  const notes = () => out.map(line => (prefix + line).trimEnd() + '\n').join('')
+  if (!reopenable) return notes()
+  out.push('@lamplit 1 ' + label())
+  if (imported) out.push('@base ' + bytesToBase64(imported))
+  for (const [at, value] of edits) {
+    if (!seen.has(at)) throw Error('Missing game value for a placement')
+    out.push(['@mark', at, value, seen.get(at)].join(' '))
+  }
+  for (const o of splits.values()) out.push(['@only', o.at ?? o.sprite, o.tile, o.attribute].join(' '))
+  return notes()
+}
+async function saveSource() {
+  const name = label() + ext(), text = tableText()
+  if (!splits.size) { save(name, text); kept(); return }
+  const source = gb, decision = waiting, prefix = kit() === 'gbdk' ? '// ' : '; '
+  const {missing} = checkPlaces(splits.values()), notes = placementText(undefined, missing)
+  const body = text.replace('To change it, build your game and open it there again.', 'See the placement notes below.') + '\n' + notes
+  if (!globalThis.crypto?.subtle) {
+    save(name, body)
+    $('saved').textContent = 'Source and placement instructions only. This browser cannot save reopenable marks.'
+    return
+  }
+  const [game, content] = await Promise.all([sha256Hex(romBytes), sourceHash(body)])
+  if (gb !== source) return
+  save(name, body + prefix + '@end ' + game + ' ' + content + '\n')
+  if (name === label() + ext() && text === tableText() && splits.size && notes === placementText(undefined, missing) && (!waiting || waiting === decision)) {
+    kept()
+    $('saved').textContent = name + ' includes placement instructions. To edit again, open the same game, then this file. After you build your game with these lines, open the new game and then this file to check them.'
+  } else $('saved').textContent = 'Downloaded the earlier marks. Save again for the latest changes.'
+}
+function decodePlacements(lines) {
+  const isByte = n => Number.isInteger(n) && n >= 0 && n <= 255
+  const first = lines.shift().match(/^@lamplit 1 ([A-Za-z_]\w*)$/)
+  if (!first) throw Error()
+  const changes = new Map(), old = new Map(), only = new Map()
+  let data = null
+  if (lines[0]?.startsWith('@base ')) {
+    data = base64ToBytes(lines.shift().slice(6))
+    if (!data || ![68, 132].includes(data.length) || data[data.length - 1] > 3) throw Error()
+  }
+  for (const line of lines) {
+    const m = line.match(/^@(mark|only) (\d+) (\d+) (\d+)$/)
+    if (!m) throw Error()
+    const [at, a, b] = m.slice(2).map(Number)
+    if (!isByte(a) || !isByte(b)) throw Error()
+    if (m[1] === 'mark') {
+      if (at > 130 || changes.has(at)) throw Error()
+      changes.set(at, a); old.set(at, b)
+    } else {
+      const tile = at >= 0x9800 && at < 0xa000, key = (tile ? 'tile ' : 'sprite ') + at
+      if ((!tile && at >= 40) || only.has(key)) throw Error()
+      only.set(key, {tile: a, attribute: b, at: tile ? at : undefined, sprite: tile ? undefined : at})
+    }
+  }
+  if (!only.size) throw Error()
+  return {name: first[1], changes, old, only, data}
+}
+/* A source file from an earlier build: report what reached this one. Nothing in the editor changes. */
+function checkBuild(parsed) {
+  const places = [...parsed.only.values()], {ready, waiting: unset, missing} = checkPlaces(places)
+  const own = base || gb.getTable(), want = new Map()
+  if (parsed.data) parsed.data.forEach((v, i) => want.set(132 - parsed.data.length + i, v))
+  for (const [at, v] of parsed.changes) want.set(at, v)
+  want.delete(131)
+  let marks = 0; for (const [at, v] of want) marks += own[at] != v
+  const on = (own[131] & 3) == 3, good = ready == places.length && !marks && on
+  const say = [good ? `This build has ${places.length == 1 ? 'the' : `all ${places.length}`} \u201cOnly this\u201d place${places.length == 1 ? '' : 's'} and marks from this file.`
+    : `These marks come from another game or build. Checked against this one: ${ready} of ${places.length} \u201cOnly this\u201d places are in it.`]
+  const tiles = unset.filter(o => o.sprite == null).length, sprites = [...unset, ...missing].filter(o => o.sprite != null)
+  if (tiles) say.push(`${tiles} ${tiles == 1 ? 'has' : 'have'} the right tile but ${tiles == 1 ? 'isn\u2019t' : 'aren\u2019t'} using LIGHT_SECOND. Add the lines from the file after the map is drawn, then build again.`)
+  for (const o of sprites) {
+    // The sprite list may have been put in another order.
+    const oam = scene().oam, like = Array.from({length: 40}, (_, i) => i).filter(i => { const [y, x, tile, a] = oam.subarray(i * 4, i * 4 + 4); return i != o.sprite && y > 0 && y < H + 16 && x > 0 && x < W + 8 && tile == o.tile && (a & 23) == (o.attribute & 7 | 16) })
+    if (like.length) say.push(`Sprite ${o.sprite} isn\u2019t using LIGHT_SECOND, but sprite ${like.slice(0, 3).join(' and ')} looks the same and does. If your sprites changed order, that may be the one you marked.`)
+    else if (unset.includes(o)) say.push(`Sprite ${o.sprite} isn\u2019t using LIGHT_SECOND. Add it wherever your game writes this sprite\u2019s attributes. If that happens every frame, setting it once is not enough.`)
+  }
+  if (missing.length) say.push(`${missing.length} ${missing.length == 1 ? 'doesn\u2019t' : 'don\u2019t'} match at this moment: ${listPlaces(missing)}. Go to the scene you marked and open the file again, or click those objects again here.`)
+  if (!brought(own)) say.push(`This build hasn\u2019t loaded a light table yet.`)
+  else if (!on) say.push('Its light or second set is off.')
+  else if (marks) say.push(`${marks} mark${marks == 1 ? '' : 's'} in its light table ${marks == 1 ? 'differs' : 'differ'} from the file.`)
+  say.push('Your current marks are unchanged.')
+  return say.join(' ')
+}
+function offer(next) {
+  waiting = next
+  $('unsavedname').textContent = next.name
+  $('keepmarks').hidden = !!next.source
+  $('dropmarks').textContent = next.source ? 'Replace my marks' : 'Open it without them'
+  $('unsaved').hidden = false
+  $('unsaved').focus({preventScroll: true})
+  $('unsaved').scrollIntoView({block: 'nearest'})
+}
+function applySource(request) {
+  waiting = null
+  $('unsaved').hidden = true
+  if (request.was !== editContext()) {
+    $('say').textContent = 'Your work has changed. Open the source file again to replace your marks.'
+    return
+  }
+  const {source: parsed} = request
+  remember()
+  past[past.length - 1].push({name: $('label').value, cleanKey, gameLight: $('gameLight').checked})
+  edits = parsed.changes; seen = parsed.old; splits = parsed.only; imported = parsed.data
+  selected = clicked = null
+  $('label').value = parsed.name; saveName(); $('gameLight').checked = false
+  freeze(true); kept()
+  $('say').textContent = 'Placements restored. Undo returns to your previous marks. The game stays at its current moment.'
+}
+const editContext = () => JSON.stringify([editKey(), $('label').value, kit(), $('gameLight').checked])
+async function openSource(f, id) {
+  const say = s => { if (id === readId) $('say').textContent = s }
+  if (!gb) return say('Open the game first, then its light source.')
+  if (!globalThis.crypto?.subtle) return say('This browser cannot verify saved placements.')
+  const was = editContext(), tag = /\.h$/i.test(f.name) ? '// ' : '; '
+  let parsed
+  try {
+    if (f.size > 2 * 1024 * 1024) throw Error()
+    const text = (await f.text()).replace(/\r\n/g, '\n')
+    if (id !== readId) return
+    const p = text.lastIndexOf('\n' + tag + '@end '), body = text.slice(0, p + 1)
+    const q = body.lastIndexOf('\n' + tag + '@lamplit ')
+    if (p < 0 || q < 0) throw Error()
+    const [game, content] = await Promise.all([sha256Hex(romBytes), sourceHash(body)])
+    if (id !== readId) return
+    const tail = text.slice(p + 1 + tag.length).trimEnd().match(/^@end ([0-9a-f]{64}) ([0-9a-f]{64})$/)
+    if (!tail || tail[2] !== content) throw Error()
+    const lines = body.slice(q + 1, -1).split('\n')
+    if (lines.some(l => !l.startsWith(tag))) throw Error()
+    parsed = decodePlacements(lines.map(l => l.slice(tag.length)))
+    if (tail[1] !== game) return say(checkBuild(parsed))
+  } catch { return say('Use an unchanged .h or .inc saved with “Only this” in this editor. Your marks are unchanged.') }
+  if (was !== editContext()) return say('Your work changed during the read. Open the file again to replace your marks.')
+  const next = {source: parsed, name: f.name, was}
+  if (dirty) offer(next)
+  else applySource(next)
+}
+$('save').onclick = () => saveSource().catch(() => { $('saved').textContent = 'Couldn’t save this source. Your edits are still here.' })
 $('copy').onclick = async e => {
-  const button = e.currentTarget, source = gb, text = tableText(), previous = new Map(splits)
+  const button = e.currentTarget, source = gb, text = tableText(), previous = new Map(splits), decision = waiting
   if (!(await copy(text, button))) return
   // A split can change the instructions without changing the table bytes.
   if (gb === source && tableText() === text && splits.size === previous.size &&
-      [...previous].every(([key, value]) => splits.get(key) === value)) kept()
-  else {
+      [...previous].every(([key, value]) => splits.get(key) === value)) {
+    // A delayed clipboard result must not dismiss a newer game choice.
+    if (splits.size) $('copyNote').textContent = 'Table copied. Save the source file for placement instructions.'
+    else if (!waiting || waiting === decision) kept()
+  } else {
     button.textContent = 'Copied earlier table'
     $('copyNote').textContent = 'Copied the earlier table. Copy again for the current one.'
   }
 }
 $('savenight').onclick = () => { if (gb) save(label() + '_night' + ext(), nightText()) }
-$('savetable').onclick = () => save(label() + '.table', saved())
+$('savetable').onclick = () => save(label() + '.table', outputBytes())
+
+const MAX_BUNDLE_SIZE = 16 * 1024 * 1024
+function bytesToBase64(bytes) {
+  let out = ''
+  for (let i = 0; i < bytes.length; i += 8192) out += String.fromCharCode(...bytes.subarray(i, i + 8192))
+  return btoa(out)
+}
+function base64ToBytes(text) {
+  if (typeof text !== 'string' || !text.length || text.length % 4 !== 0 || !/^[A-Za-z0-9+/]*={0,2}$/.test(text)) return null
+  try {
+    const bin = atob(text), out = new Uint8Array(bin.length)
+    if (text.endsWith('=') && btoa(bin.slice(text.endsWith('==') ? -1 : -2)) !== text.slice(-4)) return null
+    for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i)
+    return out
+  } catch { return null }
+}
+async function sha256Hex(bytes) {
+  const digest = new Uint8Array(await globalThis.crypto.subtle.digest('SHA-256', bytes))
+  return [...digest].map(b => b.toString(16).padStart(2, '0')).join('')
+}
+function romTitle(bytes) {
+  const flag = bytes[0x143]
+  const end = flag === 0x80 || flag === 0xc0 ? 0x143 : 0x144
+  let s = ''
+  for (let i = 0x134; i < end; i++) {
+    const c = bytes[i]
+    if (!c) break
+    s += c >= 0x20 && c <= 0x7e ? String.fromCharCode(c) : '?'
+  }
+  return s.trim()
+}
+function normalizeTable(bytes) {
+  if (bytes.length !== 68 && bytes.length !== 132) return null
+  const full = new Uint8Array(132)
+  full.set(bytes, 132 - bytes.length) // the kit defines absent marks as zero
+  return full
+}
+function applyTableBytes(raw, {recordUndo = true, markDirty = true, name = ''} = {}) {
+  const full = normalizeTable(raw)
+  if (!full) {
+    $('say').textContent = `${name || 'That file'} isn\u2019t a light table. A .table file has 68 or 132 bytes (this has ${raw.length} bytes).`
+    return false
+  }
+  if (full[131] & 0xfc) { $('say').textContent = 'Invalid light table control byte. Only bits 0 and 1 are defined.'; return false }
+  // A fixed table may include edits. Preserve their Undo history on a byte-identical import.
+  // Native lighting and split attributes carry information the table alone cannot express.
+  const current = recordUndo && imported && !splits.size && outputBytes()
+  if (current && current.length === raw.length && raw.every((v, i) => v === current[i])) {
+    $('gameLight').checked = false
+    bundleNote()
+    $('say').textContent = `${name} matches the current ${raw.length}-byte light table.`
+    return true
+  }
+  if (recordUndo) remember()
+  imported = raw.slice()
+  $('gameLight').checked = false
+  selected = clicked = null
+  edits = new Map()
+  splits = new Map()
+  seen.clear()
+  if (!markDirty) { dirty = false; cleanKey = editKey(); past = []; updateUndo() }
+  else dirty = editKey() !== cleanKey
+  hush = 0
+  look()
+  refresh()
+  if (name) $('say').textContent = `Loaded ${raw.length === 68 ? '68-byte' : '132-byte'} light table ${name}.`
+  return true
+}
+function beginRead() {
+  // A new selection supersedes any unanswered request to change games.
+  waiting = null
+  $('unsaved').hidden = true
+  return ++readId
+}
+async function openTableFile(f, id = beginRead()) {
+  if (!f || !core) return
+  if (!gb) { $('say').textContent = 'Open a game before loading a .table file.'; return }
+  if (f.size !== 68 && f.size !== 132) {
+    $('say').textContent = `${f.name} isn\u2019t a light table. A .table file has 68 or 132 bytes (this has ${f.size} bytes).`
+    return
+  }
+  let bytes
+  try { bytes = new Uint8Array(await f.arrayBuffer()) } catch { if (id === readId) $('say').textContent = `Couldn’t read ${f.name}.`; return }
+  if (id !== readId) return
+  applyTableBytes(bytes, {recordUndo: true, markDirty: true, name: f.name})
+}
+function validRomBytes(bytes) {
+  if (!bytes || bytes.length < 0x8000 || bytes.length > 0x800000) return false
+  let sum = 0; for (let i = 0x134; i < 0x14d; i++) sum = sum - bytes[i] - 1 & 255
+  return sum == bytes[0x14d]
+}
+function bundleHeader(bytes) {
+  return validRomBytes(bytes) && [...bytes.subarray(0x104, 0x134)].map(b => b.toString(16).padStart(2, '0')).join('') === 'ceed6666cc0d000b03730083000c000d0008111f8889000edccc6ee6ddddd999bbbb67636e0eecccdddc999fbbb9333e'
+}
+async function openBundleFile(f, id = beginRead()) {
+  if (!f || !core) return
+  const bad = why => { if (id === readId) $('say').textContent = `${f.name} isn’t a valid .lamplit bundle: ${why}` }
+  if (f.size === 0 || f.size > MAX_BUNDLE_SIZE) { bad('file size is out of range.'); return }
+  let bundle
+  try { bundle = JSON.parse(await f.text()) } catch { bad('couldn\u2019t parse JSON.'); return }
+  if (!bundle || typeof bundle !== 'object' || Array.isArray(bundle)) { bad('expected a JSON object.'); return }
+  if (bundle.format !== 'lamplit-bundle' || bundle.version !== 1) { bad('unsupported format or version.'); return }
+  if (typeof bundle.name !== 'string' || !/^[A-Za-z0-9_][A-Za-z0-9._-]*$/.test(bundle.name) || bundle.name.includes('..')) { bad('invalid name.'); return }
+  if (typeof bundle.title !== 'string') { bad('missing title.'); return }
+  if (bundle.meta !== undefined && (!bundle.meta || typeof bundle.meta !== 'object' || Array.isArray(bundle.meta))) { bad('invalid metadata.'); return }
+  if (id !== readId) return
+  const romData = base64ToBytes(bundle.rom)
+  if (!bundleHeader(romData)) { bad('invalid or missing Game Boy ROM.'); return }
+  if (bundle.cgb !== romData[0x143]) { bad('CGB flag does not match ROM.'); return }
+  if (bundle.romSize !== romData.length) { bad('ROM size does not match metadata.'); return }
+  if (typeof bundle.romSha256 !== 'string' || !/^[0-9a-f]{64}$/.test(bundle.romSha256)) { bad('malformed ROM SHA-256 checksum.'); return }
+  if (!globalThis.crypto?.subtle) { bad('this browser cannot verify SHA-256 checksums.'); return }
+  if ((await sha256Hex(romData)) !== bundle.romSha256) { bad('ROM checksum mismatch.'); return }
+  let tblData = null
+  if (bundle.table !== undefined || bundle.tableSize !== undefined || bundle.tableSha256 !== undefined) {
+    tblData = base64ToBytes(bundle.table)
+    if (!tblData || (tblData.length !== 68 && tblData.length !== 132)) { bad('invalid light table data.'); return }
+    if (bundle.tableSize !== tblData.length) { bad('table size does not match metadata.'); return }
+    if (typeof bundle.tableSha256 !== 'string' || !/^[0-9a-f]{64}$/.test(bundle.tableSha256)) { bad('malformed table SHA-256 checksum.'); return }
+    if ((await sha256Hex(tblData)) !== bundle.tableSha256) { bad('table checksum mismatch.'); return }
+    if (tblData[tblData.length - 1] & 0xfc) { bad('invalid table control byte.'); return }
+  }
+  if (id !== readId) return
+  const {name, title, meta} = bundle
+  open(romData, f.name, null, tblData, {name, title, meta})
+}
+async function exportBundle() {
+  if (!gb || !romBytes) return
+  if (!globalThis.crypto?.subtle) { $('say').textContent = 'This browser cannot compute SHA-256 checksums for .lamplit bundles.'; return }
+  if (!bundleHeader(romBytes)) { $('say').textContent = 'A bundle needs a finished Game Boy ROM with a valid header.'; return }
+  // Snapshot the entire export before either digest yields to another user action.
+  const bytes = romBytes, info = origin
+  const name = info && $('label').value === info.name ? info.name : label()
+  const tbl = includeTable() ? outputBytes() : null
+  const [romSha256, tableSha256] = await Promise.all([sha256Hex(bytes), tbl && sha256Hex(tbl)])
+  const bundle = {
+    format: 'lamplit-bundle', version: 1, name, title: info ? info.title : romTitle(bytes),
+    cgb: bytes[0x143], romSize: bytes.length, romSha256, rom: bytesToBase64(bytes),
+  }
+  if (tbl) Object.assign(bundle, {tableSize: tbl.length, tableSha256, table: bytesToBase64(tbl)})
+  if (info?.meta) bundle.meta = info.meta
+  const json = JSON.stringify(bundle) // A compact file at the exact size limit must still reopen.
+  if (new Blob([json]).size > MAX_BUNDLE_SIZE) { $('say').textContent = 'This bundle would exceed 16 MiB.'; return }
+  save(name + '.lamplit', json)
+}
+$('savebundle').onclick = () => { exportBundle().catch(() => { $('say').textContent = 'Couldn\u2019t build the .lamplit bundle.' }) }
+$('tablefile').onchange = async e => {
+  const input = e.target, f = input.files[0]
+  try { if (f) await (f.name.toLowerCase().endsWith('.lamplit') ? openBundleFile(f) : openTableFile(f)) }
+  finally { input.value = '' }
+}
 
 /* ---- your changes */
 const refresh = () => { draw(); panel() }
-function quiet() { hush = 1; $('view').querySelector('[value=lit]').checked = true } // your last change is what you want to look at
+function quiet() { hush = 1; if (viewMode() == 'plain') $('view').querySelector('[value=lit]').checked = true } // your last change is what you want to look at
 $('kind').onchange = e => {
   remember(); quiet(); if (clicked) clicked.tick = null
   const m = table()[place(selected)]
@@ -880,14 +1343,80 @@ $('saveevening').onclick = () => { if (gb && eveningOn()) save(label() + '_eveni
 $('moods').onclick = e => { const m = e.target.dataset.m; if (!gb || !m) return; remember(); quiet(); eveningOff(); m.split(',').forEach((v, i) => edit(128 + i, +v)); refresh() }
 $('undo').onclick = e => {
   const p = past.pop(); if (!p) return
-  const same = frozen && clicked && p[3] && clicked.key == p[3].key; [edits, splits] = p; updateUndo(e.detail === 0); dirty = edits.size > 0 || splits.size > 0; hush = 0
-  if (same) [, , selected, clicked] = p
+  const replaced = !!p[6] || p[5] !== imported
+  if (p[6]) { cleanKey = p[6].cleanKey; $('label').value = p[6].name; $('gameLight').checked = p[6].gameLight; saveName() }
+  const same = !replaced && frozen && clicked && p[3] && clicked.key == p[3].key
+  ;[edits, splits, , , seen, imported] = p
+  updateUndo(e.detail === 0)
+  dirty = editKey() !== cleanKey
+  closeCleanPrompt()
+  hush = 0
+  if (replaced) selected = clicked = null
+  else if (same) [, , selected, clicked] = p
   look()
   if (!same && clicked) { if (selected & SPLIT && !isSplit(clicked) && !(clicked.attribute & 16)) selected &= ~SPLIT; clicked.marks = rowOf(selected) }
   refresh()
 }
 $('label').oninput = $('kit').onchange = () => { eveningPanel(); code(); saveName(); try { localStorage.lightKit = kit() } catch {} }
 $('view').onchange = draw
+const splitFromEvent = e => {
+  const box = $('stage').getBoundingClientRect()
+  setSplit(Math.round((e.clientX - box.left) / box.width * W))
+}
+$('splitHandle').onpointerdown = e => {
+  if (!gb || e.button || viewMode() != 'split') return
+  e.stopPropagation(); e.preventDefault()
+  draggingSplit = e.pointerId
+  splitFromEvent(e)
+  try { $('splitHandle').setPointerCapture(e.pointerId) } catch {}
+}
+$('splitHandle').onpointermove = e => {
+  if (draggingSplit !== e.pointerId) return
+  e.stopPropagation(); splitFromEvent(e)
+}
+$('splitHandle').onpointerup = $('splitHandle').onpointercancel = $('splitHandle').onlostpointercapture = e => {
+  if (draggingSplit !== e.pointerId) return
+  e.stopPropagation(); draggingSplit = null
+}
+$('splitHandle').onkeydown = e => {
+  if (!gb || viewMode() != 'split' || e.altKey || e.metaKey || e.ctrlKey) return
+  const step = e.shiftKey ? 8 : 1
+  if (e.key == 'ArrowLeft' || e.key == 'ArrowDown') { e.preventDefault(); setSplit(splitX - step) }
+  else if (e.key == 'ArrowRight' || e.key == 'ArrowUp') { e.preventDefault(); setSplit(splitX + step) }
+  else if (e.key == 'Home') { e.preventDefault(); setSplit(0) }
+  else if (e.key == 'End') { e.preventDefault(); setSplit(W) }
+  else if (e.key == 'Escape') { e.preventDefault(); $('stage').focus() }
+}
+$('pin').onclick = () => {
+  if (!gb) return
+  try {
+    const labels = (pinnedView ? pinnedView.labels : gb.labels()).slice()
+    const colors = (pinnedView ? pinnedView.colors : gb.pixels()).slice()
+    const frame = (pinnedView ? pinnedView.frame : gb.lit()).slice()
+    const plain = (pinnedView ? pinnedView.plain : gb.plain()).slice()
+    pinned = {state: gb.saveState(), labels, colors, frame, plain, base, marksWere, again}
+    $('back').disabled = !pinned
+    $('say').textContent = 'Moment pinned. Press Back to moment anytime to jump here.'
+  } catch {
+    $('say').textContent = 'Couldn\u2019t pin this moment.'
+  }
+}
+$('back').onclick = () => {
+  if (!gb || !pinned) return
+  if (!gb.loadState(pinned.state)) { $('say').textContent = 'Couldn\u2019t restore the pinned moment.'; return }
+  clearKeys()
+  // Resync the restored game's table. Keep editor marks in table() so Undo and game writes still work.
+  gb.setTable(null)
+  base = pinned.base
+  marksWere = pinned.marksWere
+  again = pinned.again
+  selected = clicked = null
+  shown = ''
+  pinnedView = {labels: pinned.labels, colors: pinned.colors, frame: pinned.frame, plain: pinned.plain}
+  look()
+  refresh()
+  $('say').textContent = 'Back to pinned moment.'
+}
 const saveName = () => $('save').textContent = `Save ${label()}${ext()}`
 $('grid').addEventListener('focusin', e => {
   if (e.target.matches('button:focus-visible')) e.target.scrollIntoView({block: 'nearest', inline: 'nearest'})
@@ -943,7 +1472,7 @@ function pick(start, end) {
   hush = 0; $('say').textContent = ''; panel()
 }
 $('stage').onpointerdown = e => {
-  if (!gb || e.button || from) return
+  if (!gb || e.button || from || e.target.closest?.('#splitHandle')) return
   if (!frozen) freeze(true)
   stopCursor()
   from = {id: e.pointerId, start: dot(e)}
@@ -1024,8 +1553,8 @@ addEventListener('keydown', e => {
   if (e.key !== 'Shift') selectOnRelease = false
   if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey || !gb) return
   // Leave arrow keys and Space to the browser in the scrollable code and palette.
-  if (e.target.closest?.('a[href],button,select,input,textarea,summary,pre,#grid')) {
-    if (e.key == 'Escape' && e.target.closest('button,input[type=radio],input[type=checkbox],input[type=range]')) $('stage').focus()
+  if (e.target.closest?.('a[href],button,select,input,textarea,summary,pre,#grid,[role=slider]')) {
+    if (e.key == 'Escape' && e.target.closest('button,input[type=radio],input[type=checkbox],input[type=range],[role=slider]')) $('stage').focus()
     return
   }
   if (e.key == ' ') { e.preventDefault(); if (!e.repeat) freeze(!frozen); return }
@@ -1074,35 +1603,75 @@ function run(now) {
     follow(); owed--; moved = true
   }
   if (moved && eveningStyle() == 'sky' && now - skyDrawn < 125) return // 18 pictures in one: 8 times a second is enough
-  if (moved) { skyDrawn = now; look(); draw(); const t = String(table()); if (t != shown) { shown = t; whose(); ['r', 'g', 'b'].forEach((id, i) => slider(id, table()[128 + i])) } }
+  if (moved) { skyDrawn = now; pinnedView = null; look(); draw(); placeNote(); const t = String(table()); if (t != shown) { shown = t; whose(); ['r', 'g', 'b'].forEach((id, i) => slider(id, table()[128 + i])) } }
 }
 const notRom = name => `${name} isn\u2019t a finished Game Boy game. Open the .gbc file that your build makes. With RGBDS, that is after rgbfix -v.`
-function open(bytes, name, keep) {
+function open(bytes, name, keep, importedTable = null, bundleInfo = null) {
+  ++readId
   if (!core) return
-  if (bytes.length < 0x8000 || bytes.length > 0x800000) { $('say').textContent = notRom(name); return }
-  let sum = 0; for (let i = 0x134; i < 0x14d; i++) sum = sum - bytes[i] - 1 & 255
-  if (sum != bytes[0x14d]) { $('say').textContent = notRom(name); return }
-  if (dirty && keep == null) { waiting = [bytes, name]; $('unsavedname').textContent = name; $('unsaved').hidden = false; $('unsaved').scrollIntoView({block: 'nearest'}); return }
+  if (!validRomBytes(bytes)) { $('say').textContent = notRom(name); return }
+  if (dirty && keep == null) return offer({bytes, name, importedTable, bundleInfo})
   waiting = null; $('unsaved').hidden = true
+  const sameGame = keep && romBytes?.length === bytes.length && bytes.every((v, i) => v === romBytes[i])
   if (gb) gb.free()
-  gb = core({light: true}); gb.load(bytes, 1); base = null; marksWere = ''; again = false; seen.clear(); color = !!(bytes[0x143] & 0x80)
+  if (!keep) seen.clear()
+  gb = core({light: true}); gb.load(bytes, 1); base = null; marksWere = ''; again = false; color = !!(bytes[0x143] & 0x80)
+  romBytes = bytes.slice(); pinned = null; pinnedView = null; draggingSplit = null; shown = ''
+  $('pin').disabled = false; $('back').disabled = true; $('savebundle').disabled = false
   rom = ''; for (let i = 0; i < bytes.length; i += 8192) rom += String.fromCharCode(...bytes.subarray(i, i + 8192))
   clearKeys(); $('saved').textContent = ''; $('copyNote').textContent = ''
-  if (!keep) { edits = new Map(); splits = new Map(); past = []; dirty = false; updateUndo() }
+  selected = clicked = null
+  origin = bundleInfo
+  $('gameLight').checked = false
+  if (keep) {
+    // Undo compares against the incoming game, never the last save of the old one.
+    cleanKey = JSON.stringify([importedTable && [...importedTable], [], []])
+    dirty = editKey() !== cleanKey
+  } else {
+    imported = null
+    edits = new Map(); splits = new Map(); past = []; dirty = false; cleanKey = editKey(); updateUndo()
+    if (bundleInfo) { $('label').value = bundleInfo.name; code(); saveName() }
+  }
   for (let i = 0; i < 260; i++) { gb.frame(); follow() } // past the start-up logo
+  if (keep && !sameGame) {
+    // Keeping marks on a different build is a new edit at its opening moment.
+    // Save and Undo must use that game's observations as well.
+    const own = gb.getTable()
+    const observe = marks => new Map(Array.from(marks.keys(), at => [at, own[at]]))
+    seen = observe(edits)
+    for (const p of past) {
+      p[4] = observe(p[0])
+      if (p[6]) p[6].cleanKey = cleanKey
+    }
+    dirty = editKey() !== cleanKey
+  }
   if (reducedMotion.matches) startStill()
   else freeze(false)
+  if (importedTable && !keep) {
+    applyTableBytes(importedTable, {recordUndo: false, markDirty: false})
+    if (!reducedMotion.matches) $('say').textContent = `Opened ${name} with its light table.`
+  }
   if (!color) $('say').textContent = `${name} is not marked as a Game Boy Color game, so the light can\u2019t work. Build it with -Wm-yC (GBDK) or rgbfix -C (RGBDS).`
 }
 async function openFile(f) {
   if (!f || !core) return
+  const id = beginRead(), lower = (f.name || '').toLowerCase()
+  if (/\.(h|inc)$/.test(lower)) { await openSource(f, id); return }
+  if (lower.endsWith('.lamplit')) { await openBundleFile(f, id); return }
+  if (lower.endsWith('.table')) { await openTableFile(f, id); return }
   if (f.size < 0x8000 || f.size > 0x800000) { $('say').textContent = notRom(f.name); return }
   let bytes
-  try { bytes = new Uint8Array(await f.arrayBuffer()) } catch { $('say').textContent = `Couldn\u2019t read ${f.name}.`; return }
-  open(bytes, f.name)
+  try { bytes = new Uint8Array(await f.arrayBuffer()) } catch { if (id === readId) $('say').textContent = `Couldn’t read ${f.name}.`; return }
+  if (id === readId) open(bytes, f.name)
 }
-$('keepmarks').onclick = () => { if (waiting) open(...waiting, true) }
-$('dropmarks').onclick = () => { if (waiting) open(...waiting, false) }
+function acceptFile(keep) {
+  if (!waiting) return
+  if (waiting.source) { if (!keep) applySource(waiting); return }
+  const {bytes, name, importedTable, bundleInfo} = waiting
+  open(bytes, name, keep, importedTable, bundleInfo)
+}
+$('keepmarks').onclick = () => acceptFile(true)
+$('dropmarks').onclick = () => acceptFile(false)
 $('stay').onclick = () => { waiting = null; $('unsaved').hidden = true }
 addEventListener('beforeunload', e => { if (dirty) e.preventDefault() })
 $('rom').onchange = async e => { const input = e.target, f = input.files[0]; try { await openFile(f) } finally { input.value = '' } }
@@ -1115,7 +1684,7 @@ try { if (localStorage.lightKit) $('kit').querySelector(`[value=${localStorage.l
 saveName()
 createLightCore().then(c => { core = c; $('sample').onclick(); requestAnimationFrame(t => { last = t; run(t) }) })
   .catch(() => $('say').textContent = 'This browser is too old for the picture part. Chrome 91, Firefox 89 and Safari 16.4 or newer work.')
-window.desk = {state: () => ({edits, splits, selected, table: table(), text: tableText(), how: steps().map(s => s.join('\n')).join('\n\n'), dirty, night: nightText(), evening: eveningOn() ? eveningText() : ''}), step: n => { for (let i = 0; i < n; i++) { gb.frame(); follow() } look(); draw() }, keys: k => gb.setKeys(k)}
+window.desk = {state: () => ({edits, splits, selected, table: table(), gbTable: gb ? gb.getTable() : null, text: tableText(), how: steps().map(s => s.join('\n')).join('\n\n'), dirty, night: nightText(), evening: eveningOn() ? eveningText() : '', pinned: !!pinned, splitX, view: viewMode(), romSize: romBytes ? romBytes.length : 0}), step: n => { for (let i = 0; i < n; i++) { gb.frame(); follow() } if (n > 0) pinnedView = null; look(); draw() }, keys: k => gb.setKeys(k)}
 }
 </script>
 </body></html>

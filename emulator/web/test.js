@@ -4,7 +4,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (C) 2026 locke-explorations
 'use strict';
-const path = require('path'), { chromium, devices } = require(process.env.PLAYWRIGHT || 'playwright');
+const fs = require('fs'), crypto = require('crypto'), path = require('path'), { chromium, devices } = require(process.env.PLAYWRIGHT || 'playwright');
 (async () => {
   const b = await chromium.launch({ args: ['--no-sandbox'] }), c = await b.newContext({ ...devices['Pixel 7'] }); await c.route(/^https?:/, r => r.abort()); let bad = 0;
   const p = await c.newPage(), cdp = await c.newCDPSession(p), touch = (type, ...fingers) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: fingers }), say = (ok, what) => { if (!ok) bad++; console.log(`${ok ? 'ok   ' : 'WRONG'} ${what}`); };
@@ -256,6 +256,13 @@ const path = require('path'), { chromium, devices } = require(process.env.PLAYWR
     said: document.getElementById('say').textContent,
   }))
   say(bakedResult.calls === 0 && !bakedResult.said.includes('Light table loaded.') && bakedResult.said.includes('ordinary cartridge'), 'loading a .table on a baked scene explains it is an ordinary cartridge')
+  const bakedHint = await keys.evaluate(() => {
+    // Restart resets the frame counter. Keep all 240 steps in this task.
+    document.getElementById('again').click()
+    for (let i = 0; i < 240; i++) window.player.step()
+    return document.getElementById('message').textContent
+  })
+  say(!/\.table\b/i.test(bakedHint), 'an ordinary cartridge does not ask for a table at frame 240')
   // A file chooser can mark the current game but its label is not a toggle button.
   const name = 'garden_'.repeat(12)
   await keys.setInputFiles('#file', {name: name + '.gbc', mimeType: 'application/octet-stream',
@@ -488,5 +495,243 @@ const path = require('path'), { chromium, devices } = require(process.env.PLAYWR
   await blockedPage.waitForFunction(() => document.getElementById('say').textContent.includes('Sound'))
   say(await blockedPage.getAttribute('#sound', 'aria-pressed') === 'false', 'rejected AudioContext.resume keeps Sound unpressed without page error')
   await blockedCtx.close()
+  // .lamplit v1 bundles: ROM + 68B table, drag-and-drop with 132B table, ROM-only, strict rejections, and playHint clearing.
+  const bundleCtx = await b.newContext({ viewport: { width: 1280, height: 800 }, reducedMotion: 'no-preference' })
+  await bundleCtx.route(/^https?:/, r => r.abort())
+  const bp = await bundleCtx.newPage()
+  bp.on('pageerror', e => say(false, 'bundle test: ' + e.message))
+  await bp.goto(baseUrl + '#lakeside-day')
+  await bp.waitForSelector('#games button[aria-pressed=true]')
+  say((await bp.getAttribute('#file', 'accept')).split(',').includes('.lamplit'), 'file picker accepts .lamplit bundles')
+  const sha = buf => crypto.createHash('sha256').update(buf).digest('hex')
+  const glowRom = fs.readFileSync(path.join(__dirname, '../../scenes/test-garden/glow.gbc'))
+  const ucityTable = fs.readFileSync(path.join(__dirname, 'ucity-night.table'))
+  const makeBundle = (rom, tbl, overrides = {}) => {
+    const obj = {
+      format: 'lamplit-bundle',
+      version: 1,
+      name: 'glow-night',
+      title: 'GLOW',
+      cgb: rom[0x143],
+      romSize: rom.length,
+      romSha256: sha(rom),
+      rom: rom.toString('base64'),
+    }
+    if (tbl) {
+      obj.tableSize = tbl.length
+      obj.tableSha256 = sha(tbl)
+      obj.table = tbl.toString('base64')
+    }
+    return Object.assign(obj, overrides)
+  }
+  const bundleBuf = obj => Buffer.from(JSON.stringify(obj), 'utf8')
+  const canvasHash = id => bp.evaluate(id => {
+    const d = document.getElementById(id).getContext('2d').getImageData(0, 0, 160, 144).data
+    let h = 2166136261
+    for (let i = 0; i < d.length; i++) h = Math.imul(h ^ d[i], 16777619)
+    return h >>> 0
+  }, id)
+  // 1. Open ROM + 68B external .table via file input.
+  const beforeBundle = await bp.evaluateHandle(() => window.player.lit)
+  await bp.setInputFiles('#file', { name: 'glow-night.lamplit', mimeType: 'application/json', buffer: bundleBuf(makeBundle(glowRom, ucityTable)) })
+  await bp.waitForFunction(prev => window.player.lit !== prev, beforeBundle)
+  await beforeBundle.dispose()
+  say(await bp.textContent('#message') === 'Loaded glow-night bundle with light table.' && await bp.textContent('#about') === 'glow-night', 'bundle with table shows crisp status and name')
+  const expandedWant = [...Buffer.alloc(64), ...ucityTable]
+  await bp.waitForFunction(() => window.player.lit && window.player.lit.isLit(), null, { timeout: 15000 })
+  const tableCheck = await bp.evaluate(want => {
+    const t = [...window.player.lit.getTable()]
+    return !document.body.classList.contains('baked') && window.player.lit.isLit() &&
+      t.length === 132 && t.every((v, i) => v === want[i])
+  }, expandedWant)
+  say(tableCheck, 'bundle expands 68B table to 132B and lights the emulator immediately')
+  await bp.waitForFunction(() => {
+    const a = document.getElementById('lit').getContext('2d').getImageData(0, 0, 160, 144).data
+    const b = document.getElementById('plain').getContext('2d').getImageData(0, 0, 160, 144).data
+    let any = false, diff = false
+    for (let i = 0; i < a.length; i += 4) {
+      if (a[i + 3] || b[i + 3]) any = true
+      if (a[i] !== b[i] || a[i + 1] !== b[i + 1] || a[i + 2] !== b[i + 2]) diff = true
+    }
+    return any && diff
+  }, null, { timeout: 15000 })
+  await bp.focus('#cut')
+  await bp.keyboard.press('Home')
+  const ariaAt0 = await bp.getAttribute('#lit', 'aria-label')
+  await bp.keyboard.press('End')
+  const ariaAt100 = await bp.getAttribute('#lit', 'aria-label')
+  say(ariaAt0 === 'Game view with lighting support' && ariaAt100 === 'The game without the light', 'bundle keeps split divider comparing plain vs lit cleanly')
+  // 2. Open ROM + 132B table via drag-and-drop.
+  const fullTable = Buffer.alloc(132)
+  fullTable.set(ucityTable, 64)
+  fullTable[0] = 0x52
+  const beforeDrop = await bp.evaluateHandle(() => window.player.lit)
+  const dropJson = JSON.stringify(makeBundle(glowRom, fullTable, { name: 'glow-drop' }))
+  await bp.evaluate(json => {
+    const dt = new DataTransfer()
+    dt.items.add(new File([json], 'glow-drop.lamplit', { type: 'application/json' }))
+    dispatchEvent(new DragEvent('drop', { dataTransfer: dt, bubbles: true, cancelable: true }))
+  }, dropJson)
+  await bp.waitForFunction(prev => window.player.lit !== prev, beforeDrop)
+  await beforeDrop.dispose()
+  say(await bp.textContent('#message') === 'Loaded glow-drop bundle with light table.' &&
+    await bp.evaluate(want => [...window.player.lit.getTable()].every((v, i) => v === want[i]), [...fullTable]),
+    'dropping a .lamplit bundle loads ROM and exact 132B table')
+  const invalidTable = await bp.evaluate(async () => {
+    const p = window.player, current = p.lit, before = current.getTable().slice()
+    const bad = new Uint8Array(68)
+    bad[67] = 4
+    await p.take([new File([bad], 'bad.table')])
+    return p.lit === current && current.getTable().every((v, i) => v === before[i]) &&
+      /control byte/i.test(document.getElementById('message').textContent)
+  })
+  say(invalidTable, 'an invalid standalone control byte leaves the game and its fixed table intact')
+  // 3. Open ROM-only bundle via file input.
+  const beforeOnly = await bp.evaluateHandle(() => window.player.lit)
+  await bp.setInputFiles('#file', { name: 'glow-only.lamplit', mimeType: 'application/json', buffer: bundleBuf(makeBundle(glowRom, null, { name: 'glow-only' })) })
+  await bp.waitForFunction(prev => window.player.lit !== prev, beforeOnly)
+  await beforeOnly.dispose()
+  const onlyLitBefore = await canvasHash('lit')
+  await bp.waitForFunction(prev => {
+    const d = document.getElementById('lit').getContext('2d').getImageData(0, 0, 160, 144).data
+    let h = 2166136261
+    for (let i = 0; i < d.length; i++) h = Math.imul(h ^ d[i], 16777619)
+    return (h >>> 0) !== prev
+  }, onlyLitBefore, { timeout: 15000 })
+  say(await bp.textContent('#message') === 'Loaded glow-only bundle.', 'ROM-only .lamplit bundle loads and runs cleanly')
+  // 4. Rejections keep the active scene safe and report clear errors in #message.
+  const kept = await bp.evaluateHandle(() => window.player.lit)
+  const expectRejected = async (label, fileName, buf, needle) => {
+    await bp.evaluate(() => { document.getElementById('message').textContent = '' })
+    await bp.setInputFiles('#file', { name: fileName, mimeType: 'application/json', buffer: buf })
+    await bp.waitForFunction(expected => document.getElementById('message').textContent.includes(expected), needle)
+    const got = await bp.evaluate(prev => ({ msg: document.getElementById('message').textContent, same: window.player.lit === prev }), kept)
+    say(got.same && got.msg.includes(needle), label)
+  }
+  await expectRejected('rejects tampered romSha256', 'bad-rom-sha.lamplit', bundleBuf(makeBundle(glowRom, ucityTable, { romSha256: '0'.repeat(64) })), 'ROM SHA-256 checksum mismatch')
+  await expectRejected('rejects tampered tableSha256', 'bad-tbl-sha.lamplit', bundleBuf(makeBundle(glowRom, ucityTable, { tableSha256: 'f'.repeat(64) })), 'light table SHA-256 checksum mismatch')
+  await expectRejected('rejects uppercase romSha256', 'upper-sha.lamplit', bundleBuf(makeBundle(glowRom, null, { romSha256: sha(glowRom).toUpperCase() })), '64 lowercase hex')
+  await expectRejected('rejects wrong format', 'bad-fmt.lamplit', bundleBuf(makeBundle(glowRom, null, { format: 'other-bundle' })), 'unsupported format or version')
+  await expectRejected('rejects wrong version', 'bad-ver.lamplit', bundleBuf(makeBundle(glowRom, null, { version: 2 })), 'unsupported format or version')
+  await expectRejected('rejects malformed JSON', 'bad.lamplit', Buffer.from('{not json', 'utf8'), 'couldn’t parse JSON')
+  await expectRejected('rejects bad base64', 'bad-b64.lamplit', bundleBuf(makeBundle(glowRom, null, { rom: 'not!base64' })), 'canonical base64')
+  const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/'
+  const canonRomB64 = glowRom.toString('base64')
+  const idx = canonRomB64.endsWith('=') ? canonRomB64.length - 2 : -1
+  const nonCanonRomB64 = idx >= 0
+    ? canonRomB64.slice(0, idx) + alphabet[(alphabet.indexOf(canonRomB64[idx]) ^ 1)] + canonRomB64.slice(idx + 1)
+    : ''
+  say(nonCanonRomB64.length === canonRomB64.length && nonCanonRomB64 !== canonRomB64, 'test ROM produces padded base64 for canonical check')
+  await expectRejected('rejects non-canonical padded base64', 'noncanon.lamplit', bundleBuf(makeBundle(glowRom, null, { rom: nonCanonRomB64 })), 'canonical base64')
+  await expectRejected('rejects mismatched romSize', 'bad-size.lamplit', bundleBuf(makeBundle(glowRom, null, { romSize: glowRom.length + 1 })), 'ROM size does not match')
+  const partialTable = makeBundle(glowRom, ucityTable)
+  delete partialTable.tableSha256
+  await expectRejected('rejects incomplete table metadata', 'partial-tbl.lamplit', bundleBuf(partialTable), 'incomplete light table metadata')
+  const noTitle = makeBundle(glowRom, null)
+  delete noTitle.title
+  await expectRejected('rejects missing title', 'no-title.lamplit', bundleBuf(noTitle), 'title must be a string')
+  const reserved = Buffer.from(ucityTable)
+  reserved[67] = 4
+  await expectRejected('rejects reserved control bits', 'reserved.lamplit', bundleBuf(makeBundle(glowRom, reserved)), 'invalid light table control byte')
+  const badLogoRom = Buffer.from(glowRom)
+  badLogoRom[0x104] ^= 0xff
+  await expectRejected('rejects ROM with bad Nintendo logo', 'bad-logo.lamplit', bundleBuf(makeBundle(badLogoRom, null)), 'valid Game Boy header')
+  const badSumRom = Buffer.from(glowRom)
+  badSumRom[0x14d] ^= 0xff
+  await expectRejected('rejects ROM with bad header checksum', 'bad-sum.lamplit', bundleBuf(makeBundle(badSumRom, null)), 'valid Game Boy header')
+  await expectRejected('rejects CGB flag mismatch', 'bad-cgb.lamplit', bundleBuf(makeBundle(glowRom, null, { cgb: glowRom[0x143] ^ 0x40 })), 'CGB flag does not match')
+  const hugeBundle = await bp.evaluate(async prev => {
+    let read = false
+    await window.player.take([{
+      name: 'huge.lamplit',
+      size: 16 * 1024 * 1024 + 1,
+      text() { read = true; throw new Error('must not read oversized bundle') },
+      arrayBuffer() { read = true; throw new Error('must not read oversized bundle') },
+    }])
+    return { read, msg: document.getElementById('message').textContent, same: window.player.lit === prev }
+  }, kept)
+  say(!hugeBundle.read && hugeBundle.same && hugeBundle.msg.includes('too large'), 'oversized .lamplit bundle is rejected before reading its bytes')
+  const multiReject = await bp.evaluate(async prev => {
+    await window.player.take([
+      new File(['{}'], 'a.lamplit', { type: 'application/json' }),
+      new File([new Uint8Array(68)], 'b.table', { type: 'application/octet-stream' }),
+    ])
+    return { msg: document.getElementById('message').textContent, same: window.player.lit === prev }
+  }, kept)
+  say(multiReject.same && multiReject.msg === 'Open one .lamplit bundle at a time.', 'opening a .lamplit bundle alongside another file is rejected cleanly')
+  // Fail closed when crypto.subtle is unavailable.
+  const noCrypto = await bp.evaluate(async ({ json, prev }) => {
+    const desc = Object.getOwnPropertyDescriptor(globalThis, 'crypto')
+    const saved = globalThis.crypto
+    Object.defineProperty(globalThis, 'crypto', { configurable: true, value: {} })
+    try {
+      await window.player.take([new File([json], 'nocrypto.lamplit', { type: 'application/json' })])
+    } finally {
+      if (desc) Object.defineProperty(globalThis, 'crypto', desc)
+      else globalThis.crypto = saved
+    }
+    return { msg: document.getElementById('message').textContent, same: window.player.lit === prev }
+  }, { json: JSON.stringify(makeBundle(glowRom, null)), prev: kept })
+  say(noCrypto.same && noCrypto.msg.includes('cannot verify SHA-256'), 'missing crypto.subtle fails closed without replacing active scene')
+  await kept.dispose()
+  // A late file read must not replace a restarted game or a more recent table.
+  const ordered = await bp.evaluate(async ({json, table}) => {
+    function delayedBundle() {
+      let release
+      const read = window.player.take([{
+        name: 'earlier.lamplit', size: json.length,
+        text: () => new Promise(resolve => { release = () => resolve(json) }),
+      }])
+      return async () => { release(); await read }
+    }
+    const finishFirst = delayedBundle()
+    document.getElementById('again').click()
+    const restarted = window.player.lit
+    await finishFirst()
+    const restartOK = window.player.lit === restarted
+    const finishSecond = delayedBundle(), previous = window.player.lit
+    await window.player.take([new File([new Uint8Array(table)], 'latest.table')])
+    await finishSecond()
+    return {restartOK, tableOK: window.player.lit === previous && previous.getTable().every((v, i) => v === table[i])}
+  }, {json: JSON.stringify(makeBundle(glowRom, ucityTable)), table: [...fullTable]})
+  say(ordered.restartOK, 'Restart wins over an earlier bundle read')
+  say(ordered.tableOK, 'a new table wins over an earlier bundle read')
+
+  // An explicit off table is valid. A later load error must outlast the frame-240 hint.
+  const preserved = await bp.evaluate(async json => {
+    const p = window.player, message = document.getElementById('message')
+    await p.take([new File([json], 'off.lamplit')])
+    if (document.getElementById('about').textContent !== 'glow-off') return false
+    document.getElementById('again').click()
+    const current = p.lit
+    for (let i = 0; i < 239; i++) p.step()
+    // Empty files are rejected before any asynchronous read or animation frame.
+    await p.take([new File([], 'empty.lamplit')])
+    const error = message.textContent
+    p.step()
+    return error.includes('empty.lamplit') && message.textContent === error && p.lit === current && !current.isLit()
+  }, JSON.stringify(makeBundle(glowRom, Buffer.alloc(68), { name: 'glow-off' })))
+  say(preserved, 'frame 240 keeps the newer file error when the loaded table turns lighting off')
+
+  // Use a padded Garden cartridge with a matching 4 MiB header and checksums.
+  const large = Buffer.alloc(4 * 1024 * 1024)
+  glowRom.copy(large)
+  large[0x147] = 0x19 // MBC5
+  large[0x148] = 7
+  large.fill(0, 0x14d, 0x150)
+  for (let i = 0x134; i < 0x14d; i++) large[0x14d] -= large[i] + 1
+  large.writeUInt16BE(large.reduce((sum, v) => sum + v, 0) & 65535, 0x14e)
+  await bp.setInputFiles('#file', {name: 'large-garden.lamplit', mimeType: 'application/json',
+    buffer: bundleBuf(makeBundle(large, fullTable, {name: 'large-garden'}))})
+  await bp.waitForFunction(() => document.getElementById('message').textContent.includes('large-garden'))
+  say(await bp.textContent('#about') === 'large-garden', '4 MiB ROM opens with canonical base64')
+  // 5. Reduced-motion playHint clears on Play even when #pending has text.
+  await bp.emulateMedia({ reducedMotion: 'reduce' })
+  await bp.setInputFiles('#file', { name: 'glow-rm.lamplit', mimeType: 'application/json', buffer: bundleBuf(makeBundle(glowRom, null, { name: 'glow-rm' })) })
+  await bp.waitForFunction(() => document.getElementById('message').textContent === 'Press Play to start your game.')
+  await bp.evaluate(() => { document.getElementById('pending').textContent = 'Pending status' })
+  await bp.click('#pause')
+  say(await bp.textContent('#message') === '', 'Play clears playHint from #message even when #pending is non-empty')
+  await bundleCtx.close()
   await b.close(); console.log(bad ? `${bad} WRONG` : 'all right'); process.exit(bad ? 1 : 0);
 })();
