@@ -111,6 +111,8 @@ jobs:
           done
       - name: Developer kit contract and lifecycle regression suite
         run: python3 kit/test_lifecycle.py
+      - name: Developer table presets and light.c verification with memory checks
+        run: python3 kit/presets/test_presets.py
 
   chip:
     name: The chip part, simulated

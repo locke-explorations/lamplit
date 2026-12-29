@@ -1,0 +1,348 @@
+{
+  "schema_version": 1,
+  "format": "lamplit-table-v1",
+  "presets": [
+    {
+      "id": "dungeon-torches",
+      "file": "dungeon-torches.table",
+      "title": "Dungeon Torches",
+      "size": 132,
+      "control": 3,
+      "ambient": [12, 10, 18],
+      "description": "Dark stone dungeon lit by warm flickering torch sprites, progressive brick/stone occluders, and a plain $0F HUD on BG7/OBJ7.",
+      "hud_slots": {
+        "first_bg": [7],
+        "first_obj": [7],
+        "second_bg": [7],
+        "second_obj": [7]
+      },
+      "first": {
+        "bg": {
+          "0": {"label": "Dungeon floor and stone tiles", "marks": ["00", "00", "00", "00"]},
+          "1": {"label": "Stone walls and pillars (occluders)", "marks": ["00", "09", "0B", "0C"]},
+          "2": {"label": "Wall sconces and braziers", "marks": ["00", "0A", "80", "C0"]},
+          "3": {"label": "Puddles and iron grates", "marks": ["00", "00", "20", "06"]},
+          "4": {"label": "Wood doors and crates", "marks": ["00", "05", "08", "0A"]},
+          "5": {"label": "Chasm and lava cracks", "marks": ["00", "04", "70", "B0"]},
+          "6": {"label": "Moss, rubble, and bones", "marks": ["00", "02", "04", "07"]},
+          "7": {"label": "HUD and status bar (plain)", "marks": ["0F", "0F", "0F", "0F"]}
+        },
+        "obj": {
+          "0": {"label": "Player and hero", "marks": ["00", "00", "00", "00"]},
+          "1": {"label": "Flickering torch flame sprites", "marks": ["00", "80", "B0", "D0"]},
+          "2": {"label": "Spell projectiles and sparks", "marks": ["00", "70", "A0", "E0"]},
+          "3": {"label": "Dungeon enemies", "marks": ["00", "00", "04", "06"]},
+          "4": {"label": "Chests and gold shimmer", "marks": ["00", "04", "06", "40"]},
+          "5": {"label": "Lantern pickups", "marks": ["00", "60", "90", "C0"]},
+          "6": {"label": "NPCs and shields", "marks": ["00", "00", "05", "08"]},
+          "7": {"label": "HUD icons and cursor (plain)", "marks": ["0F", "0F", "0F", "0F"]}
+        }
+      },
+      "second": {
+        "bg": {
+          "0": {"label": "Glowing floor runes (same RGB as floor)", "marks": ["00", "00", "70", "B0"]},
+          "1": {"label": "Archway stone (same wall cover)", "marks": ["00", "09", "0B", "0C"]},
+          "2": {"label": "Extinguished wall sconce", "marks": ["00", "0A", "0A", "0C"]},
+          "3": {"label": "Plain popup / map frame", "marks": ["0F", "0F", "0F", "0F"]},
+          "4": {"label": "Unused", "marks": ["00", "00", "00", "00"]},
+          "5": {"label": "Unused", "marks": ["00", "00", "00", "00"]},
+          "6": {"label": "Unused", "marks": ["00", "00", "00", "00"]},
+          "7": {"label": "HUD and status bar (plain)", "marks": ["0F", "0F", "0F", "0F"]}
+        },
+        "obj": {
+          "0": {"label": "Hero carrying torch", "marks": ["00", "00", "90", "C0"]},
+          "1": {"label": "Unlit torch sprite", "marks": ["00", "00", "06", "08"]},
+          "2": {"label": "Unused", "marks": ["00", "00", "00", "00"]},
+          "3": {"label": "Unused", "marks": ["00", "00", "00", "00"]},
+          "4": {"label": "Unused", "marks": ["00", "00", "00", "00"]},
+          "5": {"label": "Unused", "marks": ["00", "00", "00", "00"]},
+          "6": {"label": "Unused", "marks": ["00", "00", "00", "00"]},
+          "7": {"label": "HUD icons and cursor (plain)", "marks": ["0F", "0F", "0F", "0F"]}
+        }
+      },
+      "test_colors": {
+        "emitter": [31, 20, 6],
+        "floor": [18, 17, 19],
+        "occluder": [10, 9, 12],
+        "hud": [31, 29, 24]
+      }
+    },
+    {
+      "id": "moonlit-garden",
+      "file": "moonlit-garden.table",
+      "title": "Moonlit Garden",
+      "size": 132,
+      "control": 3,
+      "ambient": [14, 22, 48],
+      "description": "Cool blue moonlight ambient with firefly and lantern sprites, soft foliage cover (3..6), hard tree trunk cover (12), and a plain $0F HUD.",
+      "hud_slots": {
+        "first_bg": [7],
+        "first_obj": [7],
+        "second_bg": [7],
+        "second_obj": [7]
+      },
+      "first": {
+        "bg": {
+          "0": {"label": "Grass and garden paths", "marks": ["00", "00", "00", "00"]},
+          "1": {"label": "Foliage and hedges (soft cover 3..6)", "marks": ["00", "03", "04", "06"]},
+          "2": {"label": "Tree trunks and walls (hard cover 12)", "marks": ["00", "06", "0A", "0C"]},
+          "3": {"label": "Garden pond water sheen", "marks": ["00", "00", "10", "30"]},
+          "4": {"label": "Flowerbeds", "marks": ["00", "02", "03", "05"]},
+          "5": {"label": "Garden lantern posts", "marks": ["00", "0A", "90", "C0"]},
+          "6": {"label": "Fences and trellis", "marks": ["00", "03", "05", "08"]},
+          "7": {"label": "HUD and status bar (plain)", "marks": ["0F", "0F", "0F", "0F"]}
+        },
+        "obj": {
+          "0": {"label": "Player character", "marks": ["00", "00", "00", "00"]},
+          "1": {"label": "Firefly sprites", "marks": ["00", "60", "90", "C0"]},
+          "2": {"label": "Carried lantern sprites", "marks": ["00", "80", "B0", "D0"]},
+          "3": {"label": "Garden critters", "marks": ["00", "00", "03", "05"]},
+          "4": {"label": "Wisps and magic blossoms", "marks": ["00", "50", "80", "B0"]},
+          "5": {"label": "Rocks and pushable crates", "marks": ["00", "05", "08", "0B"]},
+          "6": {"label": "Butterflies and dust motes", "marks": ["00", "00", "00", "40"]},
+          "7": {"label": "HUD icons and cursor (plain)", "marks": ["0F", "0F", "0F", "0F"]}
+        }
+      },
+      "second": {
+        "bg": {
+          "0": {"label": "Glowing moss and moon-path stones", "marks": ["00", "00", "50", "80"]},
+          "1": {"label": "Dense bush canopy (soft cover 4..6)", "marks": ["00", "04", "06", "06"]},
+          "2": {"label": "Hollow tree trunk (hard cover 12)", "marks": ["00", "06", "0A", "0C"]},
+          "3": {"label": "Plain signpost / dialogue frame", "marks": ["0F", "0F", "0F", "0F"]},
+          "4": {"label": "Bioluminescent flowers", "marks": ["00", "02", "60", "90"]},
+          "5": {"label": "Unlit lantern post", "marks": ["00", "0A", "0A", "0C"]},
+          "6": {"label": "Unused", "marks": ["00", "00", "00", "00"]},
+          "7": {"label": "HUD and status bar (plain)", "marks": ["0F", "0F", "0F", "0F"]}
+        },
+        "obj": {
+          "0": {"label": "Player with firefly jar", "marks": ["00", "00", "70", "A0"]},
+          "1": {"label": "Resting dark firefly", "marks": ["00", "00", "00", "00"]},
+          "2": {"label": "Unused", "marks": ["00", "00", "00", "00"]},
+          "3": {"label": "Unused", "marks": ["00", "00", "00", "00"]},
+          "4": {"label": "Unused", "marks": ["00", "00", "00", "00"]},
+          "5": {"label": "Unused", "marks": ["00", "00", "00", "00"]},
+          "6": {"label": "Unused", "marks": ["00", "00", "00", "00"]},
+          "7": {"label": "HUD icons and cursor (plain)", "marks": ["0F", "0F", "0F", "0F"]}
+        }
+      },
+      "test_colors": {
+        "emitter": [24, 31, 14],
+        "floor": [12, 20, 14],
+        "occluder": [8, 6, 4],
+        "hud": [30, 31, 28]
+      }
+    },
+    {
+      "id": "fireworks-night",
+      "file": "fireworks-night.table",
+      "title": "Fireworks Night",
+      "size": 68,
+      "control": 1,
+      "ambient": [4, 6, 16],
+      "description": "One-set deep midnight sky with vivid sky-burst glow tiers (6..15), silhouette ground cover (10), and a plain $0F caption bar.",
+      "hud_slots": {
+        "first_bg": [7],
+        "first_obj": [7]
+      },
+      "first": {
+        "bg": {
+          "0": {"label": "Midnight open sky", "marks": ["00", "00", "00", "00"]},
+          "1": {"label": "Silhouette ground and rooftops (cover 10)", "marks": ["00", "06", "08", "0A"]},
+          "2": {"label": "Distant hills and treeline (cover 10)", "marks": ["00", "04", "07", "0A"]},
+          "3": {"label": "Harbor water reflections", "marks": ["00", "20", "40", "60"]},
+          "4": {"label": "Festival stalls and lanterns", "marks": ["00", "08", "70", "A0"]},
+          "5": {"label": "Sky-burst mid glow tiers (6..12)", "marks": ["00", "60", "90", "C0"]},
+          "6": {"label": "Sky-burst peak flash tiers (8..15)", "marks": ["00", "80", "C0", "F0"]},
+          "7": {"label": "Caption and score bar (plain)", "marks": ["0F", "0F", "0F", "0F"]}
+        },
+        "obj": {
+          "0": {"label": "Sky-burst shell A (glow 6..11)", "marks": ["00", "60", "80", "B0"]},
+          "1": {"label": "Sky-burst shell B (glow 8..13)", "marks": ["00", "80", "B0", "D0"]},
+          "2": {"label": "Sky-burst peak flash (glow 10..15)", "marks": ["00", "A0", "D0", "F0"]},
+          "3": {"label": "Rising mortar sparks", "marks": ["00", "70", "A0", "C0"]},
+          "4": {"label": "Ground silhouette props (cover 10)", "marks": ["00", "06", "08", "0A"]},
+          "5": {"label": "Spectators and banners (cover 10)", "marks": ["00", "00", "05", "0A"]},
+          "6": {"label": "Falling embers and confetti", "marks": ["00", "60", "90", "C0"]},
+          "7": {"label": "Caption icons (plain)", "marks": ["0F", "0F", "0F", "0F"]}
+        }
+      },
+      "test_colors": {
+        "emitter": [31, 14, 28],
+        "floor": [10, 12, 22],
+        "occluder": [4, 4, 6],
+        "hud": [31, 31, 20]
+      }
+    },
+    {
+      "id": "cyber-neon-city",
+      "file": "cyber-neon-city.table",
+      "title": "Cyber Neon City",
+      "size": 132,
+      "control": 3,
+      "ambient": [14, 12, 34],
+      "description": "Dusk city street using the second mark set (LIGHT_SECOND) so neon signs and glowing windows emit while identical-RGB walls stay non-emissive occluders.",
+      "hud_slots": {
+        "first_bg": [7],
+        "first_obj": [7],
+        "second_bg": [7],
+        "second_obj": [7]
+      },
+      "first": {
+        "bg": {
+          "0": {"label": "Wet asphalt and sidewalks", "marks": ["00", "00", "00", "00"]},
+          "1": {"label": "Non-emissive concrete walls (same RGB as windows)", "marks": ["00", "08", "0B", "0C"]},
+          "2": {"label": "Dark billboard frames (same RGB as neon signs)", "marks": ["00", "06", "0A", "0D"]},
+          "3": {"label": "Brick alley walls (same RGB as alley signs)", "marks": ["00", "07", "0A", "0C"]},
+          "4": {"label": "Rain puddles and glass sheen", "marks": ["00", "00", "10", "30"]},
+          "5": {"label": "Streetlamp poles and fixtures", "marks": ["00", "0A", "80", "C0"]},
+          "6": {"label": "Rooftop HVAC and pillars", "marks": ["00", "08", "0A", "0C"]},
+          "7": {"label": "HUD and minimap (plain)", "marks": ["0F", "0F", "0F", "0F"]}
+        },
+        "obj": {
+          "0": {"label": "Runner / player", "marks": ["00", "00", "00", "00"]},
+          "1": {"label": "Vehicles and headlights", "marks": ["00", "0A", "90", "D0"]},
+          "2": {"label": "Security drones and scanners", "marks": ["00", "08", "80", "C0"]},
+          "3": {"label": "Holo particles and neon rain", "marks": ["00", "40", "70", "A0"]},
+          "4": {"label": "Street pedestrians", "marks": ["00", "00", "05", "08"]},
+          "5": {"label": "Barricades and dumpsters", "marks": ["00", "08", "0A", "0C"]},
+          "6": {"label": "Traffic signals", "marks": ["00", "08", "90", "C0"]},
+          "7": {"label": "HUD icons and cursor (plain)", "marks": ["0F", "0F", "0F", "0F"]}
+        }
+      },
+      "second": {
+        "bg": {
+          "0": {"label": "Neon crosswalk and floor strips", "marks": ["00", "00", "60", "A0"]},
+          "1": {"label": "Glowing apartment windows (opaque emitter)", "marks": ["00", "08", "90", "C1"]},
+          "2": {"label": "Neon billboard signs (opaque emitter)", "marks": ["00", "06", "A0", "E1"]},
+          "3": {"label": "Glowing alley neon signs", "marks": ["00", "07", "80", "D0"]},
+          "4": {"label": "Plain terminal overlay", "marks": ["0F", "0F", "0F", "0F"]},
+          "5": {"label": "Broken dark streetlamp", "marks": ["00", "0A", "0A", "0C"]},
+          "6": {"label": "Rooftop warning beacon", "marks": ["00", "08", "0A", "C0"]},
+          "7": {"label": "HUD and minimap (plain)", "marks": ["0F", "0F", "0F", "0F"]}
+        },
+        "obj": {
+          "0": {"label": "Powered cyber visor", "marks": ["00", "00", "80", "C0"]},
+          "1": {"label": "Parked unlit car", "marks": ["00", "0A", "0A", "0C"]},
+          "2": {"label": "Unused", "marks": ["00", "00", "00", "00"]},
+          "3": {"label": "Unused", "marks": ["00", "00", "00", "00"]},
+          "4": {"label": "Unused", "marks": ["00", "00", "00", "00"]},
+          "5": {"label": "Unused", "marks": ["00", "00", "00", "00"]},
+          "6": {"label": "Unused", "marks": ["00", "00", "00", "00"]},
+          "7": {"label": "HUD icons and cursor (plain)", "marks": ["0F", "0F", "0F", "0F"]}
+        }
+      },
+      "test_colors": {
+        "emitter": [6, 30, 31],
+        "floor": [16, 16, 22],
+        "occluder": [9, 8, 12],
+        "hud": [31, 31, 31]
+      }
+    },
+    {
+      "id": "sunset-shore",
+      "file": "sunset-shore.table",
+      "title": "Sunset Shore",
+      "size": 68,
+      "control": 1,
+      "ambient": [128, 72, 42],
+      "description": "One-set warm golden-hour coastline with a low sun emitter, sparkling reflective sea highlights, soft cliff shadows (4..8), and a plain $0F HUD.",
+      "hud_slots": {
+        "first_bg": [7],
+        "first_obj": [7]
+      },
+      "first": {
+        "bg": {
+          "0": {"label": "Golden-hour open sky", "marks": ["00", "00", "00", "00"]},
+          "1": {"label": "Low sun and horizon glow (glow 5..14)", "marks": ["00", "50", "90", "E0"]},
+          "2": {"label": "Ocean and reflective highlights", "marks": ["00", "00", "40", "80"]},
+          "3": {"label": "Wet sand and shoreline foam", "marks": ["00", "00", "20", "50"]},
+          "4": {"label": "Coastal cliffs (soft shadow cover 4..8)", "marks": ["00", "04", "06", "08"]},
+          "5": {"label": "Palm fronds and sea grass", "marks": ["00", "02", "04", "06"]},
+          "6": {"label": "Pier posts and harbor beacon", "marks": ["00", "06", "08", "A0"]},
+          "7": {"label": "HUD and score bar (plain)", "marks": ["0F", "0F", "0F", "0F"]}
+        },
+        "obj": {
+          "0": {"label": "Player and boat", "marks": ["00", "00", "03", "05"]},
+          "1": {"label": "Sun glints and sea spray", "marks": ["00", "40", "70", "A0"]},
+          "2": {"label": "Gulls and cloud wisps", "marks": ["00", "00", "02", "04"]},
+          "3": {"label": "Harbor buoy lantern", "marks": ["00", "06", "80", "B0"]},
+          "4": {"label": "Beach rocks and driftwood", "marks": ["00", "04", "06", "09"]},
+          "5": {"label": "Shoreline campfire", "marks": ["00", "70", "A0", "D0"]},
+          "6": {"label": "NPCs and sails", "marks": ["00", "00", "03", "06"]},
+          "7": {"label": "HUD icons and cursor (plain)", "marks": ["0F", "0F", "0F", "0F"]}
+        }
+      },
+      "test_colors": {
+        "emitter": [31, 24, 12],
+        "floor": [20, 16, 12],
+        "occluder": [10, 7, 6],
+        "hud": [31, 30, 26]
+      }
+    },
+    {
+      "id": "candlelit-interior",
+      "file": "candlelit-interior.table",
+      "title": "Candlelit Interior",
+      "size": 132,
+      "control": 3,
+      "ambient": [16, 10, 12],
+      "description": "Dark cozy room lit by warm hearth fire and flickering candle sprites, furniture cover (4..9), wall boundaries (10..12), and a plain $0F dialogue box.",
+      "hud_slots": {
+        "first_bg": [7],
+        "first_obj": [7],
+        "second_bg": [6, 7],
+        "second_obj": [7]
+      },
+      "first": {
+        "bg": {
+          "0": {"label": "Wood floorboards and rugs", "marks": ["00", "00", "00", "00"]},
+          "1": {"label": "Plaster and timber walls", "marks": ["00", "06", "0A", "0C"]},
+          "2": {"label": "Furniture cover (tables, chairs, shelves)", "marks": ["00", "04", "06", "09"]},
+          "3": {"label": "Fireplace and hearth embers", "marks": ["00", "0A", "90", "D0"]},
+          "4": {"label": "Glassware and dim windowpane", "marks": ["00", "00", "20", "40"]},
+          "5": {"label": "Wall sconces and candelabra", "marks": ["00", "06", "80", "B0"]},
+          "6": {"label": "Heavy pillars and chests", "marks": ["00", "05", "08", "0B"]},
+          "7": {"label": "Dialogue box and text frame (plain)", "marks": ["0F", "0F", "0F", "0F"]}
+        },
+        "obj": {
+          "0": {"label": "Player and innkeeper", "marks": ["00", "00", "00", "00"]},
+          "1": {"label": "Tabletop candle flames", "marks": ["00", "70", "A0", "C0"]},
+          "2": {"label": "Carried taper / oil lamp", "marks": ["00", "80", "B0", "D0"]},
+          "3": {"label": "Hearth sparks and embers", "marks": ["00", "50", "80", "B0"]},
+          "4": {"label": "Barrels and stools (furniture cover)", "marks": ["00", "04", "07", "0A"]},
+          "5": {"label": "Magic orb / enchantment", "marks": ["00", "60", "90", "C0"]},
+          "6": {"label": "Tavern patrons and NPCs", "marks": ["00", "00", "04", "06"]},
+          "7": {"label": "Dialogue cursor and portraits (plain)", "marks": ["0F", "0F", "0F", "0F"]}
+        }
+      },
+      "second": {
+        "bg": {
+          "0": {"label": "Decorated rug / trapdoor", "marks": ["00", "00", "03", "05"]},
+          "1": {"label": "Secret wall panel", "marks": ["00", "06", "08", "0A"]},
+          "2": {"label": "Candlelit table (same furniture cover)", "marks": ["00", "04", "06", "09"]},
+          "3": {"label": "Cold unlit fireplace", "marks": ["00", "0A", "0A", "0C"]},
+          "4": {"label": "Bright moonlit windowpane", "marks": ["00", "00", "60", "90"]},
+          "5": {"label": "Snuffed wall sconce", "marks": ["00", "06", "06", "08"]},
+          "6": {"label": "Alternate plain dialogue popup", "marks": ["0F", "0F", "0F", "0F"]},
+          "7": {"label": "Dialogue box and text frame (plain)", "marks": ["0F", "0F", "0F", "0F"]}
+        },
+        "obj": {
+          "0": {"label": "Player holding candle", "marks": ["00", "00", "80", "B0"]},
+          "1": {"label": "Snuffed candle sprite", "marks": ["00", "00", "04", "06"]},
+          "2": {"label": "Unused", "marks": ["00", "00", "00", "00"]},
+          "3": {"label": "Unused", "marks": ["00", "00", "00", "00"]},
+          "4": {"label": "Unused", "marks": ["00", "00", "00", "00"]},
+          "5": {"label": "Unused", "marks": ["00", "00", "00", "00"]},
+          "6": {"label": "Unused", "marks": ["00", "00", "00", "00"]},
+          "7": {"label": "Dialogue cursor and portraits (plain)", "marks": ["0F", "0F", "0F", "0F"]}
+        }
+      },
+      "test_colors": {
+        "emitter": [31, 21, 8],
+        "floor": [18, 14, 12],
+        "occluder": [10, 7, 5],
+        "hud": [30, 28, 22]
+      }
+    }
+  ]
+}
