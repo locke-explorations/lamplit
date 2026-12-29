@@ -24,6 +24,33 @@ if [ "$(forbidden "$T/selftest-ok")" != 0 ] || [ "$(forbidden "$T/selftest-bad")
 fi
 export CALLS TROUBLE SYSTEM; good=0; bad=0; n=0
 
+# Exercise only the fixture. A single argument with spaces must not be read as several.
+reject_args() {
+  CALLS="$T/selftest-arguments"; : > "$CALLS"; status=0
+  TROUBLE= bash "$here/stand-in-loader.sh" "$@" > /dev/null 2>&1 || status=$?
+  if [ "$status" != 99 ] || [ "$(grep -Fxc 'a call that should never happen' "$CALLS")" != 1 ]; then
+    echo "The stand-in failed to reject an unexpected argument list. Stopping."; exit 1
+  fi
+}
+reject_args '--cable gwu2x --detect'
+reject_args --cable gwu2x --detect extra
+reject_args --cable gwu2x --write-sram extra "$here/../$FILE"
+
+# The real script passes a bare filename. Exercise a path directly in the stand-in.
+mkdir "$T/Flash drive" || exit 1
+printf 'loader fixture\n' > "$T/Flash drive/$FILE" || exit 1
+fixture_sum=206c7557ce859a78d1e328d47f1ae0fe0ce6df78e49bb3662b072997b08c5617
+CALLS="$T/selftest-path"
+if ! TROUBLE= bash "$here/stand-in-loader.sh" --cable gwu2x --write-sram "$T/Flash drive/$FILE" > /dev/null 2>&1 ||
+   [ "$(forbidden "$CALLS")" != 0 ] || [ "$(grep '^loaded ' "$CALLS")" != "loaded $fixture_sum" ]; then
+  echo "The stand-in failed its directory-name check. Stopping."; exit 1
+fi
+CALLS="$T/selftest-missing"
+if TROUBLE= bash "$here/stand-in-loader.sh" --cable gwu2x --write-sram "$T/missing.fs" > /dev/null 2>&1 ||
+   grep -q '^loaded ' "$CALLS"; then
+  echo "The stand-in accepted a missing file. Stopping."; exit 1
+fi
+
 trial() { # name, answer, what the end has to be (done, fail or stop), how many loads, [shell]
   n=$((n + 1)); D="$T/a folder with spaces $n"; mkdir "$D"; CALLS="$T/calls $n"; : > "$CALLS"
   case $1 in *stuck*) sed 's/^ask 20 /ask 2 /; s/^ask 120 /ask 2 /' "$script" > "$D/try-the-light.sh" ;;
@@ -47,7 +74,7 @@ for x in erase pulled notdone cut parseonly; do TROUBLE=$x; trial "broken load: 
 TROUBLE=stuck; trial "stuck load" 'empty\n' fail 0; TROUBLE=stuckdetect; trial "stuck search" 'empty\n' stop 0
 TROUBLE=stubborn; trial "stuck load that won't stop when asked" 'empty\n' fail 0; TROUBLE=usberror; trial "broken load: an error in the middle, then DONE" 'empty\n' fail 1
 TROUBLE=; SYSTEM=Linux; trial "Linux" 'empty\n' done 1; SYSTEM=MINGW64_NT; trial "Windows" 'empty\n' stop 0; SYSTEM=Darwin
-export TMPDIR="$T/mirror FAIL Error: x"; mkdir "$TMPDIR"; trial "a temporary folder with FAIL and Error in its name" 'empty\n' done 1; unset TMPDIR
+export TMPDIR="$T/Flash drive FAIL Error: x"; mkdir "$TMPDIR"; trial "a temporary folder with Flash, FAIL and Error in its name" 'empty\n' done 1; unset TMPDIR
 tools=$T/few; trial "no checksum tool" 'empty\n' stop 0; tools=$PATH; printf '%s\n' "$out" | grep -q 'Neither shasum nor sha256sum' || { bad=$((bad + 1)); echo "BAD  no checksum tool: another reason was given"; }
 
 # stopped by the person in the middle of a load: the loader has to go too, and the way back has to be shown
