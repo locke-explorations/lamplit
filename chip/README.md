@@ -11,6 +11,7 @@ can drive a pin the wrong way, so please don't load a file you built from this u
 - **Don't write it to permanent memory.** That means no `chromatix.py --flash` and no `chromatix_flash.py flash`. This design has no USB of its own, so you can't count on
   ModRetro's updater to get back.
 - **Don't build without `--with-light-demo`.** That gives an early version that switches on the cartridge's power and drives its pins. It was never checked or run.
+- **Don't load a `--with-light-cart` build.** It switches the cartridge slot on, so a game can come from a cartridge. It has been simulated and laid out, and has not run on a console.
 - **Don't load a file made with unpatched yosys steps, nextpnr or Apicula.** Besides a dark picture, eight cartridge pins and pin L3 can end up driving all the time.
   `pins/all.sh` checks a finished file for that.
 - **Don't expect the other options to work:** `--with-bios`, `--with-debug-bridge`, `--with-utmi-monitor` and Gowin's own tool were never tried with this patch.
@@ -23,6 +24,7 @@ Known fault: if the memory test fails, this version starts it again and again in
 |---|---|
 | [`engine/`](engine) | The light part (`light_engine.v`), its link to the Game Boy core (`light_tap.v`) and the exact model it must match, bit for bit (`uc.h`). `test.sh` compares them, and `light_checks.sv` stops the simulation when the design breaks one of its own rules |
 | [`patch/`](patch) | Everything that differs from ChromatiX, the light part included |
+| [`sim/slot/`](sim/slot/README.md) | A game played from a simulated cartridge in the slot, light part included, and a stress test for cartridge writes |
 | [`sim/`](sim/README.md) | The Game Boy core with the light part, every picture compared with the model. Also the logs and recordings behind [TESTED.md](../TESTED.md) |
 | `whole/` | The whole console in simulation: Game Boy core, light, memory controller and screen. `run.sh <patched ChromatiX> <game.gbc> [pictures]` |
 | `bench/` | The finished chip at its pins: cartridge, screen memory, two-wire bus, screen, power switch. Takes the source or the finished netlist |

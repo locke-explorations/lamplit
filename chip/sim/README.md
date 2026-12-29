@@ -11,4 +11,6 @@ KEYS=1:700:B ./run.sh /path/to/chromatix ../../scenes/lakeside-night/lakeside.gb
 
 `KEYS` presses buttons: first picture, the picture where the button is let go, name, several with commas between. The names are A, B, SELECT, START, UP, DOWN, LEFT and RIGHT.
 
+[`slot/`](slot/README.md) does the same with the game in the cartridge slot.
+
 [`runs/`](runs/README.md) has the logs and the chip's own pictures from the runs behind [TESTED.md](../../TESTED.md). The memory's delays in them are estimates.

@@ -1,5 +1,5 @@
 diff --git a/chromatix.py b/chromatix.py
-index 4f3e24e..2ebfe6a 100755
+index 4f3e24e..1734b34 100755
 --- a/chromatix.py
 +++ b/chromatix.py
 @@ -19,6 +19,7 @@ import argparse
@@ -19,17 +19,20 @@ index 4f3e24e..2ebfe6a 100755
  from chromatix.gateware.misc       import TickGenerator, StatusLed, ESP32Control
  from chromatix.gateware.buttons    import Buttons, BUTTONS
  from chromatix.gateware.debug      import DebugControl
-@@ -110,7 +113,8 @@ class BaseSoC(SoCMini):
+@@ -110,7 +113,11 @@ class BaseSoC(SoCMini):
          debug_bridge_baudrate = 115200,
          uvc_frames            = None,
          with_bios             = False,
 -        with_utmi_monitor     = False):
 +        with_utmi_monitor     = False,
-+        with_light_demo       = False):
++        with_light_demo       = False,
++        with_light_cart       = False):
++        # The cartridge test is the light demo (no menu, no talk to the ESP32, no USB) with the game in the slot.
++        with_light_demo = with_light_demo or with_light_cart
          gclk_freq = int(33.55432e6 / 4)
          pclk_freq = int(33.55432e6)
          hclk_freq = int(33.55432e6 / 2)
-@@ -161,7 +165,6 @@ class BaseSoC(SoCMini):
+@@ -161,7 +168,6 @@ class BaseSoC(SoCMini):
          link     = platform.request("link")
          i2c      = platform.request("i2c")
          usb      = platform.request("usb")
@@ -37,7 +40,7 @@ index 4f3e24e..2ebfe6a 100755
          vbat_adc = platform.request("vbat_adc")
          sdio_ls  = platform.request("sdio_ls")
  
-@@ -324,26 +327,12 @@ class BaseSoC(SoCMini):
+@@ -324,26 +330,12 @@ class BaseSoC(SoCMini):
          self.comb += [
              btn_menu_ored.eq(buttons.menu & ~mcu_buttons[8] & ~debug_ctrl.menu),
              If(q_menu_init & (cart_det_sr[3:7] == 0xF),
@@ -65,7 +68,7 @@ index 4f3e24e..2ebfe6a 100755
          # I2S_BCLK = menuDisabled (ESP32 menu state).
          self.comb += i2s.bclk.eq(menu_disabled)
  
-@@ -409,6 +398,10 @@ class BaseSoC(SoCMini):
+@@ -409,6 +401,10 @@ class BaseSoC(SoCMini):
              codec_ctrl.reset.eq(~crg.pll.locked),
              codec_ctrl.mute.eq(system_control[0]),
          ]
@@ -76,7 +79,7 @@ index 4f3e24e..2ebfe6a 100755
          h_headphones = codec_ctrl.gpio[1]
  
          # Audio samples: Emulation (hClk) -> I2S/USB (gClk).
-@@ -425,7 +418,7 @@ class BaseSoC(SoCMini):
+@@ -425,7 +421,7 @@ class BaseSoC(SoCMini):
              codec_i2s.enable.eq(crg.pll.locked),
              codec_i2s.left.eq(g_left),
              codec_i2s.right.eq(g_right),
@@ -85,7 +88,7 @@ index 4f3e24e..2ebfe6a 100755
              codec_i2s.headphones.eq(h_headphones),
          ]
  
-@@ -439,6 +432,51 @@ class BaseSoC(SoCMini):
+@@ -439,6 +435,51 @@ class BaseSoC(SoCMini):
              bus_data_width = 64       if with_bios else 32,
              with_vcart     = with_vcart,
          )
@@ -137,7 +140,7 @@ index 4f3e24e..2ebfe6a 100755
  
          # Virtual Cartridge (ROM/cartridge RAM in the PSRAM, loaded from the host) -----------------
  
-@@ -553,11 +591,16 @@ class BaseSoC(SoCMini):
+@@ -553,11 +594,16 @@ class BaseSoC(SoCMini):
                  io_CART_RST         = cart.rst,
                  o_CART_WR           = cart.wr,
                  o_CART_DATA_DIR_E   = cart.data_dir_e,
@@ -154,7 +157,7 @@ index 4f3e24e..2ebfe6a 100755
                  i_LINK_IN           = getattr(link, "in"),
                  o_LINK_OUT          = link.out,
                  # LCD Status.
-@@ -569,11 +612,16 @@ class BaseSoC(SoCMini):
+@@ -569,11 +615,16 @@ class BaseSoC(SoCMini):
                  o_right             = right,
                  # Game Boy LCD.
                  i_LCD_INIT_DONE     = lcd_init_done,
@@ -175,15 +178,15 @@ index 4f3e24e..2ebfe6a 100755
                  # Virtual Cartridge.
                  **(dict(
                      i_VCART_EN      = vcart.enable,
-@@ -587,6 +635,7 @@ class BaseSoC(SoCMini):
+@@ -587,6 +638,7 @@ class BaseSoC(SoCMini):
                      o_VCART_DMA     = vcart.dma,
                      o_VCART_RESET   = vcart.reset,
                  ) if with_vcart else dict(
-+                    p_LIGHT_DEMO    = int(with_light_demo),
++                    p_LIGHT_DEMO    = int(with_light_demo and not with_light_cart),
                      i_VCART_EN      = 0,
                      i_VCART_HOLD    = 0,
                      i_VCART_WAIT    = 0,
-@@ -594,8 +643,20 @@ class BaseSoC(SoCMini):
+@@ -594,8 +646,20 @@ class BaseSoC(SoCMini):
                  )),
              )
  
@@ -206,7 +209,7 @@ index 4f3e24e..2ebfe6a 100755
  
          # USB CDC UART: ESP32 passthrough (default), LiteX UARTBone debug bridge or BIOS console.
          usb_uart = Record([("tx", 1), ("rx", 1), ("dtr", 1), ("rts", 1)])
-@@ -705,7 +766,7 @@ class BaseSoC(SoCMini):
+@@ -705,7 +769,7 @@ class BaseSoC(SoCMini):
              sm_payloads.btn_left.eq(btns.dpad_left),
              sm_payloads.btn_right.eq(btns.dpad_right),
              sm_payloads.btn_up.eq(btns.dpad_up),
@@ -215,7 +218,7 @@ index 4f3e24e..2ebfe6a 100755
              sm_payloads.btn_sel.eq(btns.sel),
              sm_payloads.btn_start.eq(btns.start),
              sm_payloads.h_headphones.eq(h_headphones),
-@@ -716,7 +777,8 @@ class BaseSoC(SoCMini):
+@@ -716,7 +780,8 @@ class BaseSoC(SoCMini):
              sm_payloads.gpd.eq(gpd),
              sm_payloads.tx_channel.eq(sm_bridge.tx_channel),
              sm_payloads.tx_bytepos.eq(sm_bridge.tx_bytepos),
@@ -225,7 +228,7 @@ index 4f3e24e..2ebfe6a 100755
              sm_bridge.tx_byte_count.eq(sm_payloads.tx_byte_count),
              sm_bridge.tx_senddata.eq(sm_payloads.tx_senddata),
          ]
-@@ -732,14 +794,14 @@ class BaseSoC(SoCMini):
+@@ -732,14 +797,14 @@ class BaseSoC(SoCMini):
              sm_ctrl.btn_left.eq(btns.dpad_left),
              sm_ctrl.btn_right.eq(btns.dpad_right),
              sm_ctrl.btn_up.eq(btns.dpad_up),
@@ -242,7 +245,7 @@ index 4f3e24e..2ebfe6a 100755
              # ADC.
              battery_adc.req.eq(sm_ctrl.adc_req),
              sm_ctrl.adc_ready.eq(battery_adc.ready),
-@@ -779,6 +841,8 @@ class BaseSoC(SoCMini):
+@@ -779,6 +844,8 @@ class BaseSoC(SoCMini):
              sm_payloads.transmit_volt.eq(sm_ctrl.transmit_volt),
              sm_payloads.brightness.eq(sm_ctrl.brightness),
              sm_payloads.lowpower_backlight.eq(sm_ctrl.lowpower_backlight),
@@ -251,7 +254,7 @@ index 4f3e24e..2ebfe6a 100755
          ]
  
          # Debug Control Status ---------------------------------------------------------------------
-@@ -796,12 +860,6 @@ class BaseSoC(SoCMini):
+@@ -796,12 +863,6 @@ class BaseSoC(SoCMini):
              debug_ctrl.volume.eq(codec_ctrl.volume),
              debug_ctrl.headphones.eq(h_headphones),
              debug_ctrl.pmic_sys_status.eq(codec_ctrl.pmic_sys_status),
@@ -264,19 +267,21 @@ index 4f3e24e..2ebfe6a 100755
          ]
  
  # Build --------------------------------------------------------------------------------------------
-@@ -823,6 +881,7 @@ def main():
+@@ -823,6 +884,8 @@ def main():
      parser.add_argument("--with-debug-bridge",     action="store_true",       help="Replace the USB CDC <-> ESP32 UART passthrough with a LiteX UARTBone debug bridge.")
      parser.add_argument("--debug-bridge-baudrate", default=115200, type=int,  help="Debug bridge baudrate.")
      parser.add_argument("--uvc-sizes",             default="320x288,160x144", help="UVC frame sizes (1st: default), ex: 160x144 or 320x288,160x144.")
 +    parser.add_argument("--with-light-demo",       action="store_true",       help="Demo game built into the chip, cartridge side kept off.")
++    parser.add_argument("--with-light-cart",       action="store_true",       help="Light with the game from the cartridge slot. Same as the light demo otherwise.")
      parser.add_argument("--with-bios",             action="store_true",       help="LiteX BIOS demo: VexRiscv SoC in place of the Game Boy core, console on USB CDC and LCD/UVC.")
      parser.add_argument("--with-utmi-monitor",     action="store_true",       help="USB UTMI packet recorder (debug bridge).")
      args = parser.parse_args()
-@@ -843,6 +902,7 @@ def main():
+@@ -843,6 +906,8 @@ def main():
      soc = BaseSoC(platform,
          with_debug_bridge     = args.with_debug_bridge,
          with_bios             = args.with_bios,
 +        with_light_demo       = args.with_light_demo,
++        with_light_cart       = args.with_light_cart,
          with_utmi_monitor     = args.with_utmi_monitor,
          debug_bridge_baudrate = args.debug_bridge_baudrate,
          uvc_frames            = [tuple(int(v) for v in size.split("x")) for size in args.uvc_sizes.split(",")],
@@ -375,7 +380,7 @@ index 84dca1a..a60f065 100644
          pll.create_clkout(self.cd_fclk, 33.55432e6 * 4, with_reset=False)  # ~134.22 MHz (CLKOUT0).
 diff --git a/chromatix/gateware/light.py b/chromatix/gateware/light.py
 new file mode 100644
-index 0000000..802a5d4
+index 0000000..58c0087
 --- /dev/null
 +++ b/chromatix/gateware/light.py
 @@ -0,0 +1,112 @@
@@ -492,7 +497,7 @@ index 0000000..802a5d4
 +            )
 +        ]
 diff --git a/chromatix/gateware/memory.py b/chromatix/gateware/memory.py
-index 2754b51..059a91a 100644
+index 2754b51..236e152 100644
 --- a/chromatix/gateware/memory.py
 +++ b/chromatix/gateware/memory.py
 @@ -13,7 +13,9 @@ from litex.gen import *
@@ -1304,7 +1309,7 @@ index d674f40..0f92b78 100644
              lcd_pads.hsync.eq(panel.lcd_hsync),
              lcd_pads.vsync.eq(panel.lcd_vsync),
 diff --git a/chromatix/verilog/emu/CORE/gb.v b/chromatix/verilog/emu/CORE/gb.v
-index 1a71ea9..f0fb5cd 100644
+index 1a71ea9..1405551 100644
 --- a/chromatix/verilog/emu/CORE/gb.v
 +++ b/chromatix/verilog/emu/CORE/gb.v
 @@ -19,7 +19,9 @@
@@ -1435,6 +1440,16 @@ index 1a71ea9..f0fb5cd 100644
  
  //GBC WRAM banking
  assign SS_Top_BACK[2:0] = wram_bank;
+@@ -1155,7 +1194,8 @@ assign ext_bus_di = (~isGBC & ext_bus_wram_sel) ? wram_do :
+ assign cart_sel = ext_bus_rom_sel | ext_bus_cram_sel;
+ assign cart_rd = cart_sel & ext_bus_rd;
+ wire cart_wrold = cart_sel & ext_bus_wr;
+-assign cart_wr = cart_sel & WRITE_CYCLE &  ~hdma_read_ext_bus & ~dma_read_ext_bus;
++// A CPU held by HBlank DMA keeps WRITE_CYCLE high with the previous byte on its data bus: no strobe may start then.
++assign cart_wr = cart_sel & WRITE_CYCLE & ~hdma_cpu_stop & ~hdma_read_ext_bus & ~dma_read_ext_bus;
+ 
+ 
+ assign DMA_on = hdma_read_ext_bus | dma_read_ext_bus;
 diff --git a/chromatix/verilog/emu/CORE/video.v b/chromatix/verilog/emu/CORE/video.v
 index f489487..7772427 100644
 --- a/chromatix/verilog/emu/CORE/video.v
@@ -1970,7 +1985,7 @@ index 0000000..d85f7bf
 +    always@(posedge clock) q_b <= dpram[address_b];
 +endmodule
 diff --git a/chromatix/verilog/emu/emu_system_top.v b/chromatix/verilog/emu/emu_system_top.v
-index c84655b..675aae6 100644
+index c84655b..792789b 100644
 --- a/chromatix/verilog/emu/emu_system_top.v
 +++ b/chromatix/verilog/emu/emu_system_top.v
 @@ -35,11 +35,16 @@ module emu_system_top
@@ -2066,7 +2081,7 @@ index c84655b..675aae6 100644
          .cart_wait   (cart_wait),
          .DMA_on      (1'd0),
          .ce          (ce),
-@@ -203,7 +245,8 @@ module emu_system_top
+@@ -203,9 +245,10 @@ module emu_system_top
      wire sel_cram = a[15:13] == 3'b101;           // 8k cart ram at $a000
      wire cart_oe = (rd & ~a[15]) | (sel_cram & rd);
  
@@ -2076,6 +2091,8 @@ index c84655b..675aae6 100644
      reg gbreset;
 +    assign gb_reset = gbreset;
      reg gbreset_ungated;
+     reg CART_RST_r1;
+     reg CART_RST_r2;
 @@ -224,13 +267,13 @@ module emu_system_top
          begin
              CART_RST_r1 <= CART_RST;
@@ -3649,7 +3666,7 @@ index 9a61ab7..b73175d 100644
  
      # I2C.
 diff --git a/chromatix_sim.py b/chromatix_sim.py
-index 3e8bed7..96087fa 100755
+index 3e8bed7..1b40202 100755
 --- a/chromatix_sim.py
 +++ b/chromatix_sim.py
 @@ -42,6 +42,7 @@ from chromatix.gateware.sim     import parse_button_sequence, write_button_event
