@@ -25,6 +25,7 @@ These are software comparisons. [One Chromatic ran several built-in demos](../TE
 | `light.c` against the chip's exact model, made-up pictures with both sets of marks | 300 pictures, 0 wrong |
 | The emulator against that model with the chip's timing: the test garden and uCity | 2,340 pictures, 0 wrong |
 | The web version against the native one, the test garden and uCity | 1,800 pictures, 0 different |
+| `lightcore.js` rebuilt with the fix for saved states against the one before it, all 22 game files in this repository | 22,000 pictures, 0 different |
 
 The first can be repeated from the chip's [recorded pictures](../chip/sim/runs/README.md), the others with `tests/test.sh` and `tests/web.js`.
 

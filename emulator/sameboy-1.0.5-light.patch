@@ -438,7 +438,7 @@ new file mode 100644
 index 0000000..a215574
 --- /dev/null
 +++ b/Core/light.c
-@@ -0,0 +1,554 @@
+@@ -0,0 +1,552 @@
 +/* SPDX-License-Identifier: MIT */
 +/* Copyright (C) 2026 locke-explorations */
 +/* See light.h. Method: holographic radiance cascades, Freeman, Sannikov and Margel, 2025, arxiv.org/abs/2505.02041.
@@ -558,8 +558,6 @@ index 0000000..a215574
 +    1023, 1023, 1023, 1023, 1023, 1023, 1023, 1023, 1023, 1023, 1023, 1023, 1023, 1023, 1023, 1023,
 +    1023, 1023, 1023, 1023, 1023, 1023, 1023, 1023, 1023, 1023, 1023, 1023, 1023, 1023, 1023, 1023,
 +};
-+
-+static inline void make_tables(void) {}
 +
 +/* ---- rounding, as the chip stores a value */
 +static inline uint32_t smear(uint32_t v)

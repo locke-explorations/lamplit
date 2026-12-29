@@ -92,6 +92,8 @@ jobs:
         run: node baked/check.js
       - name: The web emulator wrapper and its safety checks
         run: node emulator/web/test_api.js
+      - name: A saved state brings the light back, in the core the pages use
+        run: node emulator/tests/test_saved_state.js
       - name: Check the SameBoy patch against SPEC.md
         run: python3 emulator/tests/check_sameboy_patch.py
       - name: The light in C against the chip's exact model, with memory checks
