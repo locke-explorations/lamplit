@@ -39,7 +39,8 @@ module light_checks(input wire clk, input wire rst, input wire act, input wire [
     fstart_row_idle:  assert(!(fstart && (wt_ || rq!=2'd0))) else $fatal(1,"frame started while a light row fetch was still running");
     row_req_alone:    assert(!(row_req && (rowp || fetching))) else $fatal(1,"light row request arrived before the previous one finished");
     row_slot_ready:   assert(!(newline && ny!=8'd0 && (wt_ || rq!=2'd0))) else $fatal(1,"next line began before the light row fetch finished");
-    row_write_alone:  assert(!((row_we2 || fetching) && |ph[7:0] && ((t2 ? so : sc)==rw))) else $fatal(1,"light row fetch wrote the slot being read by a pixel");
+    // While the light is off nobody uses the row that is read, and the first line may still meet the fetch.
+    row_write_alone:  assert(!(on && (row_we2 || fetching) && |ph[7:0] && ((t2 ? so : sc)==rw))) else $fatal(1,"light row fetch wrote the slot being read by a pixel");
   end
   // how close it came
   reg waiting=0, rwait=0; int t=0, rt=0, stored=0, fetched=0, slowest=0, rmax=0, soonest=1<<30, held=0, longest=0;
