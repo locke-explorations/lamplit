@@ -38,7 +38,7 @@ button,.file,select{font:inherit;color:var(--ink);background:var(--deep);border:
 button:hover,.file:hover,select:hover{border-color:var(--soft)}
 button:disabled{opacity:.45;cursor:default;border-color:var(--line)}
 :focus-visible,.file:focus-within{outline:3px solid var(--lamp);outline-offset:2px}
-[aria-pressed=true]{background:var(--lamp);border-color:var(--lamp);color:#22190a}
+[aria-pressed=true],#own:has([aria-current=true]){background:var(--lamp);border-color:var(--lamp);color:#22190a}
 .file input{position:absolute;opacity:0;width:1px;height:1px}
 main{flex:1 0 auto;min-height:0;display:grid;grid-template-columns:minmax(0,1fr);justify-items:center;align-content:center;background:var(--deep);padding:16px 16px 20px;gap:14px}
 #stage{position:relative;width:min(100%,calc((100vh - 304px)*1.1111),960px);min-width:min(100%,320px);aspect-ratio:10/9;touch-action:pan-y;background:#000}
@@ -47,13 +47,18 @@ main{flex:1 0 auto;min-height:0;display:grid;grid-template-columns:minmax(0,1fr)
 #cut{position:absolute;top:0;bottom:0;left:var(--cut,50%);width:44px;margin-left:-22px;padding:0;border:0;border-radius:0;background:none;min-height:0;cursor:ew-resize;touch-action:none;align-items:flex-end;justify-content:center;padding-bottom:7%}
 #cut::before{content:"";position:absolute;top:0;bottom:0;left:21px;width:2px;background:var(--ink)}
 #cut::after{content:"";position:relative;width:18px;height:34px;border-radius:4px;background:var(--ink);box-shadow:inset 6px 0 0 -4px #8a8576,inset -6px 0 0 -4px #8a8576}
-.tag{position:absolute;top:8px;background:#0d1511d9;padding:2px 8px;border-radius:4px;font-size:14px;pointer-events:none}
-#tagA{left:8px}#tagB{right:8px}
+.tag{position:absolute;top:8px;pointer-events:none;container-type:inline-size}
+#tagA{left:8px;width:calc(var(--cut,50%) - 16px)}
+#tagB{right:8px;width:calc(100% - var(--cut,50%) - 16px);text-align:right}
+.tag span{display:inline-block;max-width:100%;text-align:center;overflow-wrap:anywhere;background:#0d1511d9;padding:2px 6px;border-radius:4px;font-size:14px}
+/* A narrow strip can't fit a label without covering the other picture. */
+@container(max-width:7rem){.tag span{display:none}}
 #startup{position:absolute;inset-inline:0;top:50%;transform:translateY(-50%);background:var(--deep);color:var(--ink);text-align:center;font-size:14px;line-height:1.15;overflow-wrap:anywhere;pointer-events:none}
 .solo #plain,.solo #cut,.solo .tag{display:none}
 .bare #plain{clip-path:none}.bare #cut,.bare .tag{display:none}
 .row{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;width:100%}.row i{width:12px}
 #say{margin:0;color:var(--soft);max-width:66ch;text-align:center;min-height:1.5em}
+#say,#about{overflow-wrap:anywhere}
 #say b{color:var(--ink);font-weight:700}
 #drop{position:fixed;inset:12px;border:3px dashed var(--lamp);border-radius:12px;background:#0d1511e6;display:none;place-content:center;font-size:24px;z-index:5;pointer-events:none}
 .over #drop{display:grid}
@@ -94,7 +99,7 @@ body:fullscreen #stage{min-width:0;width:min(100%,111.11cqh)}
   #ss button{width:max-content;min-width:68px;padding-inline:.1em}
 }
 @media(forced-colors:active){
-  button[aria-pressed=true]{text-decoration:underline 2px;text-underline-offset:.16em}
+  button[aria-pressed=true],#own:has([aria-current=true]){text-decoration:underline 2px;text-underline-offset:.16em}
 }
 </style>
 </head><body>
@@ -112,7 +117,7 @@ body:fullscreen #stage{min-width:0;width:min(100%,111.11cqh)}
   <div id="stage" role="group" aria-label="Game screen" tabindex="-1">
     <canvas id="lit" width="160" height="144" role="img" aria-label="Game view with lighting support"></canvas>
     <canvas id="plain" width="160" height="144" aria-hidden="true"></canvas>
-    <span class="tag" id="tagA">Without the light</span><span class="tag" id="tagB">With the light</span>
+    <span class="tag" id="tagA"><span>Without the light</span></span><span class="tag" id="tagB"><span>With the light</span></span>
     <button id="cut" role="slider" aria-label="How much of the picture without the light to show" aria-valuemin="0" aria-valuemax="100" aria-valuenow="50" aria-valuetext="50% without the light"></button>
     <span id="startup" role="status"></span>
   </div>
@@ -323,7 +328,7 @@ function start(g) {
   if (g.table && !g.baked) lit.setTable(g.table)
   if (g.state) for (const gb of [lit, plain]) gb.loadState(g.state)
   GAMES.forEach((o, i) => $('g-' + i).setAttribute('aria-pressed', o.name == g.name && !g.own))
-  $('own').setAttribute('aria-pressed', !!g.own); syncPicker()
+  $('file').setAttribute('aria-current', !!g.own); syncPicker()
   // Long names can clip in the native menu. Keep the current title until the next scene loads.
   $('sceneName').textContent = g.own ? 'Your game' : g.name
   $('about').innerHTML = ''
