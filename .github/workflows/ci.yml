@@ -118,6 +118,12 @@ jobs:
         run: sudo apt-get update -q && sudo apt-get install -yq --no-install-recommends verilator python3-numpy
       - name: No warnings, every made-up picture right, and planted faults are caught
         run: chip/engine/test.sh
+      - name: JTAG virtual-cartridge bridge and .table auto-boot co-simulation
+        run: chip/vcart/test.sh
+      - name: Zero-BRAM vcart cache lint, MBC suite, and co-sim with chromatic_light
+        run: chip/vcart_cache/test.sh
+      - name: Unified Lamplit 2.0 system co-sim and warm-reset verification
+        run: chip/vcart_system/run.sh
 
   loader:
     name: The Chromatic script (${{ matrix.os }})

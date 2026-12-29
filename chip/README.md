@@ -22,6 +22,7 @@ Known fault: if the memory test fails, this version starts it again and again in
 | Folder | What |
 |---|---|
 | [`engine/`](engine) | The light part (`light_engine.v`), its link to the Game Boy core (`light_tap.v`) and the exact model it must match, bit for bit (`uc.h`). `test.sh` compares them, and `light_checks.sv` stops the simulation when the design breaks one of its own rules |
+| [`vcart_cache/`](vcart_cache) | Zero-BRAM distributed-LUT-RAM Virtual Cartridge controller (`vcart_mbc_cache.v`: ROM-only, MBC1, MBC2, MBC3 without RTC, MBC5; 64 × 16 B lines) co-simulated with `chromatic_light` (`BASE=23'h200000`) on one `MultiPortRAMCtrl`-priority PSRAM |
 | [`patch/`](patch) | Everything that differs from ChromatiX, the light part included |
 | [`sim/`](sim/README.md) | The Game Boy core with the light part, every picture compared with the model. Also the logs and recordings behind [TESTED.md](../TESTED.md) |
 | `whole/` | The whole console in simulation: Game Boy core, light, memory controller and screen. `run.sh <patched ChromatiX> <game.gbc> [pictures]` |
@@ -30,6 +31,8 @@ Known fault: if the memory test fails, this version starts it again and again in
 | `open-tools/` | Changes to nextpnr (`08f929d`) and Apicula (`2b32dff`, with the 0.36 chip database), needed to make a file for this chip without Gowin's tool |
 | `pins/` | Checks a finished file against its layout (lookup tables, flip-flops, multipliers, memory blocks, and every wire that has a switch in the file) and against a public file that somebody else made with Gowin's own tool (pins, banks, clocks). `all.sh` runs everything, `judge.sh` decides from the reports, `known/` holds what each report has to say, line by line |
 | [`fit/`](fit/README.md) | Size counts of several versions |
+| [`vcart/`](vcart/README.md) | Simulated-only RTL for the `GW_JTAG` → PSRAM virtual-cartridge bridge (`jtag_vcart_bridge.v`) and `$3F0000` external `.table` auto-boot loader (`table_autoload.v`), co-simulated with `light_engine.v` |
+| [`vcart_system/`](vcart_system/README.md) | Unified Lamplit 2.0 system co-simulation (`vcart_system_top.v`) combining `jtag_vcart_bridge`, `table_autoload`, 0-BRAM `vcart_mbc_cache`, hardened `light_cdc`, and fast `chromatic_light` (`BASE=23'h200000`) with warm-reset burst drain |
 
 Words in capitals in the scripts (`CHROMATIX`, `BENCH`, `NEXTPNR`, `APYCULA`, ...) stand for your own folders. Tools: yosys 0.72, Verilator 5.
 
