@@ -36,7 +36,7 @@ On a screen that mixes the pictures, no. The ModRetro Chromatic has a setting fo
 
 On a fast screen without mixing, fine dots should shimmer, 30 times a second, most of all in the calm sky. How much, measured over all 581 pictures as relative luminance, 0 to 1:
 
-| While the light stands still | |
+| While the light stands still | Measured change |
 |---|---|
 | Dots that change by 0.1 or more | at most 2.8% of a picture, scattered |
 | Largest change of an area of 8 x 8 dots | 0.14 |
@@ -45,11 +45,11 @@ On a fast screen without mixing, fine dots should shimmer, 30 times a second, mo
 
 While you fly, the light around the firefly moves in steps of six dots, and new tiles come in now and then, so small areas change more. The web's rules against flashing count 0.1 or more over a large area. The title says it too: Select takes the second picture away, and with it the shimmer. The picture is grainier then. Left with one picture, right with both mixed:
 
-![](media/one-and-two.png)
+![Moonlit trees and their reflections. One frame on the left shows more grain in the sky than the blended pair on the right.](media/one-and-two.png)
 
 ## What it costs
 
-| | |
+| Resource | Use |
 |---|---|
 | Cartridge | 4,672 bytes for a place of the light, two pictures of 2,336. 12.3 KB of tiles for a block of places. The title takes 32 KB, the light coming up after it 33 KB. 3.3 of the 4 MB are used |
 | Video memory | all of it but 24 sprite tiles |
@@ -64,7 +64,7 @@ With one picture instead of two it takes half of the cartridge and shows more of
 
 ## Tested, never on a real console
 
-| | |
+| Comparison | Observed result |
 |---|---|
 | Against the pictures as they were worked out, in the SameBoy core | 3,460 refreshes by itself, and 4,072 with random buttons, 2,492 of them from the first second on, those three times with other numbers in memory at the start: 0 wrong dots. Left out: the dots under sprites, those at the sides of the moving lake, and the seven darker steps after the title |
 | SameBoy against Gambatte 0.5.0, mGBA 0.10.2 and binjgb | 5,130 refreshes by itself, from the title to the end and round again: every dot the same, sprites and lake too |

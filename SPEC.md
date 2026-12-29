@@ -5,7 +5,7 @@ For people who write emulators, FPGA cores or tools. If you only want to light y
 A Game Boy Color with this extension takes a small table from the game: how much each palette color glows, and how much it blocks light. From that and the picture itself it works out light that spreads, mixes and casts soft shadows, and shows the lit picture.
 A game that doesn't use the extension looks exactly as before.
 
-| | |
+| Implementation | Where to look |
 |---|---|
 | **Exists in** | [A design for the ModRetro Chromatic](chip/README.md) that has run on one console, [a patch for SameBoy 1.0.5](emulator/README.md) and [a web build of it](emulator/core/README.md) |
 | **Reference code** | [`emulator/core/light.c`](emulator/core/light.c) and [`light.h`](emulator/core/light.h): plain C99, about 500 lines, no dependencies, and only integers once its tables are made. MIT, and so is this page |
@@ -86,7 +86,7 @@ All numbers are integers. 1024 stands for full light. The exact roundings are in
 
 ## 5. Timing
 
-| | |
+| Timing | Observed behavior |
 |---|---|
 | **When the chip starts** | At line 0, not at the start of vertical blank. If the last light picture is finished, it goes on show then. If the light is on, work on the next one starts with the picture that has just been drawn |
 | **How long one takes** | 29.76 ms in simulation, 124,823 clocks of 4,194,304 Hz. So a new light picture is ready every second frame, and an emulator should wait that long too |
@@ -97,7 +97,7 @@ All numbers are integers. 1024 stands for full light. The exact roundings are in
 
 ## 6. Power-on, reset and saved states
 
-| | The chip | What an emulator should do |
+| State | The chip | What an emulator should do |
 |---|---|---|
 | **Address in `$FF78`, bits 0 and 1 of `$C3`** | 0 at power-on and after a reset. The light is off | The same |
 | **Marks and ambient** | 0 at power-on. **A reset doesn't clear the marks.** In the chip file of Lamplit 1.0 it doesn't clear ambient either | 0 at power-on. The reference also clears them at a reset |

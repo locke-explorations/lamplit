@@ -5,6 +5,10 @@
 Checksums, links in the guides, copies that have to stay the same, what is inside the zips and the player, license lines, scripts.
 Needs Python 3.8 or newer and nothing else. Ends with 0, or lists what is wrong and ends with 1."""
 import base64, gzip, hashlib, html, json, pathlib, re, subprocess, sys, urllib.parse, zipfile, zlib
+if __package__:
+    from . import check_player
+else:
+    import check_player
 top = pathlib.Path(__file__).resolve().parent.parent
 FILES, FILE_SET, KNOWN, wrong = [], set(), set(), []
 
@@ -60,6 +64,7 @@ REFERENCE = re.compile(r'^ {0,3}\[([^\]\n]+)\]:\s*(<[^<>\n]+>|[^\s<>]+)(?=\s|$).
 
 def links():
     n = 0
+    scene_ids = None
     for f in FILES:
         if not f.endswith(('.md', '.html')) or f in ('emulator/web/template.html', 'baked/page/template.html', 'kit/editor/editor.src.html'): continue # those three become pages in other folders
         t = text(f)
@@ -82,6 +87,16 @@ def links():
             else:
                 it = '/'.join(parts) if path else f
                 if it and it not in KNOWN: bad(f'{f}: {link} leads nowhere')
+                elif anchor and it == 'play.html' and it in FILE_SET:
+                    # The player compares location.hash literally and falls back to Lakeside.
+                    if scene_ids is None:
+                        try:
+                            scene_ids = {g['id'] for g in check_player.scenes(text(it))}
+                        except ValueError as error:
+                            bad(f'{it}: {error}')
+                            scene_ids = set()
+                    if scene_ids and anchor not in scene_ids:
+                        bad(f'{f}: no scene #{anchor} in {it}')
                 elif anchor and it.endswith('.md') and it in FILE_SET and anchor.lower() not in headings(it): bad(f'{f}: no heading #{anchor} in {it}')
     return f'{n} links'
 

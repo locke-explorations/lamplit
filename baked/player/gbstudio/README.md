@@ -41,7 +41,7 @@ out. On the right is an ordinary scene, and when you come back the lamps are as 
 
 ## What works, and what doesn't
 
-| | |
+| GB Studio feature | Support and limits |
 |---|---|
 | Characters | Yes. At most two side by side on the same lines, and the player is one of them. With three some dots next to them go wrong, with four or more you see it. GB Studio's Play window doesn't show this fault, so look at your game in another emulator too, for example [SameBoy](https://sameboy.github.io/). Their colors don't change with the light |
 | Text boxes | Yes, at the bottom and at the top |

@@ -42,7 +42,7 @@ Parts of those projects are in this repository:
 
 ## The baked light
 
-`baked/` is under the [MIT license](baked/LICENSE): the maker, the code that goes into your game and the example drawings. The two sunsets in it are scenes, so they are under the GPL-3.0 like the others,
+`baked/` is under the [MIT license for the scene maker](baked/LICENSE): the maker, the code that goes into your game and the example drawings. The two sunsets in it are scenes, so they are under the GPL-3.0 like the others,
 except their music, splash and wave code and the light's `lakeside/light.c` and `light.h` (MIT). [`baked/CREDITS.md`](baked/CREDITS.md) lists what is inside by others.
 `maker.html` is built from `baked/` by `baked/page/build.js`.
 
@@ -50,7 +50,7 @@ The turning island, its art and its tune were made from scratch for this project
 
 ## The live light's kit
 
-`kit/` is under the [MIT license](kit/LICENSE), because its code ends up inside other people's games. Nothing in it comes from the GPL parts above.
+`kit/` is under the [MIT license for the light kit](kit/LICENSE), because its code ends up inside other people's games. Nothing in it comes from the GPL parts above.
 It holds two things by others:
 
 - `kit/example/rgbds/hardware.inc`, from [gbdev](https://github.com/gbdev/hardware.inc), CC0.
@@ -62,13 +62,13 @@ parts of its library (GPL-2.0 or later, with an exception that lets any program 
 
 ## The emulator
 
-The change to SameBoy, the light in plain C and the web player, without the games and scenes in it, are under the [MIT license](emulator/LICENSE), the same license as SameBoy, so
+The change to SameBoy, the light in plain C and the web player, without the games and scenes in it, are under the [MIT license for the emulator code](emulator/LICENSE), the same license as SameBoy, so
 that SameBoy and other emulators could take them. `emulator/tests/` is under the GPL-3.0, because it uses the chip's model. The web version is
 compiled with [Emscripten](https://emscripten.org) 4.0.9 and holds parts of its system libraries (MIT license).
 
 ## The music
 
-Skyfire, its engine and the tools to write your own songs, in [`music/`](music/README.md), are under the [MIT license](music/LICENSE). Tune, chords, instruments and engine were written from scratch for this
+Skyfire, its engine and the tools to write your own songs, in [`music/`](music/README.md), are under the [MIT license for the music tools and score](music/LICENSE). Tune, chords, instruments and engine were written from scratch for this
 project; no existing tune, sample or music engine was used. The melody was compared with 12,978 folk and dance tunes and nothing came close. That collection holds no pop, electronic or game music.
 
 ## uCity, inside the player

@@ -31,6 +31,18 @@ const path = require('path'), { chromium, devices } = require(process.env.PLAYWR
         text.top >= box.top - 1 && text.bottom <= box.bottom + 1 && title.scrollWidth <= title.clientWidth
     })
     say(fits, 'the complete scene name fits at ' + width + 'px with larger text')
+    const labelsFit = await p.evaluate(() => {
+      const divider = document.getElementById('cut').getBoundingClientRect()
+      const middle = divider.left + divider.width / 2
+      const text = id => {
+        const range = document.createRange()
+        range.selectNodeContents(document.getElementById(id))
+        return range.getBoundingClientRect()
+      }
+      const left = text('tagA'), right = text('tagB')
+      return left.width > 0 && left.right < middle && right.width > 0 && right.left > middle
+    })
+    say(labelsFit, 'each comparison label fits its side at ' + width + 'px with larger text')
   }
   const baseUrl = p.url().split('#')[0]
   await c.close()
@@ -244,6 +256,20 @@ const path = require('path'), { chromium, devices } = require(process.env.PLAYWR
     said: document.getElementById('say').textContent,
   }))
   say(bakedResult.calls === 0 && !bakedResult.said.includes('Light table loaded.') && bakedResult.said.includes('ordinary cartridge'), 'loading a .table on a baked scene explains it is an ordinary cartridge')
+  // A file chooser can mark the current game but its label is not a toggle button.
+  const name = 'garden_'.repeat(12)
+  await keys.setInputFiles('#file', {name: name + '.gbc', mimeType: 'application/octet-stream',
+    buffer: require('fs').readFileSync(path.join(__dirname, '../../scenes/test-garden/glow.gbc'))})
+  await keys.waitForFunction(name => document.getElementById('about').textContent === name, name)
+  await resize(320)
+  say(await keys.evaluate(() => {
+    const about = document.getElementById('about')
+    return about.scrollWidth <= about.clientWidth && document.getElementById('file').getAttribute('aria-current') === 'true' &&
+      !document.getElementById('own').hasAttribute('aria-pressed')
+  }), 'the open game is marked current and its full name fits')
+  await keys.selectOption('#pick', {label: 'Garden at night'})
+  await keys.waitForFunction(() => document.getElementById('sceneName').textContent === 'Garden at night')
+  say(await keys.getAttribute('#file', 'aria-current') !== 'true', 'choosing a scene clears the file selection marker')
   await desktop.close()
   // Freeze animation callbacks so both choices happen before Lakeside's first draw.
   const startup = await b.newContext({reducedMotion: 'no-preference'})

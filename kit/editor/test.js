@@ -144,6 +144,55 @@ async function garden(p) {
   await p.setViewportSize({ width: 861, height: 740 });
   await p.locator('#kind input:checked').press('Shift+Tab');
   await visible(127);
+
+  // On a narrow screen a long code sample needs the arrow keys for scrolling.
+  await p.setViewportSize({ width: 320, height: 740 });
+  const code = p.locator('#boxes pre').nth(1);
+  assert(await code.evaluate(e => e.scrollWidth > e.clientWidth), 'expected a wide code sample');
+  await p.locator('#boxes button').nth(1).press('Tab');
+  assert(await code.evaluate(e => e.matches(':focus-visible')), 'Tab skipped the code');
+  await key('ArrowRight');
+  await p.waitForFunction(() => document.querySelector('#boxes pre:focus')?.scrollLeft > 0, null, {timeout: 2000});
+  await key('Space');
+  assert(await p.locator('#stage.frozen').count(), 'scrolling a code sample started the game');
+}
+
+async function largeText(browser, file) {
+  const p = await browser.newPage({ viewport: {width: 320, height: 740}, isMobile: true, hasTouch: true,
+    reducedMotion: 'reduce', offline: true });
+  await p.goto(file);
+  await p.locator('#stage.frozen').waitFor();
+  await p.evaluate(() => { document.documentElement.style.webkitTextSizeAdjust = '200%'; });
+  await p.locator('#label').fill('a_long_light_name_for_the_garden');
+  const pad = await p.locator('#pad button').evaluateAll(list => list.map(el => +el.dataset.k));
+  assert.deepEqual(pad.sort((a, b) => a - b), [1, 2, 4, 8, 16, 32, 64, 128]);
+  assert.equal(await p.locator('#kit label').count(), 2);
+  assert.equal(await p.locator('#save').count(), 1);
+  // A wider system font can overflow both Select and Start at double size.
+  for (const width of [320, 350, 351, 353, 360, 384, 385, 480]) {
+    await p.setViewportSize({width, height: 740});
+    for (const face of ['', '"DejaVu Sans", system-ui, sans-serif']) {
+      await p.evaluate(font => { document.body.style.fontFamily = font; }, face);
+      await checkLabels(width, face || 'default');
+    }
+  }
+  await p.close();
+
+  async function checkLabels(width, face) {
+    assert(await p.evaluate(w => innerWidth === w && document.documentElement.scrollWidth <= w, width),
+      'horizontal overflow at ' + width + 'px with ' + face);
+    for (const e of await p.locator('#pad button, #kit label, #save').all()) {
+      assert(await e.evaluate(el => {
+        const range = document.createRange();
+        range.selectNodeContents(el);
+        const box = el.getBoundingClientRect(), text = range.getBoundingClientRect();
+        return parseFloat(getComputedStyle(el).fontSize) >= 32 && text.width > 0 &&
+          box.width >= 44 && box.height >= 44 &&
+          text.top >= box.top - 1 && text.bottom <= box.bottom + 1 &&
+          text.left >= box.left - 1 && text.right <= box.right + 1 && box.left >= 0 && box.right <= innerWidth;
+      }), (await e.textContent()) + ' clipped or too small at ' + width + 'px with ' + face);
+    }
+  }
 }
 
 (async () => {
@@ -160,6 +209,7 @@ async function garden(p) {
     await p.goto(file);
     assert.equal(p.url(), file);
     await garden(p);
+    if (engine === 'chromium') await largeText(browser, file);
     assert.deepEqual(faults, []);
     console.log('ok   editor area, Undo, palette and sliders in', engine, browser.version());
   } finally { await browser.close(); }

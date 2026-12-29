@@ -2,11 +2,11 @@
 
 **Glowing light for the Game Boy Color.** Sunsets, lanterns and fireflies that light up the scene around them.
 
-[![Checks](https://github.com/locke-explorations/lamplit/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/locke-explorations/lamplit/actions/workflows/ci.yml)
-[![License for your game: MIT](https://img.shields.io/badge/for_your_game-MIT-e0a040)](#license)
+[![Checks on pushes to main](https://github.com/locke-explorations/lamplit/actions/workflows/ci.yml/badge.svg?branch=main&event=push)](https://github.com/locke-explorations/lamplit/actions/workflows/ci.yml?query=branch%3Amain+event%3Apush)
+[![License for your game: MIT](https://img.shields.io/badge/for_your_game-MIT-895602)](#license)
 [![License for the chip and the scenes: GPL-3.0](https://img.shields.io/badge/chip_and_scenes-GPL--3.0-6a5acd)](#license)
 
-### [▶ Play it in your browser](https://locke-explorations.github.io/lamplit/play.html#lakeside-night) · [Light your own picture](https://locke-explorations.github.io/lamplit/maker.html) · [See it on a Chromatic](chromatic/README.md)
+**[▶ Play it in your browser](https://locke-explorations.github.io/lamplit/play.html#lakeside-night) · [Light your own picture](https://locke-explorations.github.io/lamplit/maker.html) · [Chromatic demo guide](chromatic/README.md)**
 
 <p align="center">
 <picture>
@@ -27,10 +27,10 @@ One moment, three views. The film shows the built-in demo on one ModRetro Chroma
 **[▶ Play](https://locke-explorations.github.io/lamplit/play.html)** · [All scenes](scenes/README.md)
 
 **Make a scene or a game for Game Boy Color.** Hang lamps in a picture and get a cartridge file, in your browser, without code. The light is *baked*: lamps switch, dim and flicker and water moves, but the lamps stay where they are. There is a plugin for GB Studio, and code for C and assembly. MIT license, including commercial games.<br>
-**[Open the scene maker](https://locke-explorations.github.io/lamplit/maker.html)** · **[GB Studio starter kit](https://github.com/locke-explorations/lamplit/raw/5681efc331e9d80001a81dafc3a129b7c637f2b5/baked/player/gbstudio/lamplit-gb-studio-starter-1.1.0.zip)** (0.2 MB) · [Guide](baked/README.md)
+**[Open the scene maker](https://locke-explorations.github.io/lamplit/maker.html)** · **[GB Studio starter kit](https://github.com/locke-explorations/lamplit/raw/5681efc331e9d80001a81dafc3a129b7c637f2b5/baked/player/gbstudio/lamplit-gb-studio-starter-1.1.0.zip)** (0.2 MB) · [Scene maker guide](baked/README.md)
 
 **Explore the live light, an experiment for the ModRetro Chromatic and emulators.** Say which colors glow and which block light, and an engine in the console's FPGA does the rest. Everything can move: lamps, walls, shadows, the view. In simulation it finishes 30 light pictures a second. It takes about 300 bytes in your game and almost no processor time. MIT license for the code in your game, GPL-3.0 for the chip.<br>
-**[Open the light editor](https://locke-explorations.github.io/lamplit/kit/editor.html)** · [Guide](kit/README.md) · [On a Chromatic](chromatic/README.md)
+**[Open the light editor](https://locke-explorations.github.io/lamplit/kit/editor.html)** · [Live lighting guide](kit/README.md) · [On a Chromatic](chromatic/README.md)
 
 ## Start here
 
@@ -126,7 +126,7 @@ In C with GBDK it's one call from the kit, `light_set(&my_light);`. The light ed
 
 ### FPGA build and verification
 
-| | Result | How we know |
+| Measurement | Result | How we know |
 |---|---|---|
 | **Chip** | Gowin GW5A-25, in a ModRetro Chromatic | [Ran on one console](TESTED.md#has-it-run-on-a-real-chromatic) |
 | **Lookup tables** | 76% | Finished layout, without USB |
@@ -141,23 +141,23 @@ Its limits: the light has an 80×72 grid for the 160×144 screen, it doesn't bou
 
 ## What was tested, and what wasn't
 
-| | On a real console | In emulators or simulation |
+| Coverage | On a real console | In emulators or simulation |
 |---|---|---|
 | **Live light** | One Chromatic, with a game built into the chip. The owner observed the glow, shadows and controls | Simulated chip output matched the reference model in the recorded checks. [The emulator can differ when light changes during a frame](emulator/README.md#what-was-checked) |
 | **Baked light** | One unmodified Chromatic with an earlier build of [the plain sunset](baked/sunset/README.md) on a rewritable cartridge | [Scene-by-scene emulator results and known differences](TESTED.md) |
 | **Not tested** | A Game Boy Color made by Nintendo, a second Chromatic, cartridge games with the live light, hours of play | |
 
-[TESTED.md](TESTED.md) explains how the checks were done and what remains untested.
+[Read the test record](TESTED.md) for methods and limits. The Checks badge follows pushes to `main`. Each [open pull request](https://github.com/locke-explorations/lamplit/pulls) has its own checks. [Get help or report a problem](SUPPORT.md).
 
 ## Help wanted
 
 The light works and glows on a real console. We'd love your help to make it something everyone can use. Beginners are welcome.
 
-- **[Try a cartridge on a Game Boy Color made by Nintendo](https://github.com/locke-explorations/lamplit/issues/2),** and tell us what you see.
+- **[Share an existing Game Boy Color result](https://github.com/locke-explorations/lamplit/issues/2).** Tell us which scene you tried and what you saw.
 - **[Share existing Linux or Windows loading results](https://github.com/locke-explorations/lamplit/issues/3).** The shell script does not support Windows. We have no recorded console result on either platform.
 - **[Help design an installer](https://github.com/locke-explorations/lamplit/issues/4)** for the Chromatic demo. The browser test checks detection only. Sharing a short result in public issue 4 is optional. Omit identifiers and raw reports.
 - **[Light up a real game](https://github.com/locke-explorations/lamplit/issues/5),** with live light or on an ordinary cartridge.
-- **[Read the chip design with an expert's eye](https://github.com/locke-explorations/lamplit/issues/6).** No engineer has reviewed it yet.
+- **[Read the chip design with an expert's eye](https://github.com/locke-explorations/lamplit/issues/6).** The [static review in issue 6](https://github.com/locke-explorations/lamplit/issues/6#issuecomment-8118333233) lists timing questions for independent review.
 - **Correct us:** what's wrong, and [who did it before us](EARLIER-WORK.md).
 
 [CONTRIBUTING.md](CONTRIBUTING.md) says where to start with each of these.
@@ -196,9 +196,9 @@ OpenAI's GPT-6.3 Astra reviewed the code, the download and these pages, and its 
 
 ## License
 
-| | License | What it covers |
+| Component | License | What it covers |
 |---|---|---|
-| **What goes into your game,** including games you sell | **MIT** | The scene maker and its player in [`baked/`](baked/LICENSE), the [light kit](kit/LICENSE), the [music](music/LICENSE), the light for emulators in [`emulator/`](emulator/LICENSE), and [the specification](SPEC.md) |
+| **What goes into your game,** including games you sell | **MIT** | The [scene maker and its player](baked/LICENSE), the [light kit](kit/LICENSE), the [music](music/LICENSE), the [lighting code for emulators](emulator/LICENSE), and [the specification](SPEC.md) |
 | **Our finished scenes, and the chip** | **GPL-3.0** | [`scenes/`](scenes/README.md), [`chip/`](chip/README.md), and three things inside the MIT folders: `baked/sunset/`, `baked/sunset-water/` and `emulator/tests/` |
 
 A few parts by others keep their own licenses, uCity and its film among them. [CREDITS.md](CREDITS.md) lists them, and [REUSE.toml](REUSE.toml) says it for every file in a form that tools can read.
