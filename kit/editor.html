@@ -103,6 +103,11 @@ aside{container-type:inline-size}
   .slide{grid-template-columns:minmax(0,1fr) max-content}
   .slide label{grid-column:1/-1}
 }
+@container(max-width:480px){
+  #evening{display:grid}
+  #evening label{justify-content:center}
+  #evening label+label{border-left:0;border-top:1px solid var(--line)}
+}
 @container(max-width:22em){
   #kit{display:grid}
   #kit label{justify-content:center}
@@ -177,6 +182,17 @@ aside{container-type:inline-size}
       <div class="slide"><label for="r">Red</label><input type="range" id="r" min="0" max="255"><output></output></div>
       <div class="slide"><label for="g">Green</label><input type="range" id="g" min="0" max="255"><output></output></div>
       <div class="slide"><label for="b">Blue</label><input type="range" id="b" min="0" max="255"><output></output></div>
+    </section>
+    <section>
+      <h2>Evening</h2>
+      <p class="soft">Let the light move from day through sunset to night while your game runs. Draw your colors as they look by day.</p>
+      <div class="pick" id="evening" role="radiogroup" aria-label="Evening"><label><input type="radio" name="evening" value="off" checked>Off</label><label><input type="radio" name="evening" value="flat">Seen from above</label><label><input type="radio" name="evening" value="sky">Sky above a horizon</label></div>
+      <div id="eveningset" style="margin-top:12px" hidden>
+        <div class="slide"><label for="hour">Hour</label><input type="range" id="hour" min="0" max="31" value="13"><output>13</output></div>
+        <div class="slide" id="horizonrow"><label for="horizon">Horizon line</label><input type="range" id="horizon" min="16" max="136" step="8" value="80"><output>80</output></div>
+        <p id="eveningNote" class="soft" role="status"></p>
+        <button id="saveevening">Save the evening</button>
+      </div>
     </section>
     <section>
       <h2>Put it in your game</h2>
@@ -410,7 +426,7 @@ function look() {
 function draw() {
   if (!shot) return
   const plain = $('view').querySelector(':checked').value == 'plain'
-  const rgba = plain ? gb.plain() : core.render(shot.colors, shot.labels, table())
+  const rgba = plain ? gb.plain() : eveningOn() ? eveningPicture(shot.colors, shot.labels, table()) : core.render(shot.colors, shot.labels, table())
   $('pic').getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(rgba), W, H), 0, 0)
 }
 function outline() {
@@ -460,7 +476,7 @@ function panel() {
     $('kindnote').textContent = kind == 'glow' && strongest < 9 ? 'This color is almost black, so it hardly shines. Click the bright part of the lamp instead.' : NOTE[kind]
     splitPanel()
   }
-  grid(t); outline(); code(); whose()
+  grid(t); outline(); eveningPanel(); code(); whose()
 }
 /* the other colors of the thing you clicked that had the same mark as this one when you clicked, so they can change with it */
 function others(kind) {
@@ -666,6 +682,7 @@ function steps() {
     ...lit.length ? [[`To switch ${second || sprite ? 'this lamp' : 'this color'} while your game runs`, [`${k} off`, ...off, '', `${k} on again, as bright as in the table`, ...on].join('\n'), true]] : [],
     ['At the top of your file', c ? `#include "light.h"\n#include "${n}.h"` : `INCLUDE "light.inc"\nINCLUDE "${n}.inc"`],
     [c ? 'When the scene starts, after its map is drawn' : 'When the scene starts, after its map is drawn, screen still off', scene.join('\n')],
+    ...eveningSteps(),
     ['Where you build it, with your own names', c ? 'lcc -Wm-yC -o game.gbc main.c light.c' : 'rgbasm -o main.o main.asm\nrgbasm -o light.o light.asm\nrgblink -o game.gbc main.o light.o\nrgbfix -v -C -p 0xFF game.gbc'],
   ]
 }
@@ -683,6 +700,51 @@ function code() {
     head.append(h, b); return [head, pre]
   }))
 }
+/* ---- the evening: 32 hours from day to night. "sky" has a light of its own for every 8 lines, "flat" one for the screen */
+const EVENING = [ // hour, then red green blue high in the sky, at the horizon, at your feet, and for a game seen from above
+  [0, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255],
+  [6, 150, 140, 185, 255, 190, 130, 180, 145, 115, 225, 175, 130],
+  [13, 96, 58, 140, 225, 100, 110, 118, 66, 78, 150, 82, 98],
+  [20, 36, 34, 92, 110, 50, 84, 48, 36, 60, 60, 42, 76],
+  [27, 10, 14, 36, 20, 24, 52, 12, 15, 30, 12, 15, 34],
+  [31, 9, 12, 28, 14, 18, 42, 9, 12, 26, 9, 12, 26]]
+const eveningStyle = () => $('evening').querySelector(':checked').value
+const eveningOn = () => ['flat', 'sky'].includes(eveningStyle())
+function eveningLight(hour, style = eveningStyle(), horizon = +$('horizon').value) { // one row of red green blue, or 18 from the top down
+  const i = Math.max(0, EVENING.findIndex(k => k[0] >= hour) - 1), a = EVENING[i], b = EVENING[i + 1], f = (hour - a[0]) / (b[0] - a[0])
+  const k = a.map((v, j) => v + (b[j] - v) * f).slice(1), mix = (from, to, f) => [0, 1, 2].map(q => Math.round(k[from + q] + (k[to + q] - k[from + q]) * f))
+  if (style == 'flat') return [mix(9, 9, 0)]
+  return Array.from({length: 18}, (_, n) => { const y = n * 8 + 4; return y < horizon ? mix(0, 3, (y / horizon) ** 1.5) : mix(3, 6, Math.min(1, (y - horizon) / 40)) })
+}
+function eveningPicture(colors, labels, t) {
+  const rows = eveningLight(+$('hour').value), out = new Uint8ClampedArray(W * H * 4), high = H / rows.length
+  t = t.slice(); t[131] |= 1
+  rows.forEach((light, i) => { t.set(light, 128); out.set(core.render(colors, labels, t).subarray(i * high * W * 4, (i + 1) * high * W * 4), i * high * W * 4) })
+  return out
+}
+function eveningText() {
+  const n = label() + '_evening', c = kit() == 'gbdk', k = c ? '//' : ';', sky = eveningStyle() == 'sky', hours = Array.from({length: 32}, (_, h) => eveningLight(h).flat())
+  const head = [`${k} The light of an evening, hour 0 (day) to 31 (night), written by editor.html.`, `${k} ${sky ? `Sky above a horizon at line ${$('horizon').value}: 18 bands of 8 lines for each hour` : 'Seen from above: one light for the screen for each hour'}, red green blue.`]
+  const rows = hours.map(v => `    ${c ? '' : 'db '}${v.join(', ')}${c ? ',' : ''}`)
+  return (c ? [...head, `const uint8_t ${n}[${1 + hours.flat().length}] = {`, `    ${sky ? 18 : 1}, // bands`, ...rows, '};'] : [...head, `${n}:`, `    db ${sky ? 18 : 1} ; bands`, ...rows]).join('\n') + '\n'
+}
+function eveningSteps() {
+  if (!eveningOn()) return []
+  const n = label() + '_evening', c = kit() == 'gbdk', sky = eveningStyle() == 'sky', hour = $('hour').value
+  return [['Evening: with your other files', c ? `#include "evening.h"\n#include "${n}.h" // in one .c file only\n// and add ${sky ? 'evening_sky.c' : 'evening.c'} where you build${sky ? ', in bank 0. It takes the place of evening.c' : ''}` : `INCLUDE "${n}.inc"\n; and assemble evening.asm like light.asm, and link evening.o` + (sky ? '\n\nSECTION "STAT handler", ROM0[$48]\n    jp   EveningLine' : '')],
+    ['Evening: after the light is on', c ? `evening_start(${n}, ${hour}); // the hour, 0 is day, 31 is night` : `    ld   hl, ${n}\n    ld   a, ${hour} ; the hour, 0 is day, 31 is night\n    call EveningStart`],
+    ['Evening: once per picture', c ? 'evening_frame(); // right after vsync()' + (sky ? ', in every picture\n// light_mark, light_set and light_ambient: only straight after it, or with interrupts off' : '') : '    call EveningFrame ; first thing in VBlank'],
+    ['Evening: when your game\u2019s clock moves', c ? 'evening_hour(hour);' : '    ld   a, [wHour] ; your own clock, 0 to 31\n    call EveningHour']]
+}
+function eveningPanel() {
+  const on = eveningOn(), sky = eveningStyle() == 'sky', h = +$('hour').value
+  $('eveningset').hidden = !on; $('horizonrow').hidden = !sky
+  if (!on) return
+  const name = h < 3 ? 'Day' : h < 10 ? 'Golden hour' : h < 17 ? 'Pink sunset' : h < 24 ? 'Dusk' : 'Night'
+  const say = `${name}. ` + (sky ? 'The sky needs the STAT interrupt for itself. If your game already uses it, choose Seen from above.' : 'Works without an interrupt.')
+  if ($('eveningNote').textContent !== say) $('eveningNote').textContent = say
+}
+function eveningOff() { if (eveningOn()) { $('evening').querySelector('[value=off]').checked = true; eveningPanel() } }
 function whose() {
   if (!gb) return
   const own = gb.getTable(), has = brought(own), c = kit() == 'gbdk', set = c ? 'light_set' : 'LightSet', say = []
@@ -811,8 +873,11 @@ const drag = f => {
 }
 Object.assign($('glow'), drag(v => put(v << 4 | table()[place(selected)] & 15)))
 Object.assign($('block'), drag(v => put(table()[place(selected)] & 240 | v)));
-['r', 'g', 'b'].forEach((id, i) => Object.assign($(id), drag(v => edit(128 + i, v))))
-$('moods').onclick = e => { const m = e.target.dataset.m; if (!gb || !m) return; remember(); quiet(); m.split(',').forEach((v, i) => edit(128 + i, +v)); refresh() }
+['r', 'g', 'b'].forEach((id, i) => Object.assign($(id), drag(v => { eveningOff(); edit(128 + i, v) })))
+$('evening').onchange = () => { if (!gb) return; quiet(); refresh() }
+for (const id of ['hour', 'horizon']) $(id).oninput = () => { slider(id, $(id).value); if (gb) { quiet(); refresh() } }
+$('saveevening').onclick = () => { if (gb && eveningOn()) save(label() + '_evening' + ext(), eveningText()) }
+$('moods').onclick = e => { const m = e.target.dataset.m; if (!gb || !m) return; remember(); quiet(); eveningOff(); m.split(',').forEach((v, i) => edit(128 + i, +v)); refresh() }
 $('undo').onclick = e => {
   const p = past.pop(); if (!p) return
   const same = frozen && clicked && p[3] && clicked.key == p[3].key; [edits, splits] = p; updateUndo(e.detail === 0); dirty = edits.size > 0 || splits.size > 0; hush = 0
@@ -821,7 +886,7 @@ $('undo').onclick = e => {
   if (!same && clicked) { if (selected & SPLIT && !isSplit(clicked) && !(clicked.attribute & 16)) selected &= ~SPLIT; clicked.marks = rowOf(selected) }
   refresh()
 }
-$('label').oninput = $('kit').onchange = () => { code(); saveName(); try { localStorage.lightKit = kit() } catch {} }
+$('label').oninput = $('kit').onchange = () => { eveningPanel(); code(); saveName(); try { localStorage.lightKit = kit() } catch {} }
 $('view').onchange = draw
 const saveName = () => $('save').textContent = `Save ${label()}${ext()}`
 $('grid').addEventListener('focusin', e => {
@@ -996,6 +1061,7 @@ addEventListener('pointerup', () => {
   setTimeout(() => { if (a && a === document.activeElement && a.type != 'text' && !cursor) a.blur() })
 })
 let last = 0, owed = 0, shown = ''
+let skyDrawn = 0
 function run(now) {
   requestAnimationFrame(run)
   owed = Math.min(owed + (now - last) * .0597275, 4); last = now
@@ -1007,7 +1073,8 @@ function run(now) {
     if (tap) { tap = 0; gb.setKeys(mask()) }
     follow(); owed--; moved = true
   }
-  if (moved) { look(); draw(); const t = String(table()); if (t != shown) { shown = t; whose(); ['r', 'g', 'b'].forEach((id, i) => slider(id, table()[128 + i])) } }
+  if (moved && eveningStyle() == 'sky' && now - skyDrawn < 125) return // 18 pictures in one: 8 times a second is enough
+  if (moved) { skyDrawn = now; look(); draw(); const t = String(table()); if (t != shown) { shown = t; whose(); ['r', 'g', 'b'].forEach((id, i) => slider(id, table()[128 + i])) } }
 }
 const notRom = name => `${name} isn\u2019t a finished Game Boy game. Open the .gbc file that your build makes. With RGBDS, that is after rgbfix -v.`
 function open(bytes, name, keep) {
@@ -1048,7 +1115,7 @@ try { if (localStorage.lightKit) $('kit').querySelector(`[value=${localStorage.l
 saveName()
 createLightCore().then(c => { core = c; $('sample').onclick(); requestAnimationFrame(t => { last = t; run(t) }) })
   .catch(() => $('say').textContent = 'This browser is too old for the picture part. Chrome 91, Firefox 89 and Safari 16.4 or newer work.')
-window.desk = {state: () => ({edits, splits, selected, table: table(), text: tableText(), how: steps().map(s => s.join('\n')).join('\n\n'), dirty, night: nightText()}), step: n => { for (let i = 0; i < n; i++) { gb.frame(); follow() } look(); draw() }, keys: k => gb.setKeys(k)}
+window.desk = {state: () => ({edits, splits, selected, table: table(), text: tableText(), how: steps().map(s => s.join('\n')).join('\n\n'), dirty, night: nightText(), evening: eveningOn() ? eveningText() : ''}), step: n => { for (let i = 0; i < n; i++) { gb.frame(); follow() } look(); draw() }, keys: k => gb.setKeys(k)}
 }
 </script>
 </body></html>

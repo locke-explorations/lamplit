@@ -652,6 +652,57 @@ const tests = {
     assert(afterPick.focusedControl === true, 'focus did not move to #which or #kind radio group');
     return 'Escape cancel + 17x17 keyboard box selection OK';
   },
+  async 'an evening shows its light, saves its table and gives its lines'(page, assert) {
+    const kit = v => page.locator(`#kit input[value=${v}]`).evaluate(e => { e.checked = true; e.dispatchEvent(new Event('change', { bubbles: true })); });
+    const set = (id, v) => page.locator('#' + id).evaluate((e, v) => { e.value = v; e.dispatchEvent(new Event('input', { bubbles: true })); }, v);
+    const row = y => page.evaluate(y => { const d = document.getElementById('pic').getContext('2d').getImageData(0, y, 160, 8).data; let sum = 0; for (let i = 0; i < d.length; i++) if (i % 4 != 3) sum += d[i]; return sum; }, y);
+    const file = async () => {
+      const [d] = await Promise.all([page.waitForEvent('download'), page.click('#saveevening')]);
+      return { name: d.suggestedFilename(), text: require('fs').readFileSync(await d.path(), 'utf8') };
+    };
+    const values = text => (text.match(/^ +(?:db )?\d[\d, ]*/gm) || []).join(',').match(/\d+/g).length;
+    await page.click('#freeze');
+    await page.fill('#label', 'garden');
+    const before = await page.evaluate(() => window.desk.state().text);
+    assert(await page.isHidden('#eveningset'), 'the evening is open before it is chosen');
+
+    // The keyboard reaches both kinds.
+    await page.focus('#evening input:checked');
+    await page.keyboard.press('ArrowRight');
+    assert(await page.isHidden('#horizon'), 'seen from above has no horizon');
+    await kit('gbdk');
+    const flat = await file();
+    assert(flat.name === 'garden_evening.h' && flat.text.includes('garden_evening[97]') && values(flat.text) === 97, `seen from above saved ${flat.name} with ${values(flat.text)} values`);
+    assert(!(await page.evaluate(() => window.desk.state().how)).includes('evening_sky.c'), 'seen from above asks for the interrupt file');
+
+    await page.focus('#evening input:checked');
+    await page.keyboard.press('ArrowRight');
+    assert(await page.isVisible('#horizon'), 'the sky has no horizon');
+    await set('hour', 0);
+    const day = [await row(0), await row(96)];
+    await set('hour', 31);
+    const night = [await row(0), await row(96)];
+    assert(night[0] < day[0] / 2 && night[1] < day[1] / 2, `night isn't darker: ${day} then ${night}`);
+    await set('hour', 13);
+    const sky = await file();
+    assert(sky.text.includes('garden_evening[1729]') && values(sky.text) === 1729, `the sky saved ${values(sky.text)} values`);
+    const c = await page.evaluate(() => window.desk.state().how);
+    for (const line of ['evening_sky.c', 'evening_start(garden_evening, 13)', 'evening_frame()', 'evening_hour(hour)']) assert(c.includes(line), `GBDK steps lack ${line}`);
+    await kit('rgbds');
+    const asm = await file();
+    assert(asm.name === 'garden_evening.inc' && values(asm.text) === 1729, `RGBDS saved ${asm.name} with ${values(asm.text)} values`);
+    const a = await page.evaluate(() => window.desk.state().how);
+    for (const line of ['jp   EveningLine', 'call EveningStart', 'call EveningFrame', 'call EveningHour']) assert(a.includes(line), `RGBDS steps lack ${line}`);
+
+    // An evening never changes the light table, and choosing a light of your own ends it.
+    await kit('gbdk');
+    assert(await page.evaluate(() => window.desk.state().text) === before, 'the evening changed the light table');
+    await page.setViewportSize({ width: 320, height: 640 });
+    assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'too wide for a small screen');
+    await page.click('#moods [data-m="9,12,26"]');
+    assert(await page.isHidden('#eveningset'), 'the evening stayed on after choosing one light');
+    return 'both kinds, both toolkits, 97 and 1729 values';
+  },
 };
 
 (async () => {
