@@ -15,6 +15,7 @@ one real Chromatic, with a small game built into the chip. It hasn't run there w
 | `gbdk/` | `light.c` and `light.h`, for games in C with GBDK. Tested with 4.4.0 and 4.5.0 |
 | `rgbds/` | `light.asm` and `light.inc`, for games in assembly with RGBDS. Tested with 1.0.1. Optional [binary tables](TABLE.md#using-a-binary-table-in-rgbds) use `light_table.inc` |
 | `example/` | a small garden, written for both: run `make GBDK_HOME=/path/to/gbdk` in `example/gbdk/`, or `make RGBDS=/path/to/rgbds/` in `example/rgbds/` |
+| `test_evening.js` | builds the garden with [an evening](#an-evening-that-passes) in it and checks it in the emulator. You don't need it |
 | `editor/` | the source of `editor.html`. You don't need it |
 
 Your game has to be marked as a Game Boy Color game: `-Wm-yC` for GBDK's `lcc`, `-C` for `rgbfix`.
@@ -146,6 +147,38 @@ itself ignores that bit. "Only this" in the editor uses it, so a lamp can shine 
 - **Day to night:** draw your colors as they look by day. `255, 255, 255` is full day and `9, 12, 26` a moonlit night. Change it a little each picture to fade.
 - **Night on ordinary consoles:** they show your day colors. If you want night there too, press "Save night colors" in the editor, under "Other files", and load those palettes when `light_found()` says no.
 - **Best moment to change marks:** right after VBlank starts. It works at any time, but halfway down the screen it can show for one picture.
+
+## An evening that passes
+
+The light can move from day through a sunset to night while your game runs. In the editor, choose a kind under **Evening**, then your
+toolkit, and press **Save the evening**. The editor shows the lines for your game. The files are in `gbdk/` and `rgbds/`.
+Draw your colors as they look by day.
+
+| Kind | GBDK | RGBDS | Interrupt |
+|---|---|---|---|
+| **Seen from above:** one light for the whole screen | `evening.c` | `evening.asm` | none |
+| **Sky above a horizon:** another light every 8 lines | `evening_sky.c` in place of `evening.c`, in bank 0 | `evening.asm`, and the handler the editor shows | STAT |
+
+An evening has 32 hours, from 0 (day) to 31 (night). Your game says which hour it is, and the light glides there.
+
+With a sky:
+
+- **The STAT interrupt belongs to the sky.** If your game already uses it, choose "Seen from above". In GBDK, a second handler only gives
+  the warning "Multiple write of 3 bytes at 0x48".
+- **Change marks, the table or the light everywhere only in VBlank,** or with interrupts off. In GBDK, that is right after `vsync()`.
+- **Call `evening_frame()` or `EveningFrame` in every picture.** In a picture without it, the last band's light covers the whole screen.
+- **It takes processor time.** We measured this in the emulator:
+
+  | | Normal speed | Double speed |
+  |---|---|---|
+  | RGBDS | about 10% | about 8% |
+  | GBDK | about 13% | about 9% |
+
+The editor's preview and the emulator agree, except on the first line of each band of a sky. The light changes partway through that line.
+There the largest difference we found was 17 of 255. Without the light part, the garden example looked the same in all 900 pictures we compared.
+
+This has only been tested in an emulator, with RGBDS 1.0.4 and GBDK 4.5.0. It hasn't run on a console or from a cartridge.
+To repeat the tests, run `RGBDS=/path/to/rgbds/ GBDK_HOME=/path/to/gbdk node kit/test_evening.js` from the top folder.
 
 ## Good to know
 

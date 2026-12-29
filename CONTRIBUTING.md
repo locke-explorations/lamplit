@@ -44,6 +44,7 @@ If you got stuck, [find the right guide or report a problem](SUPPORT.md) using a
   | Web emulator API with a stand-in for WebAssembly | `node emulator/web/test_api.js` |
   | Player (browser) | `node emulator/web/test.js` |
   | Light editor (browser) | `node kit/editor/test.js` and `node kit/editor/test_editor.js` |
+  | The kit's evening, built for both toolkits (RGBDS and GBDK) | `RGBDS=/path/to/rgbds/ GBDK_HOME=/path/to/gbdk node kit/test_evening.js` |
   | USB detection with a simulated device (browser) | `node chromatic/test/usb_page.js` |
   | Chromatic instructions and script with a stand-in loader | `python3 chromatic/test/wording.py` and `sh chromatic/test/trials.sh` |
   | Music composer, builder and engine | `python3 music/test_composer.py`, `python3 music/test_build.py` and `python3 music/test_engine.py` |

@@ -181,7 +181,7 @@ async function largeText(browser, file) {
   async function checkLabels(width, face) {
     assert(await p.evaluate(w => innerWidth === w && document.documentElement.scrollWidth <= w, width),
       'horizontal overflow at ' + width + 'px with ' + face);
-    for (const e of await p.locator('#pad button, #kit label, #save').all()) {
+    for (const e of await p.locator('#pad button, #kit label, #evening label, #save').all()) {
       assert(await e.evaluate(el => {
         const range = document.createRange();
         range.selectNodeContents(el);
