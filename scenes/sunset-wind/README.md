@@ -39,7 +39,7 @@ Steps 2 and 3 were repeated from an empty folder and gave the same files, byte f
 
 ## Tested
 
-| | |
+| Comparison | Observed result |
 |---|---|
 | Against the pictures from the PC | 112 pictures from a whole day in SameBoy, all parts but the lake: in the middle case 9 dots of 16,640 differ, 33 at most. Geese and falling leaves are in front there |
 | SameBoy against Gambatte | 799 pictures of a whole day: 696 the same, 26 dots differ at most |

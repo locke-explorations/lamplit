@@ -7,26 +7,26 @@ This is simulation, with a memory chip that always answers. The patch is the one
 
 | Cartridge | Checked against the exact model, `../../engine/uc.h` | Compared with the emulator |
 |---|---|---|
-| [`scenes/test-garden/glow.gbc`](../../../scenes/test-garden/glow.gbc) | 295 lit pictures, 0 with a wrong pixel ([log](chip-sim-glow.log)) | 297 pictures, 0 drawn or lit differently |
-| [`kit/example/rgbds/garden.gbc`](../../../kit/example/rgbds/garden.gbc) | 234 lit pictures, 0 with a wrong pixel ([log](chip-sim-garden.log)) | 236 pictures, 0 drawn or lit differently |
-| [`scenes/lakeside/lakeside.gbc`](../../../scenes/lakeside/lakeside.gbc), its first 12 seconds with no button pressed | 675 lit pictures, 0 with a wrong pixel ([log](chip-sim-lakeside.log)) | 679 pictures, 0 drawn differently. The light differs by a hair, see below |
-| [`scenes/lakeside-day/lakeside.gbc`](../../../scenes/lakeside-day/lakeside.gbc), its first 12 seconds | 675 lit pictures, 0 with a wrong pixel ([log](chip-sim-lakeside-day.log)) | 673 pictures, the same |
-| The same game, started just before the pink moment (hour 76) | 475 lit pictures, 0 with a wrong pixel ([log](chip-sim-lakeside-day-pink.log)) | 473 pictures, the same |
-| The same game, started at night (hour 150) | 375 lit pictures, 0 with a wrong pixel ([log](chip-sim-lakeside-day-night.log)) | 373 pictures, the same |
-| An earlier version of [the night at the lakeside](../../../scenes/lakeside-night/README.md), 90 seconds long and no longer in this repository, from power-on through its eclipse | 686 lit pictures, 0 with a wrong pixel ([log](chip-sim-lakeside-night.log)) | 686 pictures, the same as the first Lakeside |
-| The same game, started before the meteor (hour 178) | 446 lit pictures, 0 with a wrong pixel ([log](chip-sim-lakeside-night-meteor.log)) | 446 pictures, the same |
-| The same game, started just before midnight (hour 234) | 386 lit pictures, 0 with a wrong pixel ([log](chip-sim-lakeside-night-midnight.log)) | 386 pictures, the same |
-| The same game, started just before the hit (hour 140) | 446 lit pictures, 0 with a wrong pixel ([log](chip-sim-lakeside-night-hit.log)) | 446 pictures, the same |
+| [`scenes/test-garden/glow.gbc`](../../../scenes/test-garden/glow.gbc) | 295 lit pictures, 0 with a wrong pixel ([glow log](chip-sim-glow.log)) | 297 pictures, 0 drawn or lit differently |
+| [`kit/example/rgbds/garden.gbc`](../../../kit/example/rgbds/garden.gbc) | 234 lit pictures, 0 with a wrong pixel ([garden log](chip-sim-garden.log)) | 236 pictures, 0 drawn or lit differently |
+| [`scenes/lakeside/lakeside.gbc`](../../../scenes/lakeside/lakeside.gbc), its first 12 seconds with no button pressed | 675 lit pictures, 0 with a wrong pixel ([lakeside log](chip-sim-lakeside.log)) | 679 pictures, 0 drawn differently. The light differs by a hair, see below |
+| [`scenes/lakeside-day/lakeside.gbc`](../../../scenes/lakeside-day/lakeside.gbc), its first 12 seconds | 675 lit pictures, 0 with a wrong pixel ([day log](chip-sim-lakeside-day.log)) | 673 pictures, the same |
+| The same game, started just before the pink moment (hour 76) | 475 lit pictures, 0 with a wrong pixel ([hour 76 log](chip-sim-lakeside-day-pink.log)) | 473 pictures, the same |
+| The same game, started at night (hour 150) | 375 lit pictures, 0 with a wrong pixel ([hour 150 log](chip-sim-lakeside-day-night.log)) | 373 pictures, the same |
+| An earlier version of [the night at the lakeside](../../../scenes/lakeside-night/README.md), 90 seconds long and no longer in this repository, from power-on through its eclipse | 686 lit pictures, 0 with a wrong pixel ([eclipse log](chip-sim-lakeside-night.log)) | 686 pictures, the same as the first Lakeside |
+| The same game, started before the meteor (hour 178) | 446 lit pictures, 0 with a wrong pixel ([hour 178 log](chip-sim-lakeside-night-meteor.log)) | 446 pictures, the same |
+| The same game, started just before midnight (hour 234) | 386 lit pictures, 0 with a wrong pixel ([hour 234 log](chip-sim-lakeside-night-midnight.log)) | 386 pictures, the same |
+| The same game, started just before the hit (hour 140) | 446 lit pictures, 0 with a wrong pixel ([hour 140 log](chip-sim-lakeside-night-hit.log)) | 446 pictures, the same |
 | Together | **4,693** | **4,695** |
 
 The [30-second night in the download](../../../scenes/lakeside-night/README.md) was checked afterwards, against the exact model only: 3,782 lit pictures expected, 3,782 compared, 0 with a wrong pixel.
 
 | Run | Buttons and pictures | Expected | Compared | With a wrong pixel | Slowest light picture |
 |---|---|---|---|---|---|
-| The whole loop in fast motion ([log](chip-sim-lakeside-30s-fast.log)) | `KEYS=1:700:B`, 700 | 673 | 673 | 0 | 29.74 ms |
-| Black start, moon and sunrise at its own pace ([log](chip-sim-lakeside-30s-start.log)) | none, 1,050 | 1,023 | 1,023 | 0 | 29.74 ms |
-| From the sunrise to the meteor ([log](chip-sim-lakeside-30s-middle.log)) | `KEYS=1:410:B`, 1,030 | 1,003 | 1,003 | 0 | 29.74 ms |
-| The meteor, the hit and the pieces, into the next loop ([log](chip-sim-lakeside-30s-impact.log)) | `KEYS=1:486:B`, 1,110 | 1,083 | 1,083 | 0 | 29.74 ms |
+| The whole loop in fast motion ([fast loop log](chip-sim-lakeside-30s-fast.log)) | `KEYS=1:700:B`, 700 | 673 | 673 | 0 | 29.74 ms |
+| Black start, moon and sunrise at its own pace ([moon and sunrise log](chip-sim-lakeside-30s-start.log)) | none, 1,050 | 1,023 | 1,023 | 0 | 29.74 ms |
+| From the sunrise to the meteor ([sunrise to meteor log](chip-sim-lakeside-30s-middle.log)) | `KEYS=1:410:B`, 1,030 | 1,003 | 1,003 | 0 | 29.74 ms |
+| The meteor, the hit and the pieces, into the next loop ([impact log](chip-sim-lakeside-30s-impact.log)) | `KEYS=1:486:B`, 1,110 | 1,083 | 1,083 | 0 | 29.74 ms |
 
 A light picture may take 33.49 ms. The first 27 pictures of each run are left out, because the light needs that long to start. The last picture of a `KEYS` range is not part of it. The runs overlap, so some moments count twice.
 This is the Game Boy core and the light part from source, not the finished chip file: no pins, no real memory chip, no console.
