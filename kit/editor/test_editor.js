@@ -4,6 +4,8 @@
 //   PLAYWRIGHT=/path/to/playwright node kit/editor/test_editor.js [kit/editor.html]
 'use strict';
 
+const crypto = require('crypto');
+const fs = require('fs');
 const path = require('path');
 const { chromium } = require(process.env.PLAYWRIGHT || 'playwright');
 
@@ -702,6 +704,495 @@ const tests = {
     await page.click('#moods [data-m="9,12,26"]');
     assert(await page.isHidden('#eveningset'), 'the evening stayed on after choosing one light');
     return 'both kinds, both toolkits, 97 and 1729 values';
+
+  async 'import 68-byte and 132-byte .table files, Undo restores marks, and reject bad sizes'(page, assert) {
+    const shortTablePath = path.resolve(__dirname, '../../emulator/web/ucity-night.table');
+    const shortBytes = fs.readFileSync(shortTablePath);
+    assert(shortBytes.length === 68, `expected 68-byte ucity-night.table, got ${shortBytes.length}`);
+
+    const origTable = await page.evaluate(() => [...window.desk.state().table]);
+
+    // Open Other files and import 68-byte short .table
+    await page.locator('details summary', { hasText: 'Other files' }).click();
+    await page.setInputFiles('#tablefile', shortTablePath);
+    await page.waitForFunction(() => document.getElementById('say').textContent.includes('ucity-night.table'), null, { timeout: 3000 });
+    const afterShort = await page.evaluate(() => {
+      const s = window.desk.state();
+      return {
+        table: [...s.table],
+        dirty: s.dirty,
+        editsSize: s.edits.size,
+        say: document.getElementById('say').textContent,
+      };
+    });
+    assert(afterShort.say.includes('68-byte'), `expected 68-byte notice, got: ${afterShort.say}`);
+    assert(afterShort.dirty === true, 'importing .table did not set dirty');
+    assert(afterShort.editsSize === 0, 'import should be an independent table, not hand edits');
+    assert(afterShort.table.slice(0, 64).every(v => v === 0), 'short table must use 64 zero bytes');
+    for (let i = 0; i < 68; i++) {
+      assert(afterShort.table[64 + i] === shortBytes[i], `short table byte ${i} mismatch: got ${afterShort.table[64 + i]}, want ${shortBytes[i]}`);
+    }
+
+    // Undo restores original marks and clears dirty
+    await page.click('#undo');
+    const afterUndo1 = await page.evaluate(() => ({
+      table: [...window.desk.state().table],
+      dirty: window.desk.state().dirty,
+    }));
+    assert(JSON.stringify(afterUndo1.table) === JSON.stringify(origTable), 'Undo did not restore original table after short .table import');
+    assert(afterUndo1.dirty === false, 'Undo did not clear dirty');
+
+    // Build custom 132-byte .table with active second set (ctrl = 0x03) and import via drag-and-drop
+    const fullBytes = Buffer.alloc(132, 0);
+    fullBytes[0] = 0x92;
+    fullBytes[1] = 0x45;
+    fullBytes[64] = 0x80;
+    fullBytes[65] = 0x0a;
+    fullBytes[128] = 40;
+    fullBytes[129] = 50;
+    fullBytes[130] = 60;
+    fullBytes[131] = 0x03;
+
+    await page.evaluate(async raw => {
+      const file = new File([new Uint8Array(raw)], 'custom-full.table', { type: 'application/octet-stream' });
+      const ev = new Event('drop', { cancelable: true });
+      Object.defineProperty(ev, 'dataTransfer', { value: { files: [file] } });
+      window.dispatchEvent(ev);
+    }, [...fullBytes]);
+    await page.waitForFunction(() => document.getElementById('say').textContent.includes('custom-full.table'), null, { timeout: 3000 });
+    const afterFull = await page.evaluate(() => ({
+      table: [...window.desk.state().table],
+      say: document.getElementById('say').textContent,
+      dirty: window.desk.state().dirty,
+    }));
+    assert(afterFull.say.includes('132-byte'), `expected 132-byte notice, got: ${afterFull.say}`);
+    assert(afterFull.dirty === true, 'drop import did not set dirty');
+    for (let i = 0; i < 132; i++) {
+      assert(afterFull.table[i] === fullBytes[i], `full table byte ${i} mismatch: got ${afterFull.table[i]}, want ${fullBytes[i]}`);
+    }
+
+    // Reject bad .table sizes via picker and synthetic drop (without calling arrayBuffer)
+    for (const size of [0, 67, 69, 131, 133]) {
+      await page.setInputFiles('#tablefile', { name: `bad-${size}.table`, mimeType: 'application/octet-stream', buffer: Buffer.alloc(size, 7) });
+      await page.waitForFunction(n => document.getElementById('say').textContent.includes(`bad-${n}.table`), size, { timeout: 3000 });
+      const msg = await page.textContent('#say');
+      assert(msg.includes('68 or 132 bytes'), `unexpected error for size ${size}: ${msg}`);
+    }
+    const dropCheck = await page.evaluate(() => {
+      let readCalled = 0;
+      const fake = { name: 'huge.table', size: 1024 * 1024, arrayBuffer() { readCalled++; throw new Error('should not read'); } };
+      const ev = new Event('drop', { cancelable: true });
+      Object.defineProperty(ev, 'dataTransfer', { value: { files: [fake] } });
+      window.dispatchEvent(ev);
+      return { readCalled, msg: document.getElementById('say').textContent };
+    });
+    assert(dropCheck.readCalled === 0, 'arrayBuffer() was called for invalid-size .table drop');
+    assert(dropCheck.msg.includes('huge.table') && dropCheck.msg.includes('68 or 132 bytes'), `bad huge .table drop msg: ${dropCheck.msg}`);
+
+    // Loaded custom table must remain untouched after rejected files
+    const stillFull = await page.evaluate(() => [...window.desk.state().table]);
+    assert(JSON.stringify(stillFull) === JSON.stringify(afterFull.table), 'rejected .table corrupted active table');
+
+    // Undo restores original table again
+    await page.click('#undo');
+    const afterUndo2 = await page.evaluate(() => [...window.desk.state().table]);
+    assert(JSON.stringify(afterUndo2) === JSON.stringify(origTable), 'second Undo did not restore original table');
+    return '68B + 132B drop import, Undo, and bad-size rejections OK';
+  },
+
+  async 'Split mode compares plain left vs lit right with keyboard and drag handle'(page, assert) {
+    await page.click('#freeze');
+
+    // Capture full lit and plain canvases
+    const readPic = () => page.evaluate(() => {
+      const d = document.getElementById('pic').getContext('2d').getImageData(0, 0, 160, 144).data;
+      return Array.from(d);
+    });
+    const lit = await readPic();
+    await page.locator('#view input[value="plain"]').check({ force: true });
+    const plain = await readPic();
+
+    // Ensure lit and plain actually differ in the garden
+    let diffPixels = 0;
+    for (let i = 0; i < lit.length; i += 4) {
+      if (lit[i] !== plain[i] || lit[i + 1] !== plain[i + 1] || lit[i + 2] !== plain[i + 2]) diffPixels++;
+    }
+    assert(diffPixels > 1000, `expected lit vs plain to differ significantly, got ${diffPixels} px`);
+
+    const checkSplitPixels = (buf, cut) => {
+      let badLeft = 0, badRight = 0;
+      for (let y = 0; y < 144; y++) {
+        for (let x = 0; x < 160; x++) {
+          const i = (y * 160 + x) * 4;
+          const ref = x < cut ? plain : lit;
+          if (buf[i] !== ref[i] || buf[i + 1] !== ref[i + 1] || buf[i + 2] !== ref[i + 2] || buf[i + 3] !== ref[i + 3]) {
+            if (x < cut) badLeft++; else badRight++;
+          }
+        }
+      }
+      return { badLeft, badRight };
+    };
+
+    // Switch to Split mode (default 80)
+    await page.locator('#view input[value="split"]').check({ force: true });
+    const handle = page.locator('#splitHandle');
+    assert(await handle.isVisible(), '#splitHandle should be visible in split mode');
+    assert(await handle.getAttribute('role') === 'slider', 'missing role=slider on #splitHandle');
+    assert(await handle.getAttribute('aria-label') === 'Compare plain and lit', 'wrong aria-label on #splitHandle');
+    assert(await handle.getAttribute('aria-valuenow') === '80', 'default split should be 80');
+
+    let res = checkSplitPixels(await readPic(), 80);
+    assert(res.badLeft === 0 && res.badRight === 0, `split@80 mismatch: left=${res.badLeft} right=${res.badRight}`);
+
+    // Keyboard controls on handle
+    await handle.focus();
+    await page.keyboard.press('ArrowLeft');
+    assert(await handle.getAttribute('aria-valuenow') === '79', 'ArrowLeft did not decrement split to 79');
+    res = checkSplitPixels(await readPic(), 79);
+    assert(res.badLeft === 0 && res.badRight === 0, `split@79 mismatch: left=${res.badLeft} right=${res.badRight}`);
+
+    await page.keyboard.press('Shift+ArrowLeft');
+    assert(await handle.getAttribute('aria-valuenow') === '71', 'Shift+ArrowLeft did not move split by 8 to 71');
+
+    await page.keyboard.press('ArrowRight');
+    assert(await handle.getAttribute('aria-valuenow') === '72', 'ArrowRight did not increment split to 72');
+
+    await page.keyboard.press('End');
+    assert(await handle.getAttribute('aria-valuenow') === '160', 'End did not move split to 160');
+    res = checkSplitPixels(await readPic(), 160);
+    assert(res.badLeft === 0 && res.badRight === 0, `split@160 should be all plain: left=${res.badLeft} right=${res.badRight}`);
+
+    await page.keyboard.press('Home');
+    assert(await handle.getAttribute('aria-valuenow') === '0', 'Home did not move split to 0');
+    res = checkSplitPixels(await readPic(), 0);
+    assert(res.badLeft === 0 && res.badRight === 0, `split@0 should be all lit: left=${res.badLeft} right=${res.badRight}`);
+
+    // Move back to 48 and check pixels
+    for (let i = 0; i < 6; i++) await page.keyboard.press('Shift+ArrowRight');
+    assert(await handle.getAttribute('aria-valuenow') === '48', 'Shift+ArrowRight x6 did not reach 48');
+    res = checkSplitPixels(await readPic(), 48);
+    assert(res.badLeft === 0 && res.badRight === 0, `split@48 mismatch: left=${res.badLeft} right=${res.badRight}`);
+
+    // Escape returns focus to stage
+    await page.keyboard.press('Escape');
+    assert(await page.evaluate(() => document.activeElement?.id) === 'stage', 'Escape on split handle did not focus #stage');
+
+    // Dragging the handle updates split without selecting a color
+    const stageBox = await page.locator('#stage').boundingBox();
+    const hBox = await handle.boundingBox();
+    await page.mouse.move(hBox.x + hBox.width / 2, hBox.y + hBox.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(stageBox.x + stageBox.width * 0.75, hBox.y + hBox.height / 2, { steps: 4 });
+    await page.mouse.up();
+    const draggedX = Number(await handle.getAttribute('aria-valuenow'));
+    assert(draggedX >= 116 && draggedX <= 124, `expected dragged split near 120, got ${draggedX}`);
+    assert(await page.evaluate(() => document.getElementById('one').hidden), 'dragging split handle wrongly selected a color');
+    res = checkSplitPixels(await readPic(), draggedX);
+    assert(res.badLeft === 0 && res.badRight === 0, `split@${draggedX} drag mismatch: left=${res.badLeft} right=${res.badRight}`);
+
+    // Clicking on canvas away from handle while frozen still selects a color cleanly
+    await clickStage(page, 20, 20);
+    assert(await page.evaluate(() => !document.getElementById('one').hidden), 'clicking canvas in split mode did not select a color');
+
+    // Editing a mood while in Split mode preserves Split mode
+    await page.click('#moods button[data-m="92,52,46"]');
+    assert(await page.evaluate(() => window.desk.state().view) === 'split', 'editing a mood left split mode');
+
+    // Switching back to With the light hides #splitHandle
+    await page.locator('#view input[value="lit"]').check({ force: true });
+    assert(await handle.isHidden(), '#splitHandle stayed visible in lit mode');
+    return `plain/lit exact across 0/48/79/80/${draggedX}/160 + drag & click OK`;
+  },
+
+  async 'Pin moment and Back to moment restore state while keeping active light table'(page, assert) {
+    // Wait for button to be enabled and back disabled
+    const init = await page.evaluate(() => ({
+      pinDisabled: document.getElementById('pin').disabled,
+      backDisabled: document.getElementById('back').disabled,
+      pinned: window.desk.state().pinned,
+    }));
+    assert(!init.pinDisabled, '#pin should be enabled once a game is open');
+    assert(init.backDisabled && !init.pinned, '#back should be disabled before pinning');
+
+    // Freeze and pin the starting moment
+    await page.click('#freeze');
+    const snapshot = () => page.evaluate(() => {
+      const s = window.desk.state();
+      return {table: [...s.table], game: [...s.gbTable], text: s.text, dirty: s.dirty,
+        pic: Array.from(document.getElementById('pic').getContext('2d').getImageData(0, 0, 160, 144).data)};
+    });
+    const initial = await snapshot();
+    await page.click('#pin');
+    assert(await page.evaluate(() => !document.getElementById('back').disabled && window.desk.state().pinned), '#back did not enable after pinning');
+
+    // Apply Dusk ambient (92,52,46) — different from garden's original table!
+    await page.click('#moods button[data-m="92,52,46"]');
+    const duskState = await page.evaluate(() => ({
+      table: [...window.desk.state().table],
+      pic: Array.from(document.getElementById('pic').getContext('2d').getImageData(0, 0, 160, 144).data),
+    }));
+    assert(duskState.table[128] === 92 && duskState.table[129] === 52 && duskState.table[130] === 46, 'Dusk mood did not apply');
+
+    // Advance the game with input so the scene changes
+    await page.evaluate(() => {
+      window.desk.keys(1 | 16);
+      window.desk.step(40);
+      window.desk.keys(0);
+    });
+    const movedPic = await page.evaluate(() => Array.from(document.getElementById('pic').getContext('2d').getImageData(0, 0, 160, 144).data));
+    let movedDiff = 0;
+    for (let i = 0; i < duskState.pic.length; i += 4) {
+      if (duskState.pic[i] !== movedPic[i] || duskState.pic[i + 1] !== movedPic[i + 1] || duskState.pic[i + 2] !== movedPic[i + 2]) movedDiff++;
+    }
+    assert(movedDiff > 0, 'stepping garden with RIGHT+A did not change pixels');
+
+    // Restore pinned moment — state reverts AND Dusk table stays 100% intact
+    await page.click('#back');
+    const restored = await page.evaluate(() => ({
+      table: [...window.desk.state().table],
+      gbTable: [...window.desk.state().gbTable],
+      dirty: window.desk.state().dirty,
+      pic: Array.from(document.getElementById('pic').getContext('2d').getImageData(0, 0, 160, 144).data),
+    }));
+    assert(restored.dirty === true, 'Back to moment cleared dirty');
+    assert(JSON.stringify(restored.table) === JSON.stringify(duskState.table), 'Back to moment changed active light table');
+    assert(JSON.stringify(restored.gbTable) === JSON.stringify(initial.game), 'editor marks leaked into the game table after Back');
+    let restoreDiff = 0;
+    for (let i = 0; i < duskState.pic.length; i += 4) {
+      if (duskState.pic[i] !== restored.pic[i] || duskState.pic[i + 1] !== restored.pic[i + 1] || duskState.pic[i + 2] !== restored.pic[i + 2]) restoreDiff++;
+    }
+    assert(restoreDiff === 0, `restored frame differed from pinned Dusk frame on ${restoreDiff} pixels`);
+
+    // Pin the restored picture with Dusk still active. The game must still be able to switch its lamps.
+    await page.click('#pin');
+    const stepped = await page.evaluate(() => {
+      window.desk.step(15);
+      window.desk.keys(16);
+      window.desk.step(10);
+      window.desk.keys(0);
+      const s = window.desk.state();
+      return {table: [...s.table], game: [...s.gbTable]};
+    });
+    assert(stepped.table[128] === 92 && stepped.game[128] === initial.game[128], 'Dusk overwrote the game ambient');
+    assert(stepped.game[9] !== initial.game[9] && stepped.table[9] === stepped.game[9], 'Garden lamp switch was masked');
+    await page.click('#back');
+    await page.click('#undo');
+    const undone = await snapshot();
+    assert(JSON.stringify(undone) === JSON.stringify(initial), 're-pin and Undo did not restore game, table, source, pixels and dirty state');
+
+    // Re-opening a ROM clears pinned moment and disables #back
+    await page.click('#sample');
+    const afterReopen = await page.evaluate(() => ({
+      backDisabled: document.getElementById('back').disabled,
+      pinned: window.desk.state().pinned,
+    }));
+    assert(afterReopen.backDisabled && !afterReopen.pinned, 're-opening ROM did not clear pinned moment');
+    return `restored moment (${movedDiff} px changed -> 0 diff) with Dusk table intact`;
+  },
+
+  async 'a new file selection retires the pending open decision without losing edits'(page, assert) {
+    const rom = fs.readFileSync(path.resolve(__dirname, '../example/rgbds/garden.gbc'));
+    await page.click('#freeze');
+    await page.locator('#moods button[data-m="92,52,46"]').press('Enter');
+    const dusk = await page.evaluate(() => window.desk.state().text);
+    const pending = async name => {
+      await page.setInputFiles('#rom', {name, mimeType: 'application/octet-stream', buffer: rom});
+      await page.waitForFunction(name => !document.getElementById('unsaved').hidden &&
+        document.getElementById('unsavedname').textContent === name, name);
+      assert(await page.evaluate(() => document.getElementById('unsaved').contains(document.activeElement)),
+        'keyboard focus missed the unsaved decision');
+    };
+    await pending('first.gbc');
+    await page.setInputFiles('#rom', {name: 'invalid.lamplit', mimeType: 'application/json', buffer: Buffer.from('{')});
+    await page.waitForFunction(() => document.getElementById('say').textContent.includes('invalid.lamplit'));
+    assert(await page.isHidden('#unsaved'), 'invalid selection left an old open decision visible');
+    assert(await page.evaluate(text => window.desk.state().dirty && window.desk.state().text === text, dusk),
+      'invalid selection discarded Dusk');
+
+    await pending('second.gbc');
+    await page.locator('details summary', {hasText: 'Other files'}).click();
+    const table = Buffer.alloc(68);
+    table.set([13, 25, 37, 1], 64);
+    await page.setInputFiles('#tablefile', {name: 'new.table', mimeType: 'application/octet-stream', buffer: table});
+    await page.waitForFunction(() => document.getElementById('say').textContent.includes('new.table'));
+    assert(await page.isHidden('#unsaved'), 'a successful table import left an old open decision visible');
+    assert(await page.evaluate(() => window.desk.state().table[128] === 13), 'the new table did not load');
+    await page.click('#undo');
+    assert(await page.evaluate(text => window.desk.state().dirty && window.desk.state().text === text, dusk),
+      'Undo failed to restore Dusk');
+    return 'invalid file and valid table both supersede a pending game';
+  },
+
+  async 'untouched games keep native switches and fixed overrides can be omitted'(page, assert) {
+    await page.locator('details summary', {hasText: 'Other files'}).click();
+    const download = async () => {
+      const [f] = await Promise.all([page.waitForEvent('download'), page.click('#savebundle')]);
+      return JSON.parse(fs.readFileSync(await f.path(), 'utf8'));
+    };
+    const initial = await download();
+    assert(!('table' in initial), 'a raw game acquired a permanent editor table');
+    await page.click('#moods button[data-m="92,52,46"]');
+    assert((await page.textContent('#bundleNote')).includes('overrides'), 'missing fixed table warning');
+    const fixed = await download();
+    assert(fixed.tableSize === 132 && fixed.rom === initial.rom, 'Dusk export lost table or game');
+    await page.check('#gameLight');
+    const gameOnly = await download();
+    assert(!('table' in gameOnly) && gameOnly.rom === initial.rom, 'Keep game lighting did not omit override');
+    assert(await page.evaluate(() => window.desk.state().dirty), 'game-only export cleared the open edits');
+    await page.uncheck('#gameLight');
+    await page.click('#undo');
+    assert(!('table' in await download()), 'Undo left a fixed table');
+    return 'raw, Dusk, opt-out and Undo preserve the intended override policy';
+  },
+
+  async 'v1 Garden handoffs preserve 68/132-byte tables and ROM-only bundles across Undo'(page, assert) {
+    const rom = fs.readFileSync(path.resolve(__dirname, '../example/rgbds/garden.gbc'));
+    const sha = data => crypto.createHash('sha256').update(data).digest('hex');
+    const base = {
+      format: 'lamplit-bundle', version: 1, name: '2026-garden', title: 'GARDEN', cgb: rom[0x143],
+      romSize: rom.length, romSha256: sha(rom), rom: rom.toString('base64'),
+    };
+    const state = () => page.evaluate(() => {
+      const s = window.desk.state();
+      return {table: [...s.table], dirty: s.dirty, text: s.text};
+    });
+    const open = async buffer => {
+      // Freeze first so a successful open is observable even when reloading the same file.
+      await page.click('#freeze');
+      await page.setInputFiles('#rom', {name: '2026-garden.lamplit', mimeType: 'application/json', buffer});
+      await page.waitForSelector('#stage:not(.frozen)', {timeout: 10000});
+      assert(await page.isHidden('#unsaved'), 'clean handoff raised the unsaved prompt');
+    };
+    const download = async selector => {
+      const [file] = await Promise.all([page.waitForEvent('download'), page.click(selector)]);
+      return fs.readFileSync(await file.path());
+    };
+
+    await page.locator('details summary', {hasText: 'Other files'}).click();
+    for (const size of [68, 132, 0]) {
+      const expected = {...base};
+      const raw = Buffer.alloc(size);
+      if (size) {
+        // Keep dormant second-set marks in the long file. A short file implicitly supplies zeroes.
+        if (size === 132) raw.fill(0x82, 0, 64);
+        raw[size - 68 + 9] = 0x60;
+        raw.set([17, 25, 41, 1], size - 4);
+        Object.assign(expected, {tableSize: size, tableSha256: sha(raw), table: raw.toString('base64')});
+      }
+      const checkBundle = bytes => {
+        const actual = JSON.parse(bytes.toString('utf8'));
+        for (const key of Object.keys(expected)) assert(actual[key] === expected[key], size + 'B handoff changed ' + key);
+        if (!size) for (const key of ['table', 'tableSha256', 'tableSize']) {
+          assert(!(key in actual), 'ROM-only handoff gained ' + key);
+        }
+      };
+
+      await open(Buffer.from(JSON.stringify(expected)));
+      const initial = await state();
+      assert(!initial.dirty, size + 'B import started dirty');
+      if (size) {
+        const expanded = Buffer.concat([Buffer.alloc(132 - size), raw]);
+        assert(Buffer.from(initial.table).equals(expanded), size + 'B in-memory table mismatch');
+        assert((await download('#savetable')).equals(raw), size + 'B binary download changed');
+      }
+      const saved = await download('#savebundle');
+      checkBundle(saved);
+      await open(saved);
+      assert(JSON.stringify(await state()) === JSON.stringify(initial), size + 'B re-import changed clean state');
+
+      await page.click('#moods button[data-m="92,52,46"]');
+      const dusk = await state();
+      assert(dusk.dirty && dusk.table.slice(128, 131).join() === '92,52,46', size + 'B Dusk did not apply');
+      await page.click('#undo');
+      assert(JSON.stringify(await state()) === JSON.stringify(initial), size + 'B Undo failed to restore clean state');
+      checkBundle(await download('#savebundle'));
+    }
+    return 'Garden v1 name, original bytes, ROM-only, re-import and Dusk Undo OK';
+  },
+
+  async 'export .lamplit bundle, re-import it, and reject tampered checksums'(page, assert) {
+    // Customize label and mood before exporting bundle
+    await page.fill('#label', 'garden_v2');
+    await page.click('#moods button[data-m="92,52,46"]');
+    const expectedTable = await page.evaluate(() => [...window.desk.state().table]);
+
+    await page.locator('details summary', { hasText: 'Other files' }).click();
+    const [download] = await Promise.all([
+      page.waitForEvent('download'),
+      page.click('#savebundle'),
+    ]);
+    assert(download.suggestedFilename() === 'garden_v2.lamplit', `unexpected filename: ${download.suggestedFilename()}`);
+    const bundlePath = await download.path();
+    const bundleRaw = fs.readFileSync(bundlePath, 'utf8');
+    const bundle = JSON.parse(bundleRaw);
+
+    // Verify exact v1 schema & SHA-256 digests
+    assert(bundle.format === 'lamplit-bundle', `bad format: ${bundle.format}`);
+    assert(bundle.version === 1, `bad version: ${bundle.version}`);
+    assert(bundle.name === 'garden_v2', `bad name: ${bundle.name}`);
+    assert(typeof bundle.title === 'string' && bundle.title.length > 0, 'missing ROM title');
+    assert(bundle.cgb === 0x80 || bundle.cgb === 0xc0, `unexpected CGB flag: ${bundle.cgb}`);
+    const romBuf = Buffer.from(bundle.rom, 'base64');
+    const tblBuf = Buffer.from(bundle.table, 'base64');
+    assert(romBuf.length === bundle.romSize && romBuf.length >= 0x8000, `bad romSize: ${bundle.romSize}`);
+    assert(tblBuf.length === 132 && bundle.tableSize === 132, `bad tableSize: ${bundle.tableSize}`);
+    const romSha = crypto.createHash('sha256').update(romBuf).digest('hex');
+    const tblSha = crypto.createHash('sha256').update(tblBuf).digest('hex');
+    assert(bundle.romSha256 === romSha, 'romSha256 mismatch');
+    assert(bundle.tableSha256 === tblSha, 'tableSha256 mismatch');
+    assert(JSON.stringify([...tblBuf]) === JSON.stringify(expectedTable), 'exported table bytes differ from active table');
+
+    // Tampered ROM checksum must be rejected without disturbing open game
+    const badRomBundle = { ...bundle, rom: Buffer.from(romBuf).toString('base64') };
+    const tamperedRom = Buffer.from(romBuf);
+    tamperedRom[0x150] ^= 0xff;
+    badRomBundle.rom = tamperedRom.toString('base64');
+    await page.setInputFiles('#rom', { name: 'bad-rom.lamplit', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(badRomBundle)) });
+    await page.waitForFunction(() => document.getElementById('say').textContent.includes('bad-rom.lamplit'), null, { timeout: 3000 });
+    assert((await page.textContent('#say')).includes('ROM checksum mismatch'), `wrong tampered ROM error: ${await page.textContent('#say')}`);
+
+    // Tampered table checksum must be rejected without disturbing open game
+    const tamperedTbl = Buffer.from(tblBuf);
+    tamperedTbl[128] ^= 0xff;
+    const badTblBundle = { ...bundle, table: tamperedTbl.toString('base64') };
+    await page.setInputFiles('#tablefile', { name: 'bad-tbl.lamplit', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(badTblBundle)) });
+    await page.waitForFunction(() => document.getElementById('say').textContent.includes('bad-tbl.lamplit'), null, { timeout: 3000 });
+    assert((await page.textContent('#say')).includes('table checksum mismatch'), `wrong tampered table error: ${await page.textContent('#say')}`);
+
+    // Malformed JSON / wrong format / wrong version rejected cleanly
+    for (const [name, content, want] of [
+      ['broken.lamplit', '{not json', 'JSON'],
+      ['wrongfmt.lamplit', JSON.stringify({ format: 'other', version: 1 }), 'unsupported'],
+      ['wrongver.lamplit', JSON.stringify({ format: 'lamplit-bundle', version: 99 }), 'unsupported'],
+    ]) {
+      await page.setInputFiles('#rom', { name, mimeType: 'application/json', buffer: Buffer.from(content) });
+      await page.waitForFunction(n => document.getElementById('say').textContent.includes(n), name, { timeout: 3000 });
+      assert((await page.textContent('#say')).includes(want), `unexpected error for ${name}: ${await page.textContent('#say')}`);
+    }
+
+    // Re-import the valid exported bundle cleanly (accepting unsaved prompt dropmarks)
+    await page.setInputFiles('#rom', { name: 'garden_v2.lamplit', mimeType: 'application/json', buffer: Buffer.from(bundleRaw) });
+    await page.waitForSelector('#unsaved:not([hidden])', { timeout: 3000 });
+    await page.click('#dropmarks');
+    await page.waitForFunction(() => document.getElementById('label').value === 'garden_v2' && !window.desk.state().dirty, null, { timeout: 5000 });
+    const reimported = await page.evaluate(() => ({
+      label: document.getElementById('label').value,
+      dirty: window.desk.state().dirty,
+      romSize: window.desk.state().romSize,
+      table: [...window.desk.state().table],
+    }));
+    assert(reimported.label === 'garden_v2', `label not restored: ${reimported.label}`);
+    assert(reimported.dirty === false, 're-imported bundle should start clean (dirty=false)');
+    assert(reimported.romSize === bundle.romSize, `romSize mismatch: ${reimported.romSize}`);
+    assert(JSON.stringify(reimported.table) === JSON.stringify(expectedTable), 're-imported table did not match exported bundle');
+
+    // Also test a bundle without optional table field
+    const { table, tableSize, tableSha256, ...rest } = bundle;
+    const romOnlyBundle = { ...rest, name: 'rom_only' };
+    await page.setInputFiles('#tablefile', { name: 'rom-only.lamplit', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(romOnlyBundle)) });
+    await page.waitForFunction(() => document.getElementById('label').value === 'rom_only', null, { timeout: 5000 });
+    assert((await page.evaluate(() => window.desk.state().romSize)) === bundle.romSize, 'rom-only bundle failed to load');
+    return 'export v1 + SHA-256 + tamper/malformed reject + round-trip re-import OK';
   },
 };
 
@@ -710,7 +1201,7 @@ const tests = {
   let failed = 0;
 
   for (const [name, fn] of Object.entries(tests)) {
-    const context = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+    const context = await browser.newContext({ viewport: { width: 1280, height: 800 }, reducedMotion: 'no-preference' });
     await context.route(/^https?:/, r => r.abort());
     const page = await context.newPage();
     const faults = [];
