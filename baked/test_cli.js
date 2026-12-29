@@ -387,7 +387,7 @@ try {
       const res = runNode(MAKE_JS, [flag]);
       assert.strictEqual(res.status, 0);
       assert.match(res.stdout, /Usage:/);
-      assert.match(res.stdout, /--time/);
+      assert.match(res.stdout, /--time.*PNGs or curves/);
       assert.match(res.stdout, /--lake/);
       assert.match(res.stdout, /--gbstudio/);
     }
@@ -437,6 +437,23 @@ try {
     }
   });
 
+  test('--lake is for PNG inputs and never overrides a JSON scene', () => {
+    const file = path.join(tmpRoot, 'water.json');
+    const out = path.join(tmpRoot, 'water-out');
+    const scene = { art: 'missing-water.png' };
+    const guidance = /--lake.*PNG.*"lake".*top level/;
+    fs.writeFileSync(file, JSON.stringify(scene));
+    assertCleanFail(runNode(MAKE_JS, [file, out, '--lake', '80,32']), guidance);
+    scene.curves = { frames: 2 };
+    scene.lake = { from: 88, lines: 16 };
+    fs.writeFileSync(file, JSON.stringify(scene));
+    assertCleanFail(runNode(MAKE_JS, ['--lake=80,32', file, out]), guidance);
+    // Valid input combinations reach the deliberately missing art.
+    assertCleanFail(runNode(MAKE_JS, [file, out]), /can't find .*missing-water\.png/);
+    assertCleanFail(runNode(MAKE_JS, [path.join(tmpRoot, scene.art), out, '--lake', '80,32']), /can't find .*missing-water\.png/);
+    assert.ok(!fs.existsSync(out));
+  });
+
   test('malformed scene.json files fail cleanly without TypeError', () => {
     const cases = [
       ['syntax.json', '{ "art": "art.png", }', /typing mistake/],
@@ -448,6 +465,8 @@ try {
       ['null-lamp.json', '{"art":"art.png","lamps":[null]}', /lamp 1.*object/],
       ['bad-spots.json', '{"art":"art.png","lamps":[{"color":"#ffaa00","spots":"bad"}]}', /needs "spots"/],
       ['null-spot.json', '{"art":"art.png","lamps":[{"color":"#ffaa00","spots":[null]}]}', /spots of lamp 1/],
+      ['infinite-power.json', '{"art":"art.png","lamps":[{"color":"#ffaa00","power":1e309,"spots":[{"x":0,"y":0}]}]}', /power.*lamp 1.*finite/],
+      ['infinite-spot.json', '{"art":"art.png","lamps":[{"color":"#ffaa00","spots":[{"x":0,"y":0,"power":1e309}]}]}', /spot.*power.*lamp 1.*finite/],
       ['bad-on.json', '{"art":"art.png","on":"yes"}', /"on".*true or false/],
       ['num-on.json', '{"art":"art.png","on":[1,0]}', /"on".*true or false/],
       ['null-lake.json', '{"art":"art.png","lake":null}', /"lake".*object/],
@@ -501,6 +520,9 @@ try {
     assert.strictEqual(fs.statSync(path.join(outDir, 'scene.tiles')).size, 6120);
     assert.strictEqual(fs.statSync(path.join(outDir, 'scene.looks')).size, Glow.steps(4) * 32 * 2);
     assert.strictEqual(fs.statSync(path.join(outDir, 'scene.walker')).size, 2 * 120);
+    const raw = fs.statSync(path.join(outDir, 'scene.tiles')).size + fs.statSync(path.join(outDir, 'scene.looks')).size;
+    assert.ok(res.stdout.includes(`${raw} bytes for .tiles + .looks, ${rom.length} bytes for the .gbc file`));
+    assert.doesNotMatch(res.stdout, /Potential savings/);
     const inc = fs.readFileSync(path.join(outDir, 'scene.inc'), 'utf8');
     assert.match(inc, /ASSERT GLOW_P == 4/);
 
@@ -546,6 +568,270 @@ try {
     assert.strictEqual(rom[0x3003], 8);
     assert.strictEqual(fs.statSync(path.join(outDir, 'frame1.tiles')).size, 6120);
     assert.strictEqual(fs.statSync(path.join(outDir, 'frame1.looks')).size, Glow.steps(4) * 32 * 2);
+  });
+
+  test('end-to-end curves + sunCast scene.json build (--time 4 --report-space) + lightcore emulator verification + check.js', () => {
+    const sceneDir = path.join(tmpRoot, 'curves-scene');
+    const outDir = path.join(tmpRoot, 'curves-out');
+    fs.mkdirSync(sceneDir, { recursive: true });
+    // Paint a sky/ground/house scene so sunset, window glow, and dappled sun shadows all read clearly.
+    const art = new Uint8Array(160 * 144 * 3);
+    for (let y = 0; y < 144; y++) for (let x = 0; x < 160; x++) {
+      const i = (y * 160 + x) * 3;
+      if (y < 72) { art[i] = 210; art[i + 1] = 215; art[i + 2] = 230; }
+      else { art[i] = 150; art[i + 1] = 160; art[i + 2] = 140; }
+      if (x >= 100 && x < 140 && y >= 42 && y < 74) { art[i] = 120; art[i + 1] = 95; art[i + 2] = 85; }
+      if (x >= 110 && x < 126 && y >= 50 && y < 64) { art[i] = 230; art[i + 1] = 225; art[i + 2] = 210; }
+    }
+    const groundMask = makeSolidRgb(255, 255, 255);
+    fs.writeFileSync(path.join(sceneDir, 'art.png'), Png.write(160, 144, art));
+    fs.writeFileSync(path.join(sceneDir, 'ground.png'), Png.write(160, 144, groundMask));
+    fs.writeFileSync(path.join(sceneDir, 'scene.json'), JSON.stringify({
+      name: 'SUNCURVE',
+      art: 'art.png',
+      haze: 0.02,
+      bake: { tries: 1, rounds: 10, touch: 2, seed: 42 },
+      curves: {
+        frames: 6,
+        ambient: [
+          { y: 0, keys: [[0, '#78a8ea'], [2, '#ff8b54'], [5, '#191b43']] },
+          { y: 72, keys: [[0, '#ffe6ce'], [2, '#fd9472'], [5, '#4c4a87']] },
+          { y: 143, keys: [[0, '#b5c8c8'], [2, '#73587c'], [5, '#242443']] },
+        ],
+        lamps: [
+          [[0, 1], [2, 0.75], [4, 0.1], [5, 0]],
+          [[0, 0], [2, 0.4], [5, 1]],
+        ],
+      },
+      lamps: [
+        {
+          name: 'sun',
+          color: '#ffe5ac',
+          power: 0.45,
+          sunCast: {
+            pattern: ['...#....', '..###...', '.##.##..', '###.#..#', '..##.##.', '..#.....'],
+            camera: { height: 1.8, focal: 96, repeat: 3.4, poses: 16 },
+            placement: { left: -0.4, span: 1.25, depth: 1.4, position: 0.65, skew: 0.175, rake: -0.044, penumbra: 0.05 },
+            horizon: 72,
+            samples: 2,
+            pose: 0,
+            poseStep: 2,
+            ground: 'ground.png',
+          },
+        },
+        {
+          name: 'window',
+          color: '#ffb04a',
+          power: 0.9,
+          spots: [{ x: 118, y: 57, r: 5 }],
+        },
+      ],
+    }));
+
+    const res = runNode(MAKE_JS, [path.join(sceneDir, 'scene.json'), outDir, '--time', '4', '--report-space']);
+    assert.strictEqual(res.status, 0, `make.js failed:\nstdout: ${res.stdout}\nstderr: ${res.stderr}`);
+    assert.match(res.stdout, /table-space:\s+\d+\s+raw bytes\s+->\s+\d+\s+stored bytes\s+\(\d+\s+saved,\s+[\d.]+%\)/);
+    assert.match(res.stdout, /6 looks/);
+    assert.ok(res.stdout.includes('Potential savings for .tiles and .looks only. ROM bytes and player stay unchanged.'));
+    assert.match(res.stdout, /ROM bytes and player stay unchanged/);
+
+    const romPath = path.join(outDir, 'scene.gbc');
+    const rom = fs.readFileSync(romPath);
+    const plainDir = path.join(tmpRoot, 'curves-without-report');
+    const plain = runNode(MAKE_JS, [path.join(sceneDir, 'scene.json'), plainDir, '--time', '4']);
+    assert.strictEqual(plain.status, 0, plain.stderr);
+    assert.doesNotMatch(plain.stdout, /table-space:/);
+    assert.ok(rom.equals(fs.readFileSync(path.join(plainDir, 'scene.gbc'))), '--report-space changed ROM bytes');
+
+    assert.ok(rom.length >= 0x8000 && (rom.length & (rom.length - 1)) === 0);
+    assert.strictEqual(rom[0x3000], 0, 'curves ROM should use slideshow/animation player mode');
+    assert.strictEqual(rom[0x3001], 6, 'curves ROM should contain 6 animated frames');
+    assert.strictEqual(rom[0x3003], 4, 'curves ROM should advance every 4 refreshes');
+    assert.strictEqual(fs.existsSync(path.join(outDir, 'scene.walker')), false);
+    assert.strictEqual(fs.statSync(path.join(outDir, 'scene.tiles')).size, 6120);
+    assert.strictEqual(fs.statSync(path.join(outDir, 'scene.looks')).size, Glow.steps(2) * 32 * 6);
+    const raw = fs.statSync(path.join(outDir, 'scene.tiles')).size + fs.statSync(path.join(outDir, 'scene.looks')).size;
+    assert.ok(res.stdout.includes(`${raw} bytes for .tiles + .looks, ${rom.length} bytes for the .gbc file`));
+    assert.ok(res.stdout.includes(`table-space: ${raw} raw bytes`));
+
+    const preview = Png.read(fs.readFileSync(path.join(outDir, 'preview.png')));
+    assert.strictEqual(preview.height, 292);
+    assert.strictEqual(preview.width, 4 * 164);
+
+    // Boot the generated scene.gbc in emulator/core/lightcore.js and verify non-blank, distinct animated frames.
+    const corePath = path.join(BAKED_DIR, '../emulator/core/lightcore.js');
+    const emuScript = `
+      const fs = require('fs');
+      const create = require(${JSON.stringify(corePath)});
+      (async () => {
+        const core = await create();
+        const gb = core({ light: false });
+        const rom = fs.readFileSync(${JSON.stringify(romPath)});
+        try {
+          gb.load(new Uint8Array(rom), 1);
+          const hashes = new Set();
+          let nonBlank = 0;
+          const samples = [];
+          for (let f = 0; f < 90; f++) {
+            gb.frame();
+            if (f >= 30 && (f - 30) % 4 === 0) {
+              const px = gb.lit();
+              let sum = 0, nz = 0;
+              const sig = [];
+              for (let i = 0; i < px.length; i += 4) {
+                const l = px[i] + px[i + 1] + px[i + 2];
+                sum += l;
+                if (l > 0) nz++;
+                if ((i / 4) % 97 === 0) sig.push(px[i], px[i + 1], px[i + 2]);
+              }
+              if (nz > 1000 && sum > 0) nonBlank++;
+              hashes.add(sig.join(','));
+              samples.push(sum);
+            }
+          }
+          console.log(JSON.stringify({ nonBlank, distinct: hashes.size, samples }));
+        } finally {
+          gb.free();
+        }
+      })().catch(e => { console.error(e); process.exit(1); });
+    `;
+    const emu = spawnSync(process.execPath, ['-e', emuScript], { encoding: 'utf8' });
+    assert.strictEqual(emu.status, 0, `emulator failed:\nstdout: ${emu.stdout}\nstderr: ${emu.stderr}`);
+    const stats = JSON.parse(emu.stdout.trim());
+    assert.ok(stats.nonBlank >= 6, `expected non-blank animated frames, got ${JSON.stringify(stats)}`);
+    assert.ok(stats.distinct >= 4, `expected visually distinct frames across curves, got ${JSON.stringify(stats)}`);
+
+    const chk = runNode(CHECK_JS, [outDir, '90', '0:1:A']);
+    assert.strictEqual(chk.status, 0, `check.js failed:\nstdout: ${chk.stdout}\nstderr: ${chk.stderr}`);
+    assert.match(chk.stdout, /No wrong picture\./);
+  });
+
+  test('per-lamp curve shorthand + --half --gbdk --gbstudio + --table-space alias', () => {
+    const sceneDir = path.join(tmpRoot, 'lamp-curve-scene');
+    const outDir = path.join(tmpRoot, 'lamp-curve-out');
+    fs.mkdirSync(sceneDir, { recursive: true });
+    fs.writeFileSync(path.join(sceneDir, 'art.png'), Png.write(160, 144, makeSolidRgb(90, 100, 120)));
+    fs.writeFileSync(path.join(sceneDir, 'scene.json'), JSON.stringify({
+      name: 'LAMPCRV',
+      art: 'art.png',
+      ambient: '#303450',
+      bake: { tries: 1, rounds: 8, touch: 2 },
+      lamps: [
+        { name: 'warm', color: '#ffa440', power: 0.8, spots: [{ x: 80, y: 60, r: 4 }], curve: [[0, 0], [3, 1]] },
+      ],
+    }));
+
+    const res = runNode(MAKE_JS, [path.join(sceneDir, 'scene.json'), outDir, '--half', '--gbdk', '--gbstudio', '--table-space']);
+    assert.strictEqual(res.status, 0, `make.js failed:\nstdout: ${res.stdout}\nstderr: ${res.stderr}`);
+    assert.match(res.stdout, /table-space:/);
+    const rom = fs.readFileSync(path.join(outDir, 'scene.gbc'));
+    assert.strictEqual(rom[0x3000], 0);
+    assert.strictEqual(rom[0x3001], 4);
+    assert.ok(fs.existsSync(path.join(outDir, 'scene.h')));
+    const eventJs = fs.readFileSync(path.join(outDir, 'plugins/lamplit_lampcrv/events/event_lamplit_lampcrv.js'), 'utf8');
+    assert.match(eventJs, /Picture \(0 to 3\)/);
+  });
+
+  const validSun = {
+    pattern: ['...#', '..#.', '....'],
+    camera: { height: 1.8, focal: 96, repeat: 3.4, poses: 8 },
+    placement: { left: -0.4, span: 1.25, depth: 1.4, position: 0.65 },
+    horizon: 72,
+  };
+
+  test('interactive sunCast uses a switch spot, accepts Maker metadata and rejects positive --time', () => {
+    const file = path.join(tmpRoot, 'switch.json'), out = path.join(tmpRoot, 'switch-out');
+    const lamp = { color: '#ffe5ac', sunCast: validSun, spots: [{ x: 45, y: 65, bulb: false }] };
+    const scene = {
+      art: 'switch.png', lamps: [lamp], levels: [0, 1], on: [true],
+      maker: { dark: 60, sky: [{ y: 0, color: '#6070a0' }] }, credit: 'example',
+      bake: { tries: 1, rounds: 8, touch: 2, seed: 431 },
+    };
+    fs.writeFileSync(file, JSON.stringify(scene));
+    for (const opts of [['--time', '6'], ['--time=6']]) {
+      assertCleanFail(runNode(MAKE_JS, [file, out, ...opts]), /--time.*interactive.*curves/);
+      assert.ok(!fs.existsSync(out));
+    }
+    fs.writeFileSync(path.join(tmpRoot, scene.art), Png.write(160, 144, makeSolidRgb(90, 100, 120)));
+    const res = runNode(MAKE_JS, [file, out, '--time=0']);
+    assert.strictEqual(res.status, 0, res.stderr);
+    assert.strictEqual(res.stderr, '');
+    assert.ok(fs.existsSync(path.join(out, 'switch.walker')));
+  });
+
+  test('likely spelling mistakes warn with paths and suggestions, extra metadata stays valid', () => {
+    const file = path.join(tmpRoot, 'spell.json'), out = path.join(tmpRoot, 'spell-out');
+    fs.writeFileSync(path.join(tmpRoot, 'spell.png'), Png.write(160, 144, makeSolidRgb(90, 100, 120)));
+    fs.writeFileSync(file, JSON.stringify({
+      art: 'spell.png', curvs: {}, curves: { frames: 2, lmaps: [], ambinet: [] },
+      lamps: [{ color: '#ffe5ac', sunCast: { ...validSun, posestep: 1 }, editorNotes: 'example' }],
+      bake: { tries: 1, rounds: 8, touch: 2, seed: 431, evrey: 4, roundss: 10 },
+    }));
+    const res = runNode(MAKE_JS, [file, out, '--time', '6']);
+    assert.strictEqual(res.status, 0, res.stderr);
+    assert.strictEqual(fs.statSync(path.join(out, 'spell.looks')).size, Glow.steps(2) * 32 * 2);
+    const expected = { curvs: 'curves', 'curves.lmaps': 'curves.lamps', 'curves.ambinet': 'curves.ambient',
+      'bake.evrey': 'bake.every', 'bake.roundss': 'bake.rounds', 'sunCast.posestep': 'sunCast.poseStep' };
+    const warnings = res.stderr.trim().split('\n');
+    assert.strictEqual(warnings.length, Object.keys(expected).length, res.stderr);
+    for (const [key, fix] of Object.entries(expected)) {
+      assert.ok(warnings.some(w => w.includes(`ignores "${key}". Did you mean "${fix}"?`)), res.stderr);
+    }
+  });
+
+  test('curves and sunCast validation rejects bad inputs cleanly', () => {
+    const spot = { x: 10, y: 10, r: 2 };
+    const lamp = { color: '#ffaa00', spots: [spot] };
+    const movingSun = { color: '#ffe5ac', sunCast: { ...validSun, poseStep: 1 } };
+    const field = Array(160 * 144).fill(0);
+    const cases = [
+      ['short-field.json', { art: 'art.png', curves: { frames: 2 }, lamps: [{ ...lamp, field: [0] }, movingSun] }, /field.*lamp 1.*23040/],
+      ['negative-field.json', { art: 'art.png', lamps: [{ ...lamp, field: [...field.slice(1), -1] }] }, /field.*lamp 1.*non-negative/],
+      ['bad-field.json', { art: 'art.png', lamps: [{ ...lamp, field: [null, ...field.slice(1)] }] }, /field.*lamp 1.*finite/],
+      ['negative-power.json', { art: 'art.png', lamps: [{ ...lamp, power: -1 }] }, /power.*lamp 1.*non-negative/],
+      ['negative-spot.json', { art: 'art.png', curves: { frames: 2 }, lamps: [{ ...lamp, spots: [{ ...spot, power: -1 }] }] }, /spot.*power.*lamp 1.*non-negative/],
+      // Reaching the missing art proves zero and boosts pass validation, without a full bake.
+      ['valid-boost.json', { art: 'absent-boost.png', lamps: [{ ...lamp, field: [2, ...field.slice(1)], power: 1.5, spots: [{ ...spot, power: 2 }] }, { ...lamp, power: 0, spots: [{ ...spot, power: 0 }] }] }, /can't find .*absent-boost\.png/],
+      ['curves-not-obj.json', { art: 'art.png', curves: 'bad', lamps: [] }, /"curves".*object/],
+      ['curves-frames-low.json', { art: 'art.png', curves: { frames: 1 }, lamps: [] }, /"curves\.frames".*2 to 85/],
+      ['curves-frames-high.json', { art: 'art.png', curves: { frames: 86 }, lamps: [] }, /"curves\.frames".*2 to 85/],
+      ['curves-frames-float.json', { art: 'art.png', curves: { frames: 4.5 }, lamps: [] }, /"curves\.frames".*2 to 85/],
+      ['curves-amb-bad-y.json', { art: 'art.png', curves: { frames: 4, ambient: [{ y: 50, keys: [[0, '#000000']] }, { y: 50, keys: [[0, '#111111']] }] }, lamps: [] }, /curves\.ambient\[1\]\.y/],
+      ['curves-amb-bad-color.json', { art: 'art.png', curves: { frames: 4, ambient: [{ y: 0, keys: [[0, 'red']] }] }, lamps: [] }, /#ff916a/],
+      ['curves-amb-bad-time.json', { art: 'art.png', curves: { frames: 4, ambient: [{ y: 0, keys: [[2, '#000000'], [1, '#ffffff']] }] }, lamps: [] }, /strictly increase/],
+      ['curves-conflict.json', { art: 'art.png', curves: { frames: 4, lamps: [[[0, 0], [3, 1]]] }, lamps: [{ color: '#ffaa00', spots: [{ x: 10, y: 10 }], curve: [[0, 0], [3, 1]] }] }, /not both/],
+      ['curves-lamp-count.json', { art: 'art.png', curves: { frames: 4, lamps: [[[0, 0], [3, 1]]] }, lamps: [] }, /one track per lamp/],
+      ['curves-level-range.json', { art: 'art.png', curves: { frames: 4, lamps: [[[0, 0], [3, 1.5]]] }, lamps: [{ color: '#ffaa00', spots: [{ x: 10, y: 10 }] }] }, /0 to 1/],
+      ['lamp-curve-too-short.json', { art: 'art.png', lamps: [{ color: '#ffaa00', spots: [{ x: 10, y: 10 }], curve: [[0, 0.5]] }] }, /2 to 85/],
+      ['sun-bad-pattern.json', { art: 'art.png', lamps: [{ color: '#ffe5ac', sunCast: { ...validSun, pattern: ['.#x'] } }] }, /rectangular grid/],
+      ['sun-jagged-pattern.json', { art: 'art.png', lamps: [{ color: '#ffe5ac', sunCast: { ...validSun, pattern: ['.#', '...'] } }] }, /rectangular grid/],
+      ['sun-bad-poses.json', { art: 'art.png', lamps: [{ color: '#ffe5ac', sunCast: { ...validSun, camera: { ...validSun.camera, poses: 1.5 } } }] }, /poses.*whole number/],
+      ['sun-bad-depth.json', { art: 'art.png', lamps: [{ color: '#ffe5ac', sunCast: { ...validSun, placement: { ...validSun.placement, depth: 3.3 } } }] }, /blend crosses period/],
+      ['sun-bad-penumbra.json', { art: 'art.png', lamps: [{ color: '#ffe5ac', sunCast: { ...validSun, placement: { ...validSun.placement, penumbra: -0.1 } } }] }, /penumbra.*non-negative/],
+      ['sun-bad-horizon.json', { art: 'art.png', lamps: [{ color: '#ffe5ac', sunCast: { ...validSun, horizon: 145 } }] }, /horizon.*0 to 144/],
+      ['sun-bad-samples.json', { art: 'art.png', lamps: [{ color: '#ffe5ac', sunCast: { ...validSun, samples: 17 } }] }, /samples.*1 to 16/],
+      ['sun-no-frames.json', { art: 'art.png', lamps: [{ color: '#ffe5ac', sunCast: { ...validSun, poseStep: 1 } }] }, /sunCast\.poseStep.*lamp 1.*curves\.frames.*per-lamp "curve"/],
+      ['sun-no-spot.json', { art: 'absent.png', lamps: [{ color: '#ffe5ac', sunCast: validSun }] }, /sunCast lamp 1.*spots.*curves/],
+      ['sun-empty.json', { art: 'absent.png', lamps: [lamp, { color: '#ffe5ac', sunCast: validSun, spots: [] }] }, /sunCast lamp 2.*spots.*curves/],
+      // Both valid cases should pass scene validation and reach the missing art.
+      ['sun-still.json', { art: 'missing-sun.png', lamps: [{ color: '#ffe5ac', spots: [spot], sunCast: { ...validSun, poseStep: 0 } }] }, /can't find .*missing-sun\.png/],
+      ['sun-inferred.json', { art: 'missing-sun.png', lamps: [{ color: '#ffe5ac', sunCast: { ...validSun, poseStep: -1 }, curve: [[0, 0], [2, 1]] }] }, /can't find .*missing-sun\.png/],
+    ];
+    for (const [fname, obj, pattern] of cases) {
+      const p = path.join(tmpRoot, fname);
+      fs.writeFileSync(p, JSON.stringify(obj));
+      assertCleanFail(runNode(MAKE_JS, [p]), pattern);
+    }
+    // Both placements reach the missing art. Only the misplaced mask should warn.
+    for (const misplaced of [true, false]) {
+      const lamp = { color: '#ffe5ac', spots: [spot], sunCast: { ...validSun } };
+      (misplaced ? lamp : lamp.sunCast).ground = 'mask.png';
+      const p = path.join(tmpRoot, 'sun-mask.json');
+      fs.writeFileSync(p, JSON.stringify({ art: 'missing-mask-art.png', ground: 128, lamps: [lamp] }));
+      const res = runNode(MAKE_JS, [p]);
+      assertCleanFail(res, /can't find .*missing-mask-art\.png/);
+      assert.strictEqual(/Warning: lamp 1 .*"ground" inside "sunCast"/.test(res.stderr), misplaced);
+    }
   });
 
   console.log('check.js:');

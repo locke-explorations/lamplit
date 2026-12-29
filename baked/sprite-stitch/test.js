@@ -124,6 +124,16 @@ const invalid = [
   {poses: [{...pose, detail: Array(7).fill(detail[0])}]}
 ];
 for (const patch of invalid) assert.throws(() => stitch({...input, ...patch}));
+for (const bad of [null, undefined, [], 'bad']) {
+  assert.throws(() => stitch(bad), err => err instanceof TypeError && /expected stitch options object/.test(err.message));
+}
+for (const badPoses of [[null], [[]], [, pose]]) {
+  assert.throws(() => stitch({...input, poses: badPoses}), err => err instanceof TypeError && /expected a pose object/.test(err.message));
+}
+for (const badCells of [[null], [[]], [, body[0]]]) {
+  assert.throws(() => stitch({...input, poses: [{...pose, body: badCells}]}), err => err instanceof TypeError && /expected a sprite cell object/.test(err.message));
+  assert.throws(() => stitch({...input, poses: [{...pose, detail: badCells, retire: [0]}]}), err => err instanceof TypeError && /expected a sprite cell object/.test(err.message));
+}
 const blank = stitch({...input, poses: [{body, detail: [cell(0, 0, [])], retire: [0]}]});
 assert.deepEqual(blank.looks, looks);
 console.log({accepts, refusals, restored, invalid: invalid.length});

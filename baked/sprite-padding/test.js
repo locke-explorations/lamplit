@@ -104,6 +104,13 @@ assert.equal(select([first, second]).paint[160 * 30 + 14], 9);
 assert.throws(() => compare([first, second], [second, first]), /changed/);
 assert.throws(() => compare([first], [{...first, y: 31}]), /changed/);
 assert.throws(() => compare([{...first, x: -8}], [{...first, x: -8, data: blank}]), /slot/);
+// Regression: a blank pair shifted by |dy| > 15 throws the OAM slot error, not move()'s RangeError.
+for (const dy of [16, -16]) {
+  assert.throws(
+    () => compare([{x: 8, y: 30, data: blank}], [{x: 8, y: 30 + dy, data: blank}]),
+    err => !(err instanceof RangeError) && err.message === 'drawing or order changed at OAM slot 0'
+  );
+}
 assert.throws(() => move(bar, 16), /shift/);
 assert.throws(() => move(new Uint8Array(31), 0), /32/);
 assert.throws(() => select(Array(41).fill(first)), /40/);

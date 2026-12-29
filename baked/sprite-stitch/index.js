@@ -52,7 +52,13 @@ function slot(i) {
   if (!Number.isInteger(i) || i < 1 || i > 31 || !(i & 3)) throw new RangeError('expected an opaque OBJ slot');
 }
 
-function stitch({from, to, looks, poses, otherTargets}) {
+function isPlainObject(value) {
+  return value !== null && typeof value === 'object' && !Array.isArray(value);
+}
+
+function stitch(options) {
+  if (!isPlainObject(options)) throw new TypeError('expected stitch options object');
+  const {from, to, looks, poses, otherTargets} = options;
   slot(from);
   slot(to);
   if ((from >> 2) === (to >> 2)) throw new Error('use two different OBJ palettes');
@@ -74,7 +80,9 @@ function stitch({from, to, looks, poses, otherTargets}) {
   }
 
   const results = [];
-  for (const {body, detail, retire} of poses) {
+  for (const [pIndex, pose] of poses.entries()) {
+    if (!isPlainObject(pose)) throw new TypeError('expected a pose object at index ' + pIndex);
+    const {body, detail, retire} = pose;
     if (![body, detail, retire].every(Array.isArray) || !body.length || !detail.length ||
         body.length + detail.length > 40 || detail.length > 6 || !retire.length) {
       throw new RangeError('supply body, one to six detail pairs and slots to retire');
@@ -87,6 +95,7 @@ function stitch({from, to, looks, poses, otherTargets}) {
     const occupied = new Set(), accents = [], base = [], available = [];
     let right = -Infinity;
     function sample(cell, isBody) {
+      if (!isPlainObject(cell)) throw new TypeError('expected a sprite cell object');
       const {x, y, data} = cell;
       if (![x, y].every(v => Number.isInteger(v) && Math.abs(v) <= 512)) throw new RangeError('actor coordinate');
       if (cell.xflip || cell.yflip) throw new Error('resolve flips before stitching');

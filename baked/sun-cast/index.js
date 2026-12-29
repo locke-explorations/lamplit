@@ -4,6 +4,10 @@
 
 const { W, H } = require('../glow.js');
 
+function isPlainObject(value) {
+  return value !== null && typeof value === 'object' && !Array.isArray(value);
+}
+
 // Rows increase away from the camera. A # blocks light at a cell centre.
 // The half-cell margins fade to air, including on the far side of a repeat.
 function sunCast(rows, camera, placement) {
@@ -11,6 +15,9 @@ function sunCast(rows, camera, placement) {
   if (!Array.isArray(rows) || !h || !w || Array.from(rows).some(row =>
     typeof row !== 'string' || row.length !== w || /[^.#]/.test(row))) {
     throw new TypeError('expected a rectangular drawing of # and .');
+  }
+  if (!isPlainObject(camera) || !isPlainObject(placement)) {
+    throw new TypeError('expected camera and placement objects');
   }
   const mask = rows.slice();
   const { focal, height, repeat, poses } = camera;
@@ -28,7 +35,11 @@ function sunCast(rows, camera, placement) {
   function plane(x, z) {
     // Wrap where both adjacent copies are transparent, even for negative z.
     let v = z + (x - left) * skew - position;
-    v -= repeat * Math.floor((v + depth / 2 + depth / (2 * h)) / repeat);
+    const periods = (v + depth / 2 + depth / (2 * h)) / repeat;
+    if (!Number.isFinite(periods) || Math.abs(periods) > 2 ** 32) {
+      throw new RangeError('projection overflow');
+    }
+    v -= repeat * Math.floor(periods);
     const u = (x - left - v * rake) * w / span - 0.5;
     const t = (v / depth + 0.5) * h - 0.5;
     if (!Number.isFinite(u) || !Number.isFinite(t)) throw new RangeError('projection overflow');
@@ -51,7 +62,9 @@ function sunCast(rows, camera, placement) {
   }
 
   // Integrate over a screen pixel. Return incident light for Scene.light.
-  function field(pose, { horizon, centre = W / 2, samples = 2, ground } = {}) {
+  function field(pose, options = {}) {
+    if (!isPlainObject(options)) throw new TypeError('expected field options object');
+    const { horizon, centre = W / 2, samples = 2, ground } = options;
     if (!Number.isFinite(pose) || !Number.isFinite(centre) || !Number.isInteger(horizon)
         || horizon < 0 || horizon > H || !Number.isInteger(samples) || samples < 1 || samples > 16) {
       throw new RangeError('invalid field geometry');
