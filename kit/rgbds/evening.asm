@@ -17,6 +17,8 @@
 ; Call EveningFrame in every picture. In a picture without it, the last band's light covers the whole screen.
 ; Call EveningHour and EveningFrame both from your main loop, or both from your VBlank handler.
 ; On a console without the light part, EveningStart returns z and the rest does nothing.
+; hEveningOn holds leftovers when the console is switched on. Call EveningStart before the first EveningFrame,
+; EveningHour or EveningLine, or clear hEveningOn yourself while your game starts.
 INCLUDE "light.inc"
 
 DEF EVENING_LYC  EQU $FF45

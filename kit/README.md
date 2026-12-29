@@ -12,10 +12,13 @@ one real Chromatic, with a small game built into the chip. It hasn't run there w
 | In this folder | What it does |
 |---|---|
 | `editor.html` | [open it in your browser](https://locke-explorations.github.io/lamplit/kit/editor.html): play your game, click a lamp, save the light. Works offline |
+| `lamplit.js` | the [command-line tool](#command-line-tool-lamplitjs): start a project, check a game, convert light tables, make pictures and pack a game with its light into one file |
+| `presets/` | six [ready-made light tables](presets/README.md) to start from: torches, a moonlit garden, fireworks, a neon street, a sunset and candles |
 | `gbdk/` | `light.c` and `light.h`, for games in C with GBDK. Tested with 4.4.0 and 4.5.0 |
-| `rgbds/` | `light.asm` and `light.inc`, for games in assembly with RGBDS. Tested with 1.0.1. Optional [binary tables](TABLE.md#using-a-binary-table-in-rgbds) use `light_table.inc` |
+| `rgbds/` | `light.asm` and `light.inc`, for games in assembly with RGBDS. Tested with 1.0.1 and 1.0.4. Optional [binary tables](TABLE.md#using-a-binary-table-in-rgbds) use `light_table.inc` |
 | `example/` | a small garden, written for both: run `make GBDK_HOME=/path/to/gbdk` in `example/gbdk/`, or `make RGBDS=/path/to/rgbds/` in `example/rgbds/` |
 | `test_evening.js` | builds the garden with [an evening](#an-evening-that-passes) in it and checks it in the emulator. You don't need it |
+| `test_only_this.js` | lights one of two matching objects in the editor, builds the game and compares it with the preview. You don't need it |
 | `editor/` | the source of `editor.html`. You don't need it |
 
 Your game has to be marked as a Game Boy Color game: `-Wm-yC` for GBDK's `lcc`, `-C` for `rgbfix`.
@@ -198,6 +201,59 @@ and `$FF79` gives the format, `$01`. Other consoles give `$FF`.
 | `$C0`-`$C2` | 3 | light everywhere: red, green, blue |
 | `$C3` | 1 | bit 0: light on. Bit 1: use the second set |
 
-A mark is glow * 16 + block. `$0F` is plain. The editor saves these 132 bytes in a `.table` file.
-The [short form](TABLE.md#using-a-binary-table-in-rgbds) leaves out the first 64 bytes.
+A mark is glow * 16 + block. `$0F` is plain. The editor saves 132 bytes after editing.
+An untouched imported table retains its length. The [short form](TABLE.md#using-a-binary-table-in-rgbds)
+leaves out the first 64 bytes, which are implicitly zero.
 `LightSet` and `light_set` take the 132 bytes, `LightSetOne` and `light_set_one` the 68.
+
+## Command-line tool (`lamplit.js`)
+
+`kit/lamplit.js` is a zero-dependency Node.js CLI (MIT-licensed) for working with live-light ROMs, light tables, PNG previews, `.lamplit` bundles, and starter projects. It uses `emulator/core/lightcore.js` and `baked/png.js` from this repository.
+
+| Command | What it does |
+|---|---|
+| `node kit/lamplit.js inspect <game.gbc> [--frames N] [--json]` | Parses the cartridge header (warns if not CGB-compatible with `-C` / `-Wm-yC`, bad checksums, or size mismatch), scans for `$FF78`/`$FF79` register hints, and runs `N` frames (default 60) to report live lighting state |
+| `node kit/lamplit.js table <file> [--to table\|short\|gbdk\|rgbds\|json] [--name my_light] [-o out]` | Reads 132-byte full or 68-byte short `.table`, JSON, GBDK `.h`, or RGBDS `.inc`; validates every mark and control byte; summarizes or converts between formats (short 68-byte export is allowed only when the second set is unused) |
+| `node kit/lamplit.js table diff <a.table> <b.table> [--json]` | Lists every mark, ambient RGB, and control byte difference between two tables |
+| `node kit/lamplit.js preview <game.gbc> [--table file.table] [--frames N] [--keys "from:to:KEY,..."] [--mode lit\|plain\|split] [--split X] -o out.png` | Shows the game at the requested frame, or a settled preview for an enabled external table. A disabled table leaves the underlying colors visible. Writes a 160×144 PNG (`lit`, `plain`, or side-by-side `split` with a divider line) |
+| `node kit/lamplit.js bundle <game.gbc> [file.table] -o out.lamplit [--name my_game]` | Packs a `.gbc` ROM and optional normalized 132-byte `.table` into a versioned `.lamplit` v1 JSON bundle (`format: "lamplit-bundle"`, `version: 1`, `name`, `title`, `cgb`, `romSize`, `romSha256`, base64 `rom`, optional `tableSize`, `tableSha256`, base64 `table`) |
+| `node kit/lamplit.js bundle verify <file.lamplit> [--json]` | Validates magic, version, safe name (no path traversal), base64, sizes, SHA-256 digests, CGB header match, and table bytes |
+| `node kit/lamplit.js bundle unpack <file.lamplit> -o <dir>` | Safely verifies and extracts `<name>.gbc` and optional `<name>.table` with atomic writes |
+| `node kit/lamplit.js init <dir> [--kit gbdk\|rgbds] [--name my_game]` | Scaffolds a starter project (refusing to overwrite an existing folder) with `light.{c,h}` or `light.asm`, `light.inc` and `light_table.inc`, minimal `main.c`/`main.asm`, `<name>_light.{h,inc}`, and a `Makefile` with `inspect`, `preview`, and `bundle` targets |
+
+Run the CLI test suite with `node kit/test_lamplit.js`.
+
+### Start with a scene from Maker
+
+A baked `.gbc` already contains the colors for each lighting state. To change the lamps or animation, edit your source scene and bake it again. Keep the source files and artwork. A bundle contains the whole ROM and optionally a live-light table. It does not include the Maker project. Share it only if you can distribute the game and its assets under their licenses.
+
+From the project root, replace `out/scene.gbc` with your exported file’s path. These commands keep the original ROM and add no external table.
+
+```sh
+node kit/lamplit.js bundle out/scene.gbc --name dusk -o dusk.lamplit
+node kit/lamplit.js bundle verify dusk.lamplit --json
+```
+
+Expect `"valid": true` and `"hasTable": false`. Verification checks the file format and contents. Check playback separately. In a local `play.html` with bundle support, choose **Open a game** and select `dusk.lamplit` alone. If your player only accepts games, open the original `.gbc` instead. The two views in **Compare** can look identical because the game already draws its baked lighting.
+
+The editor opens an unchanged game as it runs. Add a mood to preview live lighting over its baked colors. Choose **Without the light** to see the underlying picture.
+
+### Move a game between the editor, player and CLI
+
+1. Open `kit/editor.html`. Choose **Open the garden example** or **Open game or marks** and select a finished Game Boy Color ROM.
+2. Choose **Freeze the picture** if the game is running. Pick **Dusk**, select a lamp and choose **Gives light**. Select a wall and choose **Blocks light**. Try **Split**. **Undo** reverses an edit. **Pin moment** stores a local game state.
+3. Name the scene `garden_dusk`. Under **Other files**, choose **Save .lamplit bundle** to include the whole game. **Save a .table file** exports lighting only. Share a bundle only if you can share the game.
+4. In `play.html`, choose **Open a game** and select `garden_dusk.lamplit` by itself. Press **Play** if prompted. Choose **Compare**. Open the same file with **Open game or marks** in the editor to keep editing.
+5. From the project root, run `node kit/lamplit.js bundle verify path/to/garden_dusk.lamplit --json`, replacing the example path with the downloaded file’s path. Use `bundle unpack` for a copy of the original ROM and any external table.
+
+A bundle leaves the ROM unchanged. Undoing every edit returns to the lighting you opened. An external table imported with a bundle stays attached and can override the game’s live-light switches and fades. When a table is present, select **Keep the game’s own lighting and leave out my table** to export just the game without losing the open edits. **Only this area** and similar selections need the editor’s `LIGHT_SECOND` lines in your game source. Rebuild the game before bundling to keep those changes. Pinned moments and Undo stay in the editor. Save or copy the generated C or RGBDS table to clear the unsaved warning. The player’s unlit view runs a separate ordinary console. The editor and CLI use the colors before lighting on the same frame. For an enabled external table the editor and CLI show a settled still. The player carries light forward between frames, so moving lights and shadows can look different. With no external table or edits, the preview uses the frame the game displayed. The CLI PNG has a white divider in Split mode. Compare outside that column.
+
+#### Files these tools can exchange
+
+- Use a finished game from 32 KiB through 8 MiB with a valid header. Keep the entire bundle at or below 16 MiB. These limits describe the software format. Browser bundle support requires Web Crypto.
+- The v1 fields in the command table are required except for the three table fields. Include all three or omit them together. Optional `meta` is a JSON object. Use canonical base64, byte lengths, and lowercase hexadecimal SHA-256 of the original bytes. The CGB flag must match the ROM.
+- Use letters, digits, underscores, dots and hyphens in a bundle name. Start with a letter, digit or underscore. Avoid consecutive dots. The editor converts names into C and RGBDS identifiers separately.
+- Higher bits of the control byte are reserved. The CLI expands short tables before packing them. Editing a mark or mood on a disabled imported table turns the light on. Activating the second set starts other palettes with their visible marks.
+- A starter’s game sources travel with it. After moving the folder, set `LAMPLIT_CLI` to the checkout’s `kit/lamplit.js` for Make’s inspect, preview and bundle targets. Use `LCC` or `GBDK_HOME` for GBDK. The optional `RGBDS` directory prefix includes a trailing slash. Use a C identifier such as `garden_dusk` with `init --name`. The generated `README.md` lists the commands and output paths.
+- New starters reserve `generated/preview.png` and `generated/<name>.lamplit` for `make preview` and `make bundle`. Each command replaces its output. Keep edited bundles and artwork outside `generated/`. The bundle includes the ROM with its embedded lighting. To include an external table, pass it to the CLI and choose a separate output path.
+- `make clean` removes those two generated outputs, the project ROM and any starter RGBDS objects. Earlier Makefiles still use the project root for previews and bundles. Check their output paths before rebuilding or cleaning.
