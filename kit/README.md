@@ -12,11 +12,13 @@ one real Chromatic, with a small game built into the chip. It hasn't run there w
 | In this folder | What it does |
 |---|---|
 | `editor.html` | [open it in your browser](https://locke-explorations.github.io/lamplit/kit/editor.html): play your game, click a lamp, save the light. Works offline |
-| `lamplit.js` | command-line dev tool for inspecting ROMs, converting/diffing tables, rendering PNG previews, packing `.lamplit` bundles, and scaffolding projects |
+| `lamplit.js` | the [command-line tool](#command-line-tool-lamplitjs): start a project, check a game, convert light tables, make pictures and pack a game with its light into one file |
+| `presets/` | six [ready-made light tables](presets/README.md) to start from: torches, a moonlit garden, fireworks, a neon street, a sunset and candles |
 | `gbdk/` | `light.c` and `light.h`, for games in C with GBDK. Tested with 4.4.0 and 4.5.0 |
-| `rgbds/` | `light.asm` and `light.inc`, for games in assembly with RGBDS. Tested with 1.0.1. Optional [binary tables](TABLE.md#using-a-binary-table-in-rgbds) use `light_table.inc` |
+| `rgbds/` | `light.asm` and `light.inc`, for games in assembly with RGBDS. Tested with 1.0.1 and 1.0.4. Optional [binary tables](TABLE.md#using-a-binary-table-in-rgbds) use `light_table.inc` |
 | `example/` | a small garden, written for both: run `make GBDK_HOME=/path/to/gbdk` in `example/gbdk/`, or `make RGBDS=/path/to/rgbds/` in `example/rgbds/` |
 | `test_evening.js` | builds the garden with [an evening](#an-evening-that-passes) in it and checks it in the emulator. You don't need it |
+| `test_only_this.js` | lights one of two matching objects in the editor, builds the game and compares it with the preview. You don't need it |
 | `editor/` | the source of `editor.html`. You don't need it |
 
 Your game has to be marked as a Game Boy Color game: `-Wm-yC` for GBDK's `lcc`, `-C` for `rgbfix`.

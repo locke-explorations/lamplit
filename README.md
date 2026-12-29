@@ -169,7 +169,7 @@ The light works and glows on a real console. We'd love your help to make it some
 | See every scene, with its source | [`scenes/`](scenes/README.md) |
 | Bake light with your own script, or into your game | [`baked/`](baked/README.md) |
 | Put a glowing scene in a GB Studio game | [`baked/player/gbstudio/`](baked/player/gbstudio/README.md) |
-| Add the live light to a game | [`kit/`](kit/README.md) |
+| Add the live light to a game | [`kit/`](kit/README.md). Its [command-line tool](kit/README.md#command-line-tool-lamplitjs) starts a project for you, and there are [six light tables](kit/presets/README.md) to begin with |
 | Add it to an emulator or another FPGA | [`SPEC.md`](SPEC.md), then [`emulator/`](emulator/README.md) |
 | Read or build the chip part | [`chip/`](chip/README.md) |
 | Use the music, or write some | [`music/`](music/README.md) |
