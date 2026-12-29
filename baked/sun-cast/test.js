@@ -79,4 +79,19 @@ assert.throws(() => sunCast(drawing, camera, { ...cast, depth: 4 }));
 assert.throws(() => soft.field(0, { horizon: 12, samples: 0 }));
 assert.throws(() => soft.field(0, { horizon: 12, ground: ground.slice(1) }));
 assert.throws(() => soft.sample(0, 0, 0));
+// Regression: extreme tiny d / huge coordinates overflow repeat period safely.
+for (const d of [1e-20, 1e-10, 1e-300]) {
+  assert.throws(() => soft.sample(0, d, 0), err => err instanceof RangeError && /projection overflow/.test(err.message));
+}
+for (const z of [1e20, -1e20, NaN, Infinity, -Infinity]) {
+  assert.throws(() => shadow.blocked(0, z), err => err instanceof RangeError && /projection overflow/.test(err.message));
+}
+// Regression: null/non-object guards before destructuring.
+for (const bad of [null, undefined, [], 'bad']) {
+  assert.throws(() => sunCast(drawing, bad, cast), TypeError);
+  assert.throws(() => sunCast(drawing, camera, bad), TypeError);
+}
+for (const bad of [null, [], 'bad']) {
+  assert.throws(() => soft.field(0, bad), TypeError);
+}
 console.log({ centres, points, joins, maxError, litRed: rgb[3 * bright], shadedRed: rgb[3 * dark] });

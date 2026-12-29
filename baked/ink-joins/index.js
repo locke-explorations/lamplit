@@ -13,12 +13,18 @@ function palette(words, size) {
   }
 }
 
+function isPlainObject(value) {
+  return value !== null && typeof value === 'object' && !Array.isArray(value);
+}
+
 // A slot can refer to another word after a palette upload. A shared word
 // stays the same variable wherever it appears, even in another slot.
 function resolveBands(bands, frames, width, length, size) {
-  if (!Array.isArray(bands) || bands[0]?.y !== 0) throw new Error('first band must start at row 0');
+  if (!Array.isArray(bands) || !bands.length || bands[0]?.y !== 0) throw new Error('first band must start at row 0');
   const rows = [];
-  for (const band of bands) {
+  for (let b = 0; b < bands.length; b++) {
+    const band = bands[b];
+    if (!isPlainObject(band)) throw new TypeError('expected a band object at index ' + b);
     const {y, words} = band;
     if (!Number.isSafeInteger(y) || y < rows.length || y >= length / width) {
       throw new RangeError('expected increasing band rows within the picture');
@@ -44,7 +50,9 @@ function resolveBands(bands, frames, width, length, size) {
 
 // Each frame holds resolved background slots, 4 * palette number + pen.
 // Track equality only where the artist actually joined the two inks.
-function joins({base, frames, width, transitions, locks = [], corners = false, bands}) {
+function joins(options) {
+  if (!isPlainObject(options)) throw new TypeError('expected joins options object');
+  let {base, frames, width, transitions, locks = [], corners = false, bands} = options;
   const size = bands === undefined ? SLOTS : base?.length;
   if (!size || size > 256) throw new RangeError('expected 1 to 256 ink words');
   palette(base, size);

@@ -137,16 +137,33 @@ function choose(inputs, tiles) {
   return {...best, raw, saved: raw - best.stored, attempts};
 }
 
+function isPlainObject(value) {
+  return value !== null && typeof value === 'object' && !Array.isArray(value);
+}
+
 function plan(scenes) {
-  if (!Array.isArray(scenes) || !scenes.length) throw new Error('expected scenes');
-  const tiles = choose(files(scenes.map(s => s.tiles), true), true);
-  const looks = choose(files(scenes.map(s => s.looks), false), false);
+  if (!Array.isArray(scenes) || !scenes.length) throw new TypeError('expected scenes');
+  const tileInputs = [], lookInputs = [];
+  for (let i = 0; i < scenes.length; i++) {
+    const s = scenes[i];
+    if (!isPlainObject(s)) throw new TypeError('expected scene object at index ' + i);
+    tileInputs.push(s.tiles);
+    lookInputs.push(s.looks);
+  }
+  const tiles = choose(files(tileInputs, true), true);
+  const looks = choose(files(lookInputs, false), false);
   return {tiles, looks, raw: tiles.raw + looks.raw, stored: tiles.stored + looks.stored,
     saved: tiles.saved + looks.saved};
 }
 
-function summary({raw, stored, saved, tiles, looks}) {
-  const stats = ({bytes, ...rest}) => rest;
+function summary(result) {
+  if (!isPlainObject(result)) throw new TypeError('expected a plan result object');
+  const {raw, stored, saved, tiles, looks} = result;
+  const stats = entry => {
+    if (!isPlainObject(entry)) throw new TypeError('expected a table summary object');
+    const {bytes, ...rest} = entry;
+    return rest;
+  };
   return {raw, stored, saved, tiles: stats(tiles), looks: stats(looks)};
 }
 

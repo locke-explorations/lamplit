@@ -80,7 +80,15 @@ assert.throws(() => unpack(attr), /palette/);
 assert.throws(() => plan([{...one, looks: Buffer.of(255, 255)}]));
 assert.throws(() => plan([{...one, tiles: Buffer.alloc(6120, 8)}]));
 assert.throws(() => plan([{...one, tiles: one.tiles.slice(1)}]));
-assert.throws(() => plan([]));
+assert.throws(() => plan([]), TypeError);
+for (const bad of [[null], [undefined], [[]], [, one]]) {
+  assert.throws(() => plan(bad), err => err instanceof TypeError && /expected scene object/.test(err.message));
+}
+for (const bad of [null, undefined, [], 'bad']) {
+  assert.throws(() => summary(bad), err => err instanceof TypeError && /expected a plan result object/.test(err.message));
+}
+assert.throws(() => summary({...small, tiles: null}), TypeError);
+assert.throws(() => summary({...small, looks: []}), TypeError);
 
 // Read the checked-in examples directly. Never regenerate or update them.
 const fs = require('node:fs'), path = require('node:path');

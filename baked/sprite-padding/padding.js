@@ -84,6 +84,7 @@ function compare(before, after) {
   for (const [i, p] of before.entries()) {
     const q = after[i];
     if (p.x !== q.x || !!p.xflip !== !!q.xflip || !!p.yflip !== !!q.yflip ||
+        Math.abs(q.y - p.y) > 15 ||
         move(p.data, q.y - p.y, p.yflip).some((byte, j) => byte !== q.data[j]))
       throw new Error('drawing or order changed at OAM slot ' + i);
   }
@@ -134,7 +135,10 @@ function optimize(frames, pairs) {
       }
       const b = select(next);
       const {lost, recovered} = difference(a, b);
-      if (lost) plan.rejected = true;
+      if (lost) {
+        plan.rejected = true;
+        continue;
+      }
       plan.recovered += recovered;
       plan.peak = Math.max(plan.peak, b.peak);
       plan.excess += b.excess;

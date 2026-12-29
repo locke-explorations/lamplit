@@ -50,6 +50,57 @@ for (const level of [NaN, -1, 2, '0.5']) {
 assert.throws(() => lightCurves({ambient: [{y: 4, keys}, {y: 3, keys}], lamps: []}));
 assert.throws(() => curves.render(room));
 
+// Regression: null, non-object, and sparse-element guards.
+for (const bad of [null, undefined, [], 'bad']) {
+  assert.throws(() => lightCurves(bad), TypeError);
+  assert.throws(() => curves.render(bad), TypeError);
+}
+assert.throws(() => lightCurves({ambient: [null], lamps: []}), TypeError);
+assert.throws(() => lightCurves({ambient: [, {y: 0, keys}], lamps: []}), TypeError);
+assert.throws(() => lightCurves({ambient: [{y: 0, keys}], lamps: [null]}), TypeError);
+assert.throws(() => still.render({...room, lamps: [null]}), TypeError);
+assert.throws(() => still.render({...room, lamps: []}), Error);
+assert.throws(() => still.render({...room, lamps: [{...bulb, spots: null}]}), TypeError);
+assert.throws(() => still.render({...room, lamps: [{...bulb, spots: [null]}]}), TypeError);
+assert.throws(() => still.render({...room, art: new Uint8Array(10)}), RangeError);
+
+// Regression: validate lamp.field type, length, and finiteness.
+for (const badField of [null, false, 123, {}, new Uint8Array(Glow.N), new Float32Array(10), []]) {
+  assert.throws(() => still.render({...room, lamps: [{...bulb, field: badField}]}),
+    err => err instanceof TypeError || err instanceof RangeError);
+}
+for (const nonFinite of [NaN, Infinity, -Infinity]) {
+  const f = new Float32Array(Glow.N);
+  f[123] = nonFinite;
+  assert.throws(() => still.render({...room, lamps: [{...bulb, field: f}]}), RangeError);
+}
+const sparseField = Array(Glow.N).fill(0);
+delete sparseField[42];
+assert.throws(() => still.render({...room, lamps: [{...bulb, field: sparseField}]}), RangeError);
+const badElemField = Array(Glow.N).fill(0);
+badElemField[42] = '0.5';
+assert.throws(() => still.render({...room, lamps: [{...bulb, field: badElemField}]}), RangeError);
+
+// Regression: bit-for-bit equivalence with Scene.light().picture() across all frames
+// (both field-only cove and bulb-equipped room, plus Array field and mutation safety).
+for (let t = 0; t <= 7; t++) {
+  const pose = curves.at(t);
+  const expected = Scene.light({...scene, ambient: pose.ambient}).picture(pose.levels);
+  const actual = render(t);
+  assert.deepEqual(new Uint8Array(actual.buffer), new Uint8Array(expected.buffer));
+}
+const arrayField = Array.from({length: Glow.N}, (_, i) => (i % 7) / 10);
+const arrayFieldCopy = arrayField.slice();
+const roomWithField = {...room, lamps: [{...bulb, field: arrayField}]};
+const renderRoom = still.render(roomWithField);
+arrayField.fill(0);
+for (const t of [2, 4, 6]) {
+  const pose = still.at(t);
+  const expected = Scene.light({...room, lamps: [{...bulb, field: arrayFieldCopy}], ambient: pose.ambient}).picture(pose.levels);
+  const actual = renderRoom(t);
+  assert.deepEqual(new Uint8Array(actual.buffer), new Uint8Array(expected.buffer));
+}
+
 const baked = bakeCove();
 assert.equal(baked.colors.length, 8);
 assert.equal(Glow.tiles(baked).length, 6120);

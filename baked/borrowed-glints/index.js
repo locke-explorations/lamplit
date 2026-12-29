@@ -43,7 +43,14 @@ function decode(tile, flip) {
 const brightness = c => 2126 * (c & 31) + 7152 * ((c >> 5) & 31) + 722 * (c >> 10);
 const rgb = c => number(c, 0, 32767, 'RGB555');
 
-function validate({paths, looks, sources, originalAttr, allowed, flips, mode, limits}) {
+function isPlainObject(value) {
+  return value !== null && typeof value === 'object' && !Array.isArray(value);
+}
+
+function validate(options) {
+  if (!isPlainObject(options)) throw new TypeError('expected request object');
+  const {paths, looks, sources, originalAttr, allowed, flips, mode, limits} = options;
+  if (!isPlainObject(limits)) throw new TypeError('expected limits object');
   number(originalAttr, 0, 255, 'attribute');
   number(limits.maxSpots, 1, 64, 'highlight area');
   number(limits.minSpots, 0, limits.maxSpots, 'minimum area');
@@ -52,8 +59,12 @@ function validate({paths, looks, sources, originalAttr, allowed, flips, mode, li
   distinct(allowed, 'palette choices').forEach(v => number(v, 0, 7, 'palette'));
   distinct(flips, 'flip choices').forEach(v => need([0, 32, 64, 96].includes(v), 'flip'));
   for (const [items, name] of [[paths, 'path'], [looks, 'look']]) {
-    distinct(list(items, name).map(v => v.key), name + ' keys');
-    for (const v of items) need(typeof v.key === 'string' && v.key.length, name + ' key');
+    list(items, name);
+    for (const v of items) {
+      if (!isPlainObject(v)) throw new TypeError('expected a ' + name + ' object');
+      need(typeof v.key === 'string' && v.key.length, name + ' key');
+    }
+    distinct(items.map(v => v.key), name + ' keys');
   }
   for (const p of paths) {
     number(p.frames, 1, 512, 'path length');
@@ -71,12 +82,13 @@ function validate({paths, looks, sources, originalAttr, allowed, flips, mode, li
   }
   const taken = new Set();
   for (const s of list(sources, 'sources')) {
+    if (!isPlainObject(s)) throw new TypeError('expected a source object');
     number(s.bank, 0, 1, 'bank');
     address(mode, s.tile);
     const key = s.bank * 384 + s.tile;
     need(!taken.has(key), 'duplicate slot');
     taken.add(key);
-    need(s.poses && Object.keys(s.poses).length === paths.length, 'incomplete stream');
+    need(isPlainObject(s.poses) && Object.keys(s.poses).length === paths.length, 'incomplete stream');
     for (const p of paths) {
       need(Object.hasOwn(s.poses, p.key), 'missing path');
       const poses = list(s.poses[p.key], 'poses');
@@ -138,9 +150,11 @@ function trial(paths, looks, frames, palette, limits) {
   return {maxArea, maxChange, maxHandoff, spots, compared, poses};
 }
 
-function borrow({mode, originalAttr, looks, paths, sources, flips = [0, 32, 64, 96],
-  allowed = [0, 1, 2, 3, 4, 5, 6, 7], minSpots = 0, maxSpots = 6, maxDelta = 8,
-  maxHandoff = maxDelta}) {
+function borrow(options) {
+  if (!isPlainObject(options)) throw new TypeError('expected borrow options object');
+  const {mode, originalAttr, looks, paths, sources, flips = [0, 32, 64, 96],
+    allowed = [0, 1, 2, 3, 4, 5, 6, 7], minSpots = 0, maxSpots = 6, maxDelta = 8,
+    maxHandoff = maxDelta} = options;
   const limits = {minSpots, maxSpots, maxDelta, maxHandoff};
   validate({mode, originalAttr, looks, paths, sources, allowed, flips, limits});
   const fits = [], refused = [];
@@ -165,7 +179,9 @@ function rests(readings, limit) {
   number(limit, 1, Number.MAX_SAFE_INTEGER, 'limit');
   const zones = new Map();
   let old = null, last = -1;
-  for (const {tick, visible, tile, zone} of list(readings, 'observations')) {
+  for (const [i, reading] of list(readings, 'observations').entries()) {
+    if (!isPlainObject(reading)) throw new TypeError('expected an observation object at index ' + i);
+    const {tick, visible, tile, zone} = reading;
     number(tick, 0, Number.MAX_SAFE_INTEGER, 'tick');
     need(tick > last && typeof visible === 'boolean', 'tick order or visibility');
     last = tick;
