@@ -89,7 +89,7 @@ summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weig
 summary::before{content:"+";width:1.2em}details[open]>summary::before{content:"\2212"}
 .drop #stage{outline:4px dashed var(--hat)}
 @media(max-width:860px){main{grid-template-columns:minmax(0,1fr)}}
-@media(pointer:coarse){#pad{display:grid;grid-template-columns:repeat(3,48px) minmax(0,1fr) 56px minmax(56px,max-content);gap:4px;margin-top:12px;touch-action:none;user-select:none}#pad button{padding:0;justify-content:center;-webkit-user-select:none}}
+@media(pointer:coarse){#pad{display:grid;grid-template-columns:repeat(3,48px) minmax(0,1fr) repeat(2,minmax(56px,max-content));gap:4px;margin-top:12px;touch-action:none;user-select:none}#pad button{padding:0;justify-content:center;-webkit-user-select:none}}
 [hidden]{display:none!important}
 @media(max-width:420px){
   #which,#kind{grid-template-columns:1fr}
@@ -103,13 +103,14 @@ aside{container-type:inline-size}
   .slide{grid-template-columns:minmax(0,1fr) max-content}
   .slide label{grid-column:1/-1}
 }
-@container(max-width:20em){
+@container(max-width:22em){
   #kit{display:grid}
   #kit label{justify-content:center}
   #kit label+label{border-left:0;border-top:1px solid var(--line)}
 }
 @media(pointer:coarse) and (max-width:350px){
-  #pad{grid-template-columns:repeat(3,44px) minmax(0,1fr) 52px minmax(56px,max-content)}
+  /* Use half of the side padding so Select and Start can grow with the text. */
+  #pad{margin-inline:-8px;grid-template-columns:repeat(3,44px) minmax(0,1fr) minmax(52px,max-content) minmax(56px,max-content)}
 }
 @media(forced-colors:active){
   button[aria-pressed=true],.pick label:has(:checked){text-decoration:underline 2px;text-underline-offset:.16em}
