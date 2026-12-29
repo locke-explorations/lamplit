@@ -40,6 +40,16 @@ const room = {art: scene.art, lamps: [bulb], ambient: '#ffffff'};
 const still = lightCurves({ambient: [{y: 0, keys}], lamps: [[[3, 0.5]]]});
 assert.deepEqual(still.render(room)(6), Scene.light(room).picture([0.5]));
 
+// Haze contributes to every channel, even when no lamps are on.
+for (const haze of [NaN, Infinity, -Infinity, -1, '0.1', null]) {
+  assert.throws(() => fade.render({art: room.art, lamps: [], haze}), /scene.haze/);
+}
+const dimLamp = {...bulb, field: new Float32Array(Glow.N).fill(0.015)};
+for (const haze of [0, 0.03, 1.25]) {
+  const hazy = {...room, lamps: [dimLamp], haze};
+  assert.deepEqual(still.render(hazy)(6), Scene.light(hazy).picture([0.5]));
+}
+
 for (const t of [-1, 0.5, Infinity]) assert.throws(() => fade.at(t));
 for (const bad of [[], [[0, '#fff']], [[0, 'violet']], [[1, '#000000'], [1, '#ffffff']]]) {
   assert.throws(() => lightCurves({ambient: [{y: 0, keys: bad}], lamps: []}));
@@ -81,6 +91,28 @@ const badElemField = Array(Glow.N).fill(0);
 badElemField[42] = '0.5';
 assert.throws(() => still.render({...room, lamps: [{...bulb, field: badElemField}]}), RangeError);
 
+// Array.every skips missing elements. Check all three RGB channels and both power inputs.
+const bright = new Float32Array(Glow.N).fill(1.45);
+const withLamp = l => still.render({...room, lamps: [{...bulb, field: bright, ...l}]});
+for (const color of [[255, , 64], [-1, 0, 0], [0, 0, 256], [NaN, 1, 2]]) {
+  assert.throws(() => withLamp({color}), /lamp 0 color/);
+}
+for (const power of [-1, NaN, Infinity, '1']) {
+  assert.throws(() => withLamp({power}), /lamp 0 power/);
+  assert.throws(() => withLamp({spots: [{...bulb.spots[0], power}]}), /lamp 0 power/);
+}
+const negative = bright.slice();
+negative[42] = -0.5;
+assert.throws(() => withLamp({field: negative}), /nonnegative/);
+const brokenArt = Array.from(room.art);
+delete brokenArt[5];
+assert.throws(() => still.render({...room, art: brokenArt}), /scene.art channel/);
+assert.throws(() => withLamp({field: undefined, spots: [{y: 15, r: 1, through: true}]}), /field/);
+// Channels may be fractional, and a bright field or power can exceed one.
+const strong = {...bulb, color: [0, 100.5, 255], field: bright, power: 2,
+  spots: [{...bulb.spots[0], power: 1.5}]};
+assert.deepEqual(withLamp(strong)(6), Scene.light({...room, lamps: [strong]}).picture([0.5]));
+
 // Regression: bit-for-bit equivalence with Scene.light().picture() across all frames
 // (both field-only cove and bulb-equipped room, plus Array field and mutation safety).
 for (let t = 0; t <= 7; t++) {
@@ -100,6 +132,16 @@ for (const t of [2, 4, 6]) {
   const actual = renderRoom(t);
   assert.deepEqual(new Uint8Array(actual.buffer), new Uint8Array(expected.buffer));
 }
+
+// Keep double-precision field samples and take a private copy, as for Array fields.
+const precise = Float64Array.from({length: Glow.N}, (_, i) => (i % 43 + 1) / 73);
+const preciseRoom = {...room, lamps: [{...bulb, field: precise}]};
+const expectedPrecise = Scene.light(preciseRoom).picture([0.5]);
+const renderPrecise = still.render(preciseRoom);
+precise.fill(0);
+assert.deepEqual(renderPrecise(6), expectedPrecise);
+precise[0] = NaN;
+assert.throws(() => still.render(preciseRoom), /finite/);
 
 const baked = bakeCove();
 assert.equal(baked.colors.length, 8);

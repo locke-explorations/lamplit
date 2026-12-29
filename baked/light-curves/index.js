@@ -49,16 +49,24 @@ function isPlainObject(value) {
 }
 
 function checkField(field, index) {
-  if (!(Array.isArray(field) || field instanceof Float32Array)) {
-    throw new TypeError('lamp ' + index + ' field must be an Array or Float32Array');
+  if (!(Array.isArray(field) || field instanceof Float32Array || field instanceof Float64Array)) {
+    throw new TypeError('lamp ' + index + ' field must be an Array, Float32Array or Float64Array');
   }
   if (field.length !== N) {
     throw new RangeError('lamp ' + index + ' field must have length ' + N);
   }
   for (let k = 0; k < N; k++) {
-    if (typeof field[k] !== 'number' || !Number.isFinite(field[k])) {
-      throw new RangeError('lamp ' + index + ' field must contain finite numbers');
+    if (!Number.isFinite(field[k]) || field[k] < 0) {
+      throw new RangeError('lamp ' + index + ' field must contain finite nonnegative numbers');
     }
+  }
+}
+
+const isChannel = v => Number.isFinite(v) && v >= 0 && v <= 255;
+
+function checkPower(value, index) {
+  if (value !== undefined && (!Number.isFinite(value) || value < 0)) {
+    throw new RangeError('lamp ' + index + ' power must be finite and nonnegative');
   }
 }
 
@@ -69,7 +77,7 @@ function lampColor(c, index) {
     }
     return [1, 3, 5].map(i => Scene.linear(parseInt(c.slice(i, i + 2), 16) / 255));
   }
-  if (Array.isArray(c) && c.length === 3 && c.every(v => typeof v === 'number' && Number.isFinite(v))) {
+  if (Array.isArray(c) && c.length === 3 && [c[0], c[1], c[2]].every(isChannel)) {
     return c.map(v => Scene.linear(v / 255));
   }
   throw new TypeError('lamp ' + index + ' color must be #rrggbb or [r, g, b]');
@@ -110,8 +118,12 @@ function lightCurves(config) {
     if (!Array.isArray(scene.lamps) || scene.lamps.length !== levels.length) {
       throw new Error('supply exactly one track per lamp in scene order');
     }
-    const art = Float32Array.from(scene.art, v => Scene.linear(v / 255));
+    const art = Float32Array.from(scene.art, (v, i) => {
+      if (!isChannel(v)) throw new RangeError('expected scene.art channel in [0, 255] at ' + i);
+      return Scene.linear(v / 255);
+    });
     const haze = scene.haze === undefined ? 0.03 : scene.haze;
+    if (!Number.isFinite(haze) || haze < 0) throw new RangeError('scene.haze must be finite and nonnegative');
     const fields = [];
     const tint = [];
     const bulbs = [];
@@ -119,15 +131,14 @@ function lightCurves(config) {
       const l = scene.lamps[i];
       if (!isPlainObject(l)) throw new TypeError('expected a lamp object at index ' + i);
       if (!Array.isArray(l.spots)) throw new TypeError('lamp ' + i + ' spots must be an Array');
+      checkPower(l.power, i);
       for (let k = 0; k < l.spots.length; k++) {
         if (!isPlainObject(l.spots[k])) throw new TypeError('expected a spot object for lamp ' + i);
+        checkPower(l.spots[k].power, i);
       }
-      if (l.field !== undefined) {
-        checkField(l.field, i);
-        fields.push(l.field.slice());
-      } else {
-        fields.push(Scene.reach(l, scene.walls));
-      }
+      const field = l.field === undefined ? Scene.reach(l, scene.walls) : l.field;
+      checkField(field, i);
+      fields.push(l.field === undefined ? field : field.slice());
       const power = l.power === undefined ? 1 : l.power;
       tint.push(lampColor(l.color, i).map(v => v * power * 8));
       const o = [];
