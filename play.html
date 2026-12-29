@@ -136,7 +136,7 @@ body:fullscreen #stage{min-width:0;width:min(100%,111.11cqh)}
 <footer>
   <p>Use Tab to reach the controls. On the divider, use arrow keys to compare both views. Outside full screen, press Escape on a control to send keys back to the game.</p>
   <p><kbd>Arrow keys</kbd> move, <kbd>X</kbd> is A, <kbd>Z</kbd> is B, <kbd>Enter</kbd> is Start. Tap <kbd>Shift</kbd> for Select or hold <kbd>Backspace</kbd> to keep it down. Gamepad support is experimental.</p>
-  <p id="about"></p>
+  <div><p id="about"></p><p id="fixedNote" role="status"></p></div>
   <p>The <b>ordinary cartridges</b> run without a lighting add-on. Several use colors calculated in advance. An earlier version of the plain sunset ran on an unmodified Chromatic. We haven't confirmed these scenes on a Nintendo Game Boy Color.</p>
   <p>With <b>the light part</b>, the emulator works out light while you play. On one Chromatic, a custom chip design ran a demo built into it, with the cartridge slot empty. <a href="https://github.com/locke-explorations/lamplit/blob/main/TESTED.md">See what was tested</a>. Your own files stay in this browser.</p>
   <p><a href="maker.html">Make your own scene</a>, <a href="kit/editor.html">open the light editor</a>, or see <a href="https://github.com/locke-explorations/lamplit">the whole project</a>: free, open source, and made with AI (Anthropic's Claude).</p>
@@ -459,7 +459,18 @@ addEventListener('hashchange', () => open(named()))
 // A pointer click gives keys back to the game. Keyboard users stay on the control.
 function afterClick(e) { if (e.detail > 0) e.currentTarget.blur() }
 GAMES.forEach((g, i) => $('g-' + i).onclick = e => { choose(i); afterClick(e) })
-$('file').onchange = e => { take([...e.target.files]); e.target.value = ''; e.target.blur() }
+$('file').onchange = e => {
+  const input = e.target
+  take([...input.files])
+  input.value = ''
+  if (input.matches && !input.matches(':focus-visible')) input.blur()
+}
+function tableNotice(g) {
+  const t = (g.own || g.userTable) && g.table
+  $('fixedNote').textContent = !t ? '' : t[t.length - 1] & 1
+    ? 'A fixed table overrides the game’s lighting controls.'
+    : 'This table keeps the light off, even if the game turns it on.'
+}
 
 const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)')
 const playHint = 'Press Play to start your game.'
@@ -501,6 +512,7 @@ function start(g) {
   $('sceneName').textContent = g.own ? 'Your game' : g.name
   $('about').innerHTML = ''
   if (g.own) $('about').textContent = g.name; else $('about').innerHTML = g.about
+  tableNotice(g)
   since = 0; due = 0; before = after = null; soundAt = 0
   $('pause').disabled = false
   if ($('full')) $('full').disabled = false
@@ -511,10 +523,10 @@ const say = text => { $('message').textContent = text + (text && $('pending').te
 const MAX_BUNDLE_SIZE = 16 * 1024 * 1024
 const GB_LOGO = 'ceed6666cc0d000b03730083000c000d0008111f8889000edccc6ee6ddddd999bbbb67636e0eecccdddc999fbbb9333e'
 const SHA256_RE = /^[0-9a-f]{64}$/
-const BASE64_RE = /^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/
+const BASE64_RE = /^[A-Za-z0-9+/]*={0,2}$/
 
 function decodeBase64Strict(text) {
-  if (typeof text !== 'string' || !text.length || !BASE64_RE.test(text)) return null
+  if (typeof text !== 'string' || !text.length || text.length % 4 || !BASE64_RE.test(text)) return null
   let bin
   try { bin = atob(text) } catch { return null }
   const out = new Uint8Array(bin.length)
@@ -550,15 +562,16 @@ async function parseBundle(text, fileName) {
   try { obj = JSON.parse(text) } catch { throw new Error('couldn’t parse JSON.') }
   if (!obj || typeof obj !== 'object' || Array.isArray(obj)) throw new Error('expected a JSON object.')
   if (obj.format !== 'lamplit-bundle' || obj.version !== 1) throw new Error('unsupported format or version.')
-  if (obj.name !== undefined && typeof obj.name !== 'string') throw new Error('name must be a string.')
-  if (obj.title !== undefined && typeof obj.title !== 'string') throw new Error('title must be a string.')
-  if (obj.cgb !== undefined && (!Number.isInteger(obj.cgb) || obj.cgb < 0 || obj.cgb > 255)) throw new Error('cgb flag must be a byte (0–255).')
+  if (typeof obj.name !== 'string' || !/^[A-Za-z0-9_][A-Za-z0-9._-]*$/.test(obj.name) || obj.name.includes('..')) throw new Error('invalid bundle name.')
+  if (typeof obj.title !== 'string') throw new Error('title must be a string.')
+  if (obj.meta !== undefined && (!obj.meta || typeof obj.meta !== 'object' || Array.isArray(obj.meta))) throw new Error('invalid bundle metadata.')
+  if (!Number.isInteger(obj.cgb) || obj.cgb < 0 || obj.cgb > 255) throw new Error('cgb flag must be a byte (0–255).')
   const rom = decodeBase64Strict(obj.rom)
   if (!rom) throw new Error('ROM is not valid canonical base64.')
   if (rom.length < 0x8000 || rom.length > 0x800000) throw new Error('ROM size must be between 32 KB and 8 MB.')
   if (!Number.isInteger(obj.romSize) || obj.romSize !== rom.length) throw new Error('ROM size does not match metadata.')
   if (!validRomHeader(rom)) throw new Error('ROM does not have a valid Game Boy header.')
-  if (obj.cgb !== undefined && obj.cgb !== rom[0x143]) throw new Error('CGB flag does not match ROM header.')
+  if (obj.cgb !== rom[0x143]) throw new Error('CGB flag does not match ROM header.')
   if (typeof obj.romSha256 !== 'string' || !SHA256_RE.test(obj.romSha256)) throw new Error('ROM SHA-256 must be 64 lowercase hex characters.')
   if ((await sha256Hex(rom)) !== obj.romSha256) throw new Error('ROM SHA-256 checksum mismatch.')
   let table
@@ -571,24 +584,28 @@ async function parseBundle(text, fileName) {
     if (!rawTable) throw new Error('light table is not valid canonical base64.')
     if (rawTable.length !== obj.tableSize) throw new Error('light table size does not match metadata.')
     if ((await sha256Hex(rawTable)) !== obj.tableSha256) throw new Error('light table SHA-256 checksum mismatch.')
+    if (rawTable[rawTable.length - 1] & 0xfc) throw new Error('invalid light table control byte.')
     table = expandTable(rawTable)
   }
-  const name = (obj.name || '').trim() || fileName.replace(/\.lamplit$/i, '')
+  const name = obj.name
   return {name, rom, table, own: true, say: table ? `Loaded ${name} bundle with light table.` : `Loaded ${name} bundle.`}
 }
 async function openBundle(f, n) {
-  const fail = why => { if (n > asked) say(`${f.name} isn’t a valid .lamplit bundle: ${why}`) }
+  const fail = why => { if (n === choices) say(`${f.name} isn’t a valid .lamplit bundle: ${why}`) }
   if (!(typeof f.size === 'number' && f.size > 0 && f.size <= MAX_BUNDLE_SIZE)) {
     return fail(f.size > MAX_BUNDLE_SIZE ? 'file is too large (max 16 MiB).' : 'file size is out of range.')
   }
   let text
-  try { text = await f.text() } catch { if (n > asked) say('Couldn’t read ' + f.name + '.'); return }
+  try { text = await f.text() } catch { if (n === choices) say('Couldn’t read ' + f.name + '.'); return }
+  if (n !== choices) return
   let res
   try { res = await parseBundle(text, f.name) } catch (e) { return fail(e.message) }
   await ready
-  if (n > asked) { asked = n; start(res) }
+  if (n === choices) { asked = n; start(res) }
 }
 async function take(files) {
+  if (!files.length) return
+  // The latest file selection wins, but only a validated game supersedes a pending built-in scene.
   const n = ++choices
   if (files.some(f => /\.lamplit$/i.test(f.name))) {
     if (files.length > 1) return say('Open one .lamplit bundle at a time.')
@@ -601,20 +618,26 @@ async function take(files) {
   let rom, table
   for (const f of files) {
     let b
-    try { b = new Uint8Array(await f.arrayBuffer()) } catch { return say('Couldn’t read ' + f.name + '.') }
-    if (b.length == 132 || b.length == 68) table = b
+    try { b = new Uint8Array(await f.arrayBuffer()) } catch { if (n === choices) say('Couldn’t read ' + f.name + '.'); return }
+    if (n !== choices) return
+    if (b.length == 132 || b.length == 68) {
+      if (/\.(?:gbc?|cgb)$/i.test(f.name)) return say(f.name + ' is too small for a Game Boy game.')
+      if (b[b.length - 1] & 0xfc) return say(f.name + ' has an invalid light table control byte.')
+      table = b
+    } else if (/\.table$/i.test(f.name)) return say(f.name + ' must be a 68- or 132-byte light table.')
     else if (b.length >= 0x8000 && b.length <= 0x800000) rom = {name: f.name.replace(/\.(?:gbc?|cgb)$/i, ''), rom: b, own: true}
     else return say(f.name + ' is not a Game Boy game or a light table.')
   }
   if (rom) {
     await ready
-    if (n > asked) { asked = n; start({...rom, table}) } // not when something else was picked while the file was being read
+    if (n === choices) { asked = n; start({...rom, table}) } // not when something else was picked while the file was being read
   }
-  else if (table && n > asked) {
+  else if (table && n === choices) {
     if (!lit) return say('Choose a scene with the light part or open your own game first.')
     if (game?.baked) return say('This scene is an ordinary cartridge and doesn’t use a light table. Choose a scene with the light part or open your own game first.')
     try {
-      lit.setTable(table); game.table = table
+      lit.setTable(table); game.table = table; game.userTable = true
+      tableNotice(game)
       if (paused && painted) { relit = true; draw() }
       say('Light table loaded.')
     } catch (e) { say(e.message) }
@@ -709,7 +732,9 @@ $('colors').onchange = () => { colors(); if (painted) draw() }
 function draw() {
   if (!lit || preview || (game.own && paused && !since)) return
   const show = p => new ImageData(look == 'raw' ? p : chromatic(p), 160, 144)
-  if (view != 'plain' || game.baked || relit) litTo.putImageData(show(relit ? lit.relight() : game.mix && before ? before.map((v, i) => (v + after[i] + 1) >> 1) : lit.lit()), 0, 0)
+  // A disabled table keeps the paused game's original colors, including their exact rounding.
+  if (relit) litTo.putImageData(show(game.table[game.table.length - 1] & 1 ? lit.relight() : lit.plain()), 0, 0)
+  else if (view != 'plain' || game.baked) litTo.putImageData(show(game.mix && before ? before.map((v, i) => (v + after[i] + 1) >> 1) : lit.lit()), 0, 0)
   if (view != 'lit' && !game.baked) plainTo.putImageData(show(plain.lit()), 0, 0)
   painted = true
 }
@@ -738,7 +763,10 @@ function step() {
   play(lit.sound()); if (plain != lit) plain.sound()
   if (shown != 3) relit = false
   if (game.mix) { before = after; after = lit.lit() }
-  if (++since == 240 && game.own && !lit.isLit()) say('This game doesn’t use the light, so both pictures are the same. Open its .table file to light it.')
+  if (++since == 240 && game.own && !game.table && !lit.isLit()) {
+    const current = $('message').textContent.trim()
+    if (!current || current === game.say) say('Both views can match when the game draws its own lighting. A separate live-light table is optional.')
+  }
   return shown != 3
 }
 // Some scenes are still blank after their usual skip. Wait for both views.
@@ -821,7 +849,8 @@ $('pause').onclick = e => {
 }
 $('again').onclick = e => {
   if (game) {
-    if (dismiss || decoding === asked) { asked = ++choices; link(game) } // Restart keeps the game on screen.
+    if (dismiss || decoding === asked) link(game)
+    asked = ++choices // Restart keeps the game on screen, even during a local file read.
     start(game)
   }
   afterClick(e)

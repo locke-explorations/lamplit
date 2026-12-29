@@ -212,8 +212,8 @@
       "second": {
         "bg": {
           "0": {"label": "Neon crosswalk and floor strips", "marks": ["00", "00", "60", "A0"]},
-          "1": {"label": "Glowing apartment windows (opaque emitter)", "marks": ["00", "08", "90", "C1"]},
-          "2": {"label": "Neon billboard signs (opaque emitter)", "marks": ["00", "06", "A0", "E1"]},
+          "1": {"label": "Glowing apartment windows (last two colors emit 9 with cover 0 and 12 with cover 1)", "marks": ["00", "08", "90", "C1"]},
+          "2": {"label": "Neon billboard signs (last two colors emit 10 with cover 0 and 14 with cover 1)", "marks": ["00", "06", "A0", "E1"]},
           "3": {"label": "Glowing alley neon signs", "marks": ["00", "07", "80", "D0"]},
           "4": {"label": "Plain terminal overlay", "marks": ["0F", "0F", "0F", "0F"]},
           "5": {"label": "Broken dark streetlamp", "marks": ["00", "0A", "0A", "0C"]},

@@ -72,9 +72,9 @@ const RAM_SIZES = {
 
 const VALID_KEYS = new Set(['RIGHT', 'LEFT', 'UP', 'DOWN', 'A', 'B', 'SELECT', 'START']);
 const SAFE_IDENT_RE = /^[A-Za-z_][A-Za-z0-9_]*$/;
-const SAFE_BASE_NAME_RE = /^[A-Za-z0-9][A-Za-z0-9._-]*$/;
+const SAFE_BASE_NAME_RE = /^[A-Za-z0-9_][A-Za-z0-9._-]*$/;
 const SHA256_RE = /^[0-9a-f]{64}$/;
-const BASE64_RE = /^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/;
+const MAX_BUNDLE_SIZE = 16 * 1024 * 1024;
 
 let cachedCoreFactory = null;
 let cachedCoreInstance = null;
@@ -154,10 +154,10 @@ function assertSafeBundleName(name) {
 
 function decodeStrictBase64(value, label) {
   if (typeof value !== 'string') throw new Error(`${label} must be a base64 string`);
-  const compact = value.replace(/\s+/g, '');
-  if (!compact || !BASE64_RE.test(compact)) throw new Error(`${label} is not valid base64`);
-  const buf = Buffer.from(compact, 'base64');
-  if (buf.toString('base64') !== compact) throw new Error(`${label} has non-canonical base64 encoding`);
+  // Re-encoding checks spelling and padding without recurring once per four bytes.
+  if (!value || value.length % 4) throw new Error(`${label} is not valid base64`);
+  const buf = Buffer.from(value, 'base64');
+  if (buf.toString('base64') !== value) throw new Error(`${label} has non-canonical base64 encoding`);
   return buf;
 }
 
@@ -442,6 +442,16 @@ function stripCComments(text) {
     .replace(/\/\/[^\n]*/g, '');
 }
 
+// The kit's own names for whole bytes, as light.h and light.inc define them.
+const LIGHT_NAMES = {
+  LIGHT_PLAIN: 0x0F,
+  LIGHT_OFF_ONE: 0,
+  LIGHT_ON_ONE: 1,
+  LIGHT_OFF_TWO: 2,
+  LIGHT_ON_TWO: 3,
+  LIGHT_ON: 3,
+};
+
 function evalLightExpr(expr, isAsm) {
   const raw = expr.trim();
   if (!raw) throw new Error('Empty numeric expression in light table');
@@ -456,10 +466,8 @@ function evalLightExpr(expr, isAsm) {
     }
     if (!term) throw new Error(`Invalid expression "${raw}"`);
     let val = null;
-    if (/^LIGHT_ON$/i.test(term)) {
-      val = 3;
-    } else if (/^LIGHT_PLAIN$/i.test(term)) {
-      val = 0x0F;
+    if (Object.hasOwn(LIGHT_NAMES, term)) {
+      val = LIGHT_NAMES[term];
     } else {
       let m;
       if ((m = /^LIGHT_GLOW\s*\(\s*(\d+|0x[0-9a-fA-F]+)\s*\)$/.exec(term))) {
@@ -982,8 +990,13 @@ async function renderPreview(romPath, outPath, options = {}) {
     }
     if (extTable) gb.setTable(extTable);
     tableUsed = gb.getTable();
-    isLit = Boolean(gb.isLit());
-    const settledLit = mode === 'plain' ? null : gb.relight();
+    isLit = extTable ? Boolean(extTable[131] & CONTROL_LIGHT_ON) : Boolean(gb.isLit());
+    // Keep the original frame, including colors drawn by the game, unless a file supplies a table.
+    const litFrame = () => {
+      if (!extTable) return gb.lit();
+      return isLit ? gb.relight() : gb.plain();
+    };
+    const settledLit = mode === 'plain' ? null : litFrame();
     const plainRgba = mode === 'lit' ? null : gb.plain();
     if (mode === 'lit') rgb = rgbaToRgb(settledLit);
     else if (mode === 'plain') rgb = rgbaToRgb(plainRgba);
@@ -1011,12 +1024,18 @@ async function renderPreview(romPath, outPath, options = {}) {
 // Bundle v1 (.lamplit): create, verify, unpack
 // ---------------------------------------------------------------------------
 
+// The editor and player can only open finished games. Keep inspect useful for partial builds.
+function checkBundleRom(rom, header) {
+  if (rom.length < 0x8000 || rom.length > 0x800000) throw new Error('Bundle ROM must be between 32 KiB and 8 MiB');
+  if (!header.headerChecksumValid || rom.subarray(0x104, 0x134).toString('hex') !== 'ceed6666cc0d000b03730083000c000d0008111f8889000edccc6ee6ddddd999bbbb67636e0eecccdddc999fbbb9333e') {
+    throw new Error('Bundle requires a valid Game Boy header');
+  }
+}
+
 function createBundle(romPath, tablePath = null, outPath = null, options = {}) {
   const rom = fs.readFileSync(romPath);
   const header = parseHeader(rom);
-  if (rom.length < 0x8000) {
-    throw new Error(`ROM is too small to bundle (${rom.length} bytes; minimum 32 KiB)`);
-  }
+  checkBundleRom(rom, header);
   const rawName = options.name || path.basename(romPath, path.extname(romPath));
   const safeName = assertSafeBundleName(rawName);
   const bundle = {
@@ -1043,6 +1062,7 @@ function createBundle(romPath, tablePath = null, outPath = null, options = {}) {
     bundle.meta = options.meta;
   }
   const json = JSON.stringify(bundle, null, 2) + '\n';
+  if (Buffer.byteLength(json) > MAX_BUNDLE_SIZE) throw new Error('Bundle exceeds 16 MiB');
   if (outPath) atomicWriteFile(outPath, json);
   return { bundle, json, warnings: header.warnings };
 }
@@ -1070,8 +1090,8 @@ function verifyBundleObject(obj) {
   if (!Number.isInteger(obj.cgb) || obj.cgb < 0 || obj.cgb > 255) {
     errors.push('Bundle "cgb" must be an integer byte (0..255)');
   }
-  if (!Number.isInteger(obj.romSize) || obj.romSize < 0x150) {
-    errors.push('Bundle "romSize" must be an integer >= 336');
+  if (!Number.isInteger(obj.romSize) || obj.romSize < 0x8000 || obj.romSize > 0x800000) {
+    errors.push('Bundle "romSize" must be between 32 KiB and 8 MiB');
   }
   if (typeof obj.romSha256 !== 'string' || !SHA256_RE.test(obj.romSha256)) {
     errors.push('Bundle "romSha256" must be a 64-character lowercase hex SHA-256');
@@ -1092,6 +1112,7 @@ function verifyBundleObject(obj) {
       errors.push(`ROM SHA-256 mismatch: metadata says ${obj.romSha256}, decoded ${actualRomSha}`);
     }
     header = parseHeader(romBuf);
+    checkBundleRom(romBuf, header);
     if (Number.isInteger(obj.cgb) && obj.cgb !== header.cgbFlag) {
       errors.push(`CGB flag mismatch: metadata says 0x${hexByte(obj.cgb)}, ROM header has 0x${hexByte(header.cgbFlag)}`);
     }
@@ -1146,7 +1167,11 @@ function verifyBundleObject(obj) {
 function verifyBundleFile(bundlePath) {
   let obj;
   try {
-    obj = JSON.parse(fs.readFileSync(bundlePath, 'utf8'));
+    if (fs.statSync(bundlePath).size > MAX_BUNDLE_SIZE) {
+      return { valid: false, errors: ['Bundle exceeds 16 MiB'], warnings: [] };
+    }
+    // File.text() in the editor and player discards an optional UTF-8 byte order mark.
+    obj = JSON.parse(fs.readFileSync(bundlePath, 'utf8').replace(/^\uFEFF/, ''));
   } catch (err) {
     return { valid: false, errors: [`Malformed bundle JSON: ${err.message}`], warnings: [] };
   }
@@ -1274,25 +1299,29 @@ function initProject(dirPath, options = {}) {
     write(
       'Makefile',
       `# SPDX-License-Identifier: MIT\n` +
-      `GBDK_HOME ?= gbdk\n` +
-      `LCC = $(GBDK_HOME)/bin/lcc\n` +
-      `LAMPLIT ?= node ${cliRel}\n` +
+      `LCC ?= $(if $(GBDK_HOME),$(GBDK_HOME)/bin/lcc,lcc)\n` +
+      `# After moving this folder, set LAMPLIT_CLI to the checkout's kit/lamplit.js.\n` +
+      `LAMPLIT_CLI ?= ${cliRel}\n` +
+      `LAMPLIT ?= node "$(LAMPLIT_CLI)"\n` +
+      `.DELETE_ON_ERROR:\n` +
+      `# generated/ holds replaceable preview and bundle outputs. Save edits elsewhere.\n` +
+      `.PHONY: inspect preview bundle clean\n` +
       `ROM = ${name}.gbc\n` +
       `\n` +
       `$(ROM): main.c light.c light.h ${lightName}.h\n` +
-      `\t$(LCC) -Wm-yC -Wm-yn"${titleUpper}" -o $@ main.c light.c\n` +
+      `\t"$(LCC)" -Wm-yC -Wm-yn"${titleUpper}" -o $@ main.c light.c\n` +
       `\n` +
       `inspect: $(ROM)\n` +
       `\t$(LAMPLIT) inspect $(ROM)\n` +
       `\n` +
       `preview: $(ROM)\n` +
-      `\t$(LAMPLIT) preview $(ROM) --mode split -o preview.png\n` +
+      `\t$(LAMPLIT) preview $(ROM) --mode split -o generated/preview.png\n` +
       `\n` +
       `bundle: $(ROM)\n` +
-      `\t$(LAMPLIT) bundle $(ROM) -o ${name}.lamplit\n` +
+      `\t$(LAMPLIT) bundle $(ROM) -o generated/${name}.lamplit\n` +
       `\n` +
       `clean:\n` +
-      `\trm -f *.o *.lst *.map *.sym *.asm *.ihx *.noi $(ROM) preview.png ${name}.lamplit\n`
+      `\trm -f $(ROM) generated/preview.png generated/${name}.lamplit\n`
     );
   } else {
     copy('kit/rgbds/light.asm', 'light.asm');
@@ -1347,8 +1376,8 @@ function initProject(dirPath, options = {}) {
       `    ; Clear tilemap to floor (tile 0).\n` +
       `    ld hl, $9800\n` +
       `    ld bc, 32 * 18\n` +
-      `    xor a\n` +
       `.clearMap\n` +
+      `    xor a\n` +
       `    ld [hl+], a\n` +
       `    dec bc\n` +
       `    ld a, b\n` +
@@ -1416,28 +1445,53 @@ function initProject(dirPath, options = {}) {
       'Makefile',
       `# SPDX-License-Identifier: MIT\n` +
       `RGBDS ?=\n` +
-      `LAMPLIT ?= node ${cliRel}\n` +
+      `# After moving this folder, set LAMPLIT_CLI to the checkout's kit/lamplit.js.\n` +
+      `LAMPLIT_CLI ?= ${cliRel}\n` +
+      `LAMPLIT ?= node "$(LAMPLIT_CLI)"\n` +
+      `.DELETE_ON_ERROR:\n` +
+      `# generated/ holds replaceable preview and bundle outputs. Save edits elsewhere.\n` +
+      `.PHONY: inspect preview bundle clean\n` +
       `ROM = ${name}.gbc\n` +
       `\n` +
       `$(ROM): main.asm light.asm light.inc ${lightName}.inc\n` +
-      `\t$(RGBDS)rgbasm -o main.o main.asm\n` +
-      `\t$(RGBDS)rgbasm -o light.o light.asm\n` +
-      `\t$(RGBDS)rgblink -o $@ main.o light.o\n` +
-      `\t$(RGBDS)rgbfix -v -C -p 0xFF -t "${titleUpper}" $@\n` +
+      `\t"$(RGBDS)rgbasm" -o main.o main.asm\n` +
+      `\t"$(RGBDS)rgbasm" -o light.o light.asm\n` +
+      `\t"$(RGBDS)rgblink" -o $@ main.o light.o\n` +
+      `\t"$(RGBDS)rgbfix" -v -C -p 0xFF -t "${titleUpper}" $@\n` +
       `\n` +
       `inspect: $(ROM)\n` +
       `\t$(LAMPLIT) inspect $(ROM)\n` +
       `\n` +
       `preview: $(ROM)\n` +
-      `\t$(LAMPLIT) preview $(ROM) --mode split -o preview.png\n` +
+      `\t$(LAMPLIT) preview $(ROM) --mode split -o generated/preview.png\n` +
       `\n` +
       `bundle: $(ROM)\n` +
-      `\t$(LAMPLIT) bundle $(ROM) -o ${name}.lamplit\n` +
+      `\t$(LAMPLIT) bundle $(ROM) -o generated/${name}.lamplit\n` +
       `\n` +
       `clean:\n` +
-      `\trm -f *.o $(ROM) preview.png ${name}.lamplit\n`
+      `\trm -f main.o light.o $(ROM) generated/preview.png generated/${name}.lamplit\n`
     );
   }
+  write('README.md', [
+    `# ${name}`,
+    '',
+    `From this folder, run \`make\` to build \`${name}.gbc\`. For a custom tool location, use`,
+    kit === 'gbdk' ? '`make GBDK_HOME="/path to/gbdk"`.' : '`make RGBDS="/path to/rgbds/bin/"`.',
+    '',
+    '## Generated files',
+    '',
+    '`make preview` replaces `generated/preview.png`.',
+    `\`make bundle\` replaces \`generated/${name}.lamplit\` with the ROM and its built-in lighting.`,
+    'Keep editor downloads and original artwork outside `generated/`.',
+    `\`make clean\` removes those two outputs and \`${name}.gbc\`${kit === 'rgbds' ? ', plus `main.o` and `light.o`' : ''}.`,
+    '',
+    'After moving this project, point Make at your copy of the CLI.',
+    '',
+    '```sh',
+    'make LAMPLIT_CLI="/path to/Lamplit/kit/lamplit.js" inspect preview bundle',
+    '```',
+    '',
+  ].join('\n'));
   // REUSE-IgnoreEnd
 
   return { dir: targetDir, kit, name, lightName, files: created };

@@ -4,7 +4,7 @@
 'use strict';
 
 const assert = require('assert');
-const { execFileSync } = require('child_process');
+const { spawnSync } = require('node:child_process');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
@@ -21,20 +21,15 @@ const GARDEN_H = path.join(REPO_ROOT, 'kit/example/gbdk/garden_light.h');
 const GARDEN_INC = path.join(REPO_ROOT, 'kit/example/rgbds/garden_light.inc');
 
 function runCli(args, expectFail = false) {
-  try {
-    const stdout = execFileSync(process.execPath, [CLI_PATH, ...args], {
-      cwd: REPO_ROOT,
-      encoding: 'utf8',
-      stdio: ['ignore', 'pipe', 'pipe'],
-    });
-    if (expectFail) throw new Error(`Expected failure for args: ${args.join(' ')}`);
-    return { status: 0, stdout, stderr: '' };
-  } catch (err) {
-    if (!expectFail) {
-      throw new Error(`CLI failed (${args.join(' ')}):\nSTDOUT: ${err.stdout}\nSTDERR: ${err.stderr}\n${err.message}`);
-    }
-    return { status: err.status || 1, stdout: err.stdout || '', stderr: err.stderr || '' };
-  }
+  const result = spawnSync(process.execPath, [CLI_PATH, ...args], {
+    cwd: REPO_ROOT, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'],
+  });
+  if (result.error) throw result.error;
+  const { status, stdout, stderr, signal } = result;
+  if (signal || status == null) throw new Error(`CLI stopped without an exit status (${signal})`);
+  if (expectFail && status === 0) throw new Error(`Expected failure for args: ${args.join(' ')}`);
+  if (!expectFail && status !== 0) throw new Error(`CLI failed (${args.join(' ')}):\n${stdout}\n${stderr}`);
+  return { status, stdout, stderr };
 }
 
 function makeSyntheticRom({ title = 'TESTROM', cgb = 0x00, fixChecksum = true } = {}) {
@@ -92,6 +87,7 @@ async function runTests() {
       assert.match(res.stdout, /preview/);
       assert.match(res.stdout, /bundle/);
       assert.match(res.stdout, /init/);
+      assert.throws(() => runCli(['--help'], true), /Expected failure/);
     });
 
     await check('inspect glow.gbc reports live lighting state', async () => {
@@ -125,7 +121,7 @@ async function runTests() {
 
       const tiny = path.join(tmp, 'tiny.gbc');
       fs.writeFileSync(tiny, Buffer.alloc(100));
-      runCli(['inspect', tiny], true);
+      assert.match(runCli(['inspect', tiny], true).stderr, /ROM is too small/);
     });
 
     await check('table parses repo fixtures and converts losslessly across all formats', async () => {
@@ -160,7 +156,7 @@ async function runTests() {
       assert.deepStrictEqual(fs.readFileSync(rtFromJson), fs.readFileSync(fullPath));
 
       // garden uses second set -> must refuse --to short
-      runCli(['table', fullPath, '--to', 'short', '-o', path.join(tmp, 'nope.table')], true);
+      assert.match(runCli(['table', fullPath, '--to', 'short', '-o', path.join(tmp, 'nope.table')], true).stderr, /Cannot convert to 68-byte/);
     });
 
     await check('table handles 68-byte short expansion and symbolic expressions', async () => {
@@ -209,6 +205,19 @@ async function runTests() {
       assert.strictEqual(parsedSymInc.bytes[2], 0x0F);
       assert.strictEqual(parsedSymInc.bytes[67], 0x54);
       assert.deepStrictEqual([...parsedSymInc.bytes.subarray(128, 132)], [4, 5, 6, 3]);
+
+      // Every name the kit gives a control byte, read from the kit's own files
+      const control = (text, re) => [...text.matchAll(re)].map((m) => [m[1], Number(m[2])]);
+      const inH = control(fs.readFileSync(path.join(__dirname, 'gbdk/light.h'), 'utf8'), /^#define (LIGHT_(?:ON|OFF)(?:_ONE|_TWO)?)\s+(\d+)/gm);
+      const inInc = control(fs.readFileSync(path.join(__dirname, 'rgbds/light.inc'), 'utf8'), /^DEF (LIGHT_(?:ON|OFF)(?:_ONE|_TWO)?)\s+EQU (\d+)/gm);
+      assert.strictEqual(inH.length, 5);
+      assert.deepStrictEqual(inH, inInc);
+      for (const [word, value] of inH) {
+        fs.writeFileSync(symH, `const light_table_t t = { {${linesH.join(',')}}, {${firstH.join(',')}}, {1,2,3}, ${word} };\n`);
+        assert.strictEqual(lamplit.readTableFile(symH).bytes[131], value, `${word} in C`);
+        fs.writeFileSync(symInc, `t::\n  db ${secondInc.join(', ')}\n  db ${firstInc.join(', ')}\n  db 4, 5, 6, ${word}\n`);
+        assert.strictEqual(lamplit.readTableFile(symInc).bytes[131], value, `${word} in assembly`);
+      }
     });
 
     await check('table diff reports exact changes and rejects invalid sizes/control bytes', async () => {
@@ -236,13 +245,13 @@ async function runTests() {
 
       const badSize = path.join(tmp, 'badsize.table');
       fs.writeFileSync(badSize, Buffer.alloc(70));
-      runCli(['table', badSize], true);
+      assert.match(runCli(['table', badSize], true).stderr, /Invalid table size/);
 
       const badCtrl = path.join(tmp, 'badctrl.table');
       const bad = Buffer.alloc(132);
       bad[131] = 0x81; // reserved bit 7 set
       fs.writeFileSync(badCtrl, bad);
-      runCli(['table', badCtrl], true);
+      assert.match(runCli(['table', badCtrl], true).stderr, /reserved bits/);
     });
 
     await check('preview renders valid 160x144 lit, plain, split, and external-table PNGs', async () => {
@@ -280,7 +289,54 @@ async function runTests() {
       assert.strictEqual(splitSame.rgb[80 * 3 + 2], 0xFF);
 
       // Invalid key name rejected
-      runCli(['preview', GLOW_ROM, '--keys', '1:2:TURBO', '-o', path.join(tmp, 'x.png')], true);
+      assert.match(runCli(['preview', GLOW_ROM, '--keys', '1:2:TURBO', '-o', path.join(tmp, 'x.png')], true).stderr, /Unknown button/);
+    });
+
+    await check('4 and 8 MiB bundles with digit-leading editor labels verify', async () => {
+      for (const sizeCode of [7, 8]) {
+        const built = Buffer.alloc(32768 << sizeCode);
+        fs.readFileSync(GLOW_ROM).copy(built);
+        built[0x148] = sizeCode;
+        let h = 0;
+        for (let i = 0x134; i < 0x14d; i++) h = (h - built[i] - 1) & 255;
+        built[0x14d] = h;
+        built.writeUInt16BE(0, 0x14e);
+        built.writeUInt16BE(built.reduce((sum, v) => sum + v, 0) & 65535, 0x14e);
+        const file = path.join(tmp, 'size.gbc');
+        fs.writeFileSync(file, built);
+        const { bundle } = lamplit.createBundle(file, null, null, { name: '_2demo' });
+        const verified = lamplit.verifyBundleObject(bundle);
+        assert.ok(verified.valid, verified.errors.join(', '));
+        assert.deepStrictEqual(verified.rom, built);
+        built[0x14d] ^= 1;
+        fs.writeFileSync(file, built);
+        assert.throws(() => lamplit.createBundle(file), /valid Game Boy header/);
+      }
+    });
+
+    await check('v1 ROM limits, header logo, and 16 MiB JSON file limit', async () => {
+      const file = path.join(tmp, 'bounds.gbc');
+      const game = fs.readFileSync(GLOW_ROM);
+      for (const n of [0x7fff, 0x800001]) {
+        const b = Buffer.alloc(n);
+        game.copy(b);
+        fs.writeFileSync(file, b);
+        assert.throws(() => lamplit.createBundle(file), /between 32 KiB and 8 MiB/);
+      }
+      const wrongLogo = Buffer.from(game);
+      wrongLogo[0x104] ^= 1;
+      fs.writeFileSync(file, wrongLogo);
+      assert.throws(() => lamplit.createBundle(file), /valid Game Boy header/);
+
+      const target = path.join(tmp, 'bounds.lamplit');
+      const { json } = lamplit.createBundle(GLOW_ROM);
+      fs.writeFileSync(target, '\uFEFF' + json);
+      assert.ok(lamplit.verifyBundleFile(target).valid, 'UTF-8 files with a byte order mark');
+      const maxSize = 16 * 1024 * 1024;
+      fs.writeFileSync(target, json + ' '.repeat(maxSize - Buffer.byteLength(json)));
+      assert.ok(lamplit.verifyBundleFile(target).valid);
+      fs.appendFileSync(target, ' ');
+      assert.match(lamplit.verifyBundleFile(target).errors.join(' '), /16 MiB/);
     });
 
     await check('bundle create, verify, tamper rejection, path traversal rejection, and byte-exact unpack', async () => {
@@ -321,13 +377,13 @@ async function runTests() {
       // Path traversal name rejected
       const evilName = path.join(tmp, 'evil.lamplit');
       fs.writeFileSync(evilName, JSON.stringify({ ...rawObj, name: '../pwn' }));
-      runCli(['bundle', 'verify', evilName], true);
-      runCli(['bundle', 'unpack', evilName, '-o', path.join(tmp, 'evil_out')], true);
+      assert.match(runCli(['bundle', 'verify', evilName], true).stderr, /Unsafe bundle name/);
+      assert.match(runCli(['bundle', 'unpack', evilName, '-o', path.join(tmp, 'evil_out')], true).stderr, /Unsafe bundle name/);
 
       // CGB mismatch rejected
       const badCgb = path.join(tmp, 'bad_cgb.lamplit');
       fs.writeFileSync(badCgb, JSON.stringify({ ...rawObj, cgb: 0x00 }));
-      runCli(['bundle', 'verify', badCgb], true);
+      assert.match(runCli(['bundle', 'verify', badCgb], true).stderr, /CGB flag mismatch/);
     });
 
     await check('init scaffolds gbdk and rgbds projects and refuses existing dir', async () => {
@@ -361,8 +417,26 @@ async function runTests() {
       assert.match(rgbdsMk, /preview:/);
       assert.match(rgbdsMk, /rgbfix.*-C/);
 
+      const asm = fs.readFileSync(path.join(rgbdsDir, 'main.asm'), 'utf8');
+      // The BC counter test overwrites A on every iteration.
+      assert.match(asm, /^\.clearMap\s+xor a\s+ld \[hl\+\], a/m);
+      for (const mk of [gbdkMk, rgbdsMk]) {
+        assert.match(mk, /^\.DELETE_ON_ERROR:$/m);
+        assert.match(mk, /^LAMPLIT \?= node "\$\(LAMPLIT_CLI\)"$/m);
+        assert.doesNotMatch(mk, /\brm\b.*\*/, 'clean must leave handwritten files alone');
+      }
+
+      for (const [dir, name, mk] of [[gbdkDir, 'torch_quest', gbdkMk], [rgbdsDir, 'lantern_run', rgbdsMk]]) {
+        const guide = fs.readFileSync(path.join(dir, 'README.md'), 'utf8');
+        const targets = `generated/preview.png generated/${name}.lamplit`;
+        assert.ok(mk.includes('--mode split -o generated/preview.png'));
+        assert.ok(mk.includes(`bundle $(ROM) -o generated/${name}.lamplit`));
+        assert.ok(mk.includes(`$(ROM) ${targets}\n`));
+        for (const file of targets.split(' ')) assert.ok(guide.includes(file));
+      }
+
       // Refuse to overwrite existing dir
-      runCli(['init', gbdkDir, '--kit', 'gbdk'], true);
+      assert.match(runCli(['init', gbdkDir, '--kit', 'gbdk'], true).stderr, /Directory already exists/);
     });
 
     console.log(`\n${passed} passed.`);

@@ -397,7 +397,7 @@ const tests = {
         },
       });
     });
-    assert(await page.textContent('#copy') === 'Copy it', 'initial #copy label was not "Copy it"');
+    assert(await page.textContent('#copy') === 'Copy table', 'initial #copy label was not "Copy table"');
 
     await page.click('#copy');
     await page.waitForFunction(() => document.getElementById('copy').textContent === 'Copied', null, { timeout: 2000 });
@@ -408,7 +408,7 @@ const tests = {
     assert(await page.textContent('#copy') === 'Copied', 'second rapid click did not keep "Copied" feedback');
 
     // Wait past the 1500ms reset window
-    await page.waitForFunction(() => document.getElementById('copy').textContent === 'Copy it', null, { timeout: 3000 });
+    await page.waitForFunction(() => document.getElementById('copy').textContent === 'Copy table', null, { timeout: 3000 });
     const count = await page.evaluate(() => window.__copied.length);
     assert(count === 2, `expected 2 clipboard writes, got ${count}`);
 
@@ -420,7 +420,7 @@ const tests = {
     await page.waitForTimeout(150);
     await boxCopy.click();
     await page.waitForFunction(() => document.querySelector('#boxes button').textContent === 'Copy', null, { timeout: 3000 });
-    return 'restored "Copy it" and "Copy" after rapid double-clicks';
+    return 'restored "Copy table" and "Copy" after rapid double-clicks';
   },
 
   async 'copy failure keeps dirty true and preserves focus and scroll'(page, assert) {
@@ -481,7 +481,7 @@ const tests = {
     assert(afterFail.ta && afterFail.ta.readonly && afterFail.ta.position === 'fixed' && afterFail.ta.opacity === '0', `fallback textarea attributes wrong: ${JSON.stringify(afterFail.ta)}`);
 
     // Wait for label restore after failure
-    await page.waitForFunction(() => document.getElementById('copy').textContent === 'Copy it', null, { timeout: 3000 });
+    await page.waitForFunction(() => document.getElementById('copy').textContent === 'Copy table', null, { timeout: 3000 });
 
     // Now let legacy execCommand succeed and confirm dirty becomes false while focus stays on #copy
     await page.evaluate(() => { window.__execResult = true; });
@@ -704,6 +704,7 @@ const tests = {
     await page.click('#moods [data-m="9,12,26"]');
     assert(await page.isHidden('#eveningset'), 'the evening stayed on after choosing one light');
     return 'both kinds, both toolkits, 97 and 1729 values';
+  },
 
   async 'import 68-byte and 132-byte .table files, Undo restores marks, and reject bad sizes'(page, assert) {
     const shortTablePath = path.resolve(__dirname, '../../emulator/web/ucity-night.table');
