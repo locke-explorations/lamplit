@@ -26,7 +26,10 @@ A game that needs one set of marks writes 68 bytes from `$80`:
 ```asm
     ldh a, [$FF78]
     cp $4C              ; is the light part there?
-    jr nz, .ordinary    ; no: keep your normal night colors
+    jr nz, .ordinary    ; no: keep your normal night colors and write nothing
+    ldh a, [$FF79]
+    cp $01              ; format 1?
+    jr nz, .ordinary    ; no: leave it alone and write nothing
     ld a, $80           ; the first set of marks, then ambient light, then the switch
     ldh [$FF78], a
     ld hl, LightTable
@@ -39,10 +42,12 @@ A game that needs one set of marks writes 68 bytes from `$80`:
 .ordinary
 ```
 
-**Three rules**
+**Four rules**
 
+- **Look before you write.** `$FF78` has to read `$4C`, and `$FF79` then `$01`, the format. If not, write to neither: it's an ordinary Game Boy Color, or a later format with another table.
 - **Write everything before you switch the light on:** all 64 marks from `$80` to `$BF`, the three ambient values, and `$C3` last. The console may not clear the marks and ambient values at a reset,
   so whatever you leave out may still hold what the last game wrote. The loop above has the right order. If you use the second set, write `$40` to `$7F` before that too.
+  `LightSet` and `light_set` do that for a whole table, `LightSetOne` and `light_set_one` for 68 bytes. If the light is already on, call them when VBlank starts: they finish before the next picture, at normal speed too. In the middle of a picture, the lines drawn meanwhile can mix the old table with the new one.
 - **No waiting between two writes,** in double speed either. The chip needs at most 5 of its clocks for a mark, and two writes are at least 32 apart.
 - **Attribute bit 4 is free only in a Game Boy Color game.** There the console ignores it, for tiles and sprites. An original Game Boy, and a Game Boy Color that runs an original Game Boy game,
   use it to choose between a sprite's two palettes (OBP0 and OBP1). So take care with it in a cartridge that runs on both.
@@ -85,10 +90,23 @@ The macro checks the size at assembly time, adds 64 zero bytes
 The table carries no tile or sprite attributes. Keep any `LIGHT_SECOND` edits in the game.
 
 If you write 68 bytes directly as in the loop above, keep bit 1 of `$C3` clear or initialize the
-second set first. The kit's `LightOn` and `light_on()` write `$03`, so after you turn the light back on,
-marked tiles and sprites will use the second set, even if the original control byte was `$01`.
+second set first. The kit has `LightSetOne` and `light_set_one` for 68-byte tables, and `LightControl`
+and `light_control` to switch the light without changing which sets are in use:
 
-Run `python3 kit/rgbds/test_table.py` from the top folder with RGBDS on your path.
+| Constant | Value | Meaning |
+|---|---|---|
+| `LIGHT_OFF_ONE` | `$00` | Light off, first set only |
+| `LIGHT_ON_ONE` | `$01` | Light on, first set only |
+| `LIGHT_OFF_TWO` | `$02` | Light off, keep second set enabled (pause a two-set scene) |
+| `LIGHT_ON_TWO` (`LIGHT_ON`) | `$03` | Light on, second set enabled |
+
+`LightOff` and `light_off()` write `$00`, `LightOn` and `light_on()` write `$03`, as in Lamplit 1.0.
+To pause a scene with two sets, use `LIGHT_OFF_TWO` and then `LIGHT_ON_TWO`. With `$00`, tiles and sprites
+of the second set lose their marks while the scene is paused, and the first picture after the pause is lit without them.
+In a scene with one set, go on with `LIGHT_ON_ONE`. After `LightOn`, tiles and sprites with bit 4 set would use the second set.
+
+To test the kit, run `python3 kit/test_lifecycle.py` from the top folder (it needs gcc), and
+`python3 kit/rgbds/test_table.py` with RGBDS on your path.
 
 ## What it can't do
 

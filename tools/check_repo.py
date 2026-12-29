@@ -101,7 +101,7 @@ def links():
     return f'{n} links'
 
 SAME = ['emulator/core/light.c scenes/lakeside-walk/light/light.c', 'emulator/core/light.h scenes/lakeside-walk/light/light.h',
-        'kit/gbdk/light.c baked/sunset/lakeside/light.c scenes/lakeside-day/light.c', 'kit/gbdk/light.h baked/sunset/lakeside/light.h scenes/lakeside-day/light.h scenes/lakeside-night/light.h',
+        'scenes/lakeside-day/light.c baked/sunset/lakeside/light.c', 'scenes/lakeside-day/light.h baked/sunset/lakeside/light.h scenes/lakeside-night/light.h', # the kit of 1.0, which these cartridges were made with
         'baked/lanterns/lanterns.gbc baked/lanterns/out/scene.gbc', 'emulator/web/ucity-night.table scenes/test-garden/city-night.table', 'kit/LICENSE music/LICENSE',
         'chip/layout/mkhex.py scenes/lakeside-day/mkhex.py scenes/lakeside-night/mkhex.py', 'baked/sunset-water/program/splash.s scenes/sunset-wind/program/splash.s']
 def copies():

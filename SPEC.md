@@ -26,7 +26,7 @@ Both are there on Game Boy Color models only, whether the game runs in color mod
 - A write to `$FF79` with the address outside `$40` to `$C3` changes nothing, but the address still goes up.
 - The table can't be read back.
 - Writes work at any moment, in every PPU mode, and with the LCD off. No waiting is needed between two writes, also in double speed. (The chip stores a mark at most 5 of its 67 MHz clocks later. Two writes can't be closer than 32 of them.)
-- Without the extension `$FF78` reads `$FF` on a Game Boy Color. **That is the test a game makes:** `$4C` means the light is there.
+- Without the extension `$FF78` reads `$FF` on a Game Boy Color. **That is the test a game makes:** `$4C` means the light is there. Then `$FF79` has to read `$01`, or it is a later format that takes another table.
 
 ## 2. The table
 
@@ -107,7 +107,7 @@ All numbers are integers. 1024 stands for full light. The exact roundings are in
 
 ## 7. Where the extension isn't there
 
-- `$FF78` reads `$FF`, and writes to both addresses do nothing on a Game Boy Color. The kit's code looks once and then keeps its hands off.
+- `$FF78` reads `$FF`, and writes to both addresses do nothing on a Game Boy Color. The kit's code looks before it writes, and otherwise keeps its hands off.
 - Attribute bit 4 is ignored in color mode, so tiles and sprites marked for the second set look normal.
 - With the light on, a game loads its **daytime** colors, because the light does the darkening. Without the extension it should load ordinary night colors, or stay in daylight.
 

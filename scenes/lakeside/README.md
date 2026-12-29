@@ -48,7 +48,7 @@ makes the start content of the chip's memory, `chip/layout/light_demo.hex`.
 |---|---|
 | `scenery.py`, `art.py` | Draw the trees, the shore and the ground |
 | `fit.py`, `build.py` | Fit the picture into 8 palettes, and write the tables in `data.c` |
-| `main.c`, `sound.c` | The game. `light.c` and `light.h` come from the [light kit](../../kit/README.md) |
+| `main.c`, `sound.c` | The game. `light.c` and `light.h` come from the [light kit](../../kit/README.md) of Lamplit 1.0, kept in [`lakeside-day/`](../lakeside-day/) |
 
 ## Checked
 
