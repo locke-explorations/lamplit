@@ -1232,6 +1232,7 @@ function draw() {
 }
 /* ---- undo. Call remember() before a change. name: changes with the same name are one step until the next press */
 const past = []; let step = '', version = 0, nextVersion = 1, savedVersion = 0 // savedVersion: the scene version the last .zip has in it
+const opened = new Set(), unsaved = () => version !== savedVersion && !opened.has(version) // opened: versions that came straight from a .zip, so closing loses nothing
 function remember(name) {
   if (name && name === step) return; step = name
   past.push({version, made, chosen, S: {...S, wall: null, drawn: S.drawn.slice(), dry: S.dry?.slice(), want: {...S.want}, lamps: S.lamps.map(l => ({...l, field: null, ring: null, spots: spots(l)}))}})
@@ -1247,7 +1248,7 @@ function undo() {
 $('undo').onclick = undo
 for (const e of ['pointerdown', 'keydown']) addEventListener(e, e => { if (!e.repeat) step = '' }, true)
 addEventListener('keydown', e => { if (e.code === 'KeyZ' && (e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && !e.target.matches('input[type=text]')) { e.preventDefault(); undo() } })
-addEventListener('beforeunload', e => { if (version !== savedVersion) e.preventDefault() })
+addEventListener('beforeunload', e => { if (unsaved()) e.preventDefault() })
 /* ---- lamps */
 function lamps() {
   document.querySelectorAll('.spot').forEach(e => e.remove())
@@ -1409,7 +1410,10 @@ async function reopen(f) { // the .zip from the button below, also after it was 
   }
   if (!had['scene.json'] || !had['art.png'] || !had['walls.png']) throw new Error('not a scene')
   const known = tidy(JSON.parse(new TextDecoder().decode(had['scene.json']))), w = rgb(await load(had['walls.png']))
-  start({...known, art: rgb(await load(had['art.png'])), drawn: Int16Array.from({length: N}, (_, i) => w[i * 3]), edge: 0, dry: had['front.png'] && await first(had['front.png'])})
+  const art = rgb(await load(had['art.png'])), dry = had['front.png'] && await first(had['front.png'])
+  const lost = unsaved() // work that only Undo can bring back still gets the warning
+  start({...known, art, drawn: Int16Array.from({length: N}, (_, i) => w[i * 3]), edge: 0, dry})
+  if (!lost) opened.add(version)
 }
 async function open(f) {
   if (/\.zip$/i.test(f.name)) try { return await reopen(f) } catch { return say("That .zip isn't a scene saved from this page.") }
@@ -1523,7 +1527,7 @@ const give = async (name, data) => { // gives true if it was saved
   const packed = /\.zip$/.test(name), d = await self.claude?.use?.('downloads') // inside Claude, where only some kinds of files can be saved
   if (d) { try { await d.save({filename: packed ? name : 'glow-cartridge.zip', data: packed ? data : zip([[name, data]])}); return true } catch (e) { if (e.code !== 'declined') say("The file can't be saved here. Open this page in a browser and try again.") } return }
   const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([data])); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 60000); return true }
-$('save').onclick = async () => { if (made && await give('glow.gbc', made.rom) && version !== savedVersion) say('To change this scene another day, save the .zip beside it too. The cartridge can\'t be opened here again.') }
+$('save').onclick = async () => { if (made && await give('glow.gbc', made.rom) && unsaved()) say('To change this scene another day, save the .zip beside it too. The cartridge can\'t be opened here again.') }
 const png = async px => { const c = new OffscreenCanvas(W, H), d = new ImageData(W, H); for (let i = 0; i < N; i++) d.data.set([...px(i), 255], i * 4); c.getContext('2d').putImageData(d, 0, 0); return new Uint8Array(await (await c.convertToBlob({type: 'image/png'})).arrayBuffer()) }
 const CRC = Uint32Array.from({length: 256}, (_, n) => { for (let k = 0; k < 8; k++) n = n & 1 ? 0xEDB88320 ^ n >>> 1 : n >>> 1; return n >>> 0 })
 function zip(list) { // no packing, just one file

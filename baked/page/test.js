@@ -283,6 +283,22 @@ const tests = {
     await checkClose(p, 'closed');
     return 'clean at start and after save';
   },
+  async 'opening a saved scene does not ask before closing'(p, is) {
+    const asks = () => p.evaluate(() => { const e = new Event('beforeunload', { cancelable: true }); dispatchEvent(e); return e.defaultPrevented; });
+    await p.evaluate(() => { while (document.querySelectorAll('[data-w=drop]').length > 1) document.querySelector('[data-w=drop]').click(); });
+    await make(p); const file = await save(p, '#files'), was = await scene(p), open = () => reopen(p, file, async () => await scene(p) === was);
+    await p.reload(); await p.waitForFunction(() => self.maker?.state);
+    await open(); is(!await asks(), 'asks right after opening a saved scene');
+    await p.click('#t-scene'); await tap(p, 40, 60); is(await asks(), 'does not ask after a change to an opened scene');
+    await p.click('#undo'); is(!await asks(), 'still asks after undoing back to the opened scene');
+    await p.click('#undo'); is(!await asks(), 'asks after undoing back to the start');
+    // Opening a scene over unsaved work: only Undo can bring that work back.
+    await tap(p, 30, 60); const work = await scene(p);
+    await open(); is(await asks(), 'does not ask when unsaved work is behind the opened scene');
+    await p.click('#undo'); is(await scene(p) === work && await asks(), 'does not ask after Undo brings the unsaved work back');
+    await p.click('#undo'); await open(); await checkClose(p, 'closed');
+    return 'asks only after a change, or over unsaved work';
+  },
   async 're-making disables the plugin button and keeps failed saves clear'(p, is) {
     await p.evaluate(() => { document.querySelector('[data-w=drop]').click(); });
     await make(p);
