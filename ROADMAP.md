@@ -60,7 +60,9 @@ Collected for the next time a chip file is built. The file in the download stays
 - Done in the source, not built: the three ambient values start at 0 after a reset, like the light's switch. In the file in the download they keep what they had. No game here notices, because all of them write the values first.
 - Done in the source, not built: the link to the Game Boy core takes over a pixel only when it is new, instead of all the time, and holds back a pixel by one memory clock if clock jitter would place two pixels less than 16 clocks apart.
 - Done in the source, not built: reset takes precedence over a simultaneous mark write, mark writes wait past `ph[0]` to avoid a same-address read/write collision on Gowin block RAM (`acr`), the first frames before a finished light picture is swapped in read zero instead of uninitialized PSRAM, and `MULTALU27X18` sets `.C_SEL(1'b1)` explicitly (with `LT_NO_DSP` able to disable the Gowin DSP path).
-- A memory test that fails stops, instead of starting again and again.
+- Done in the source, not built: the memory test ends at the first wrong word instead of reading everything. What makes a failed test start again and again in the file in the download is still not found: in simulation the older source ended after one pass too.
+- Done in the source, not built: a write to a cartridge no longer gets a second, unwanted write when HBlank DMA starts at the same moment. [How it was simulated](chip/sim/slot/README.md). The file in the download has no cartridge and isn't affected.
+- Not tried on a console: a build that takes its game from the cartridge slot (`--with-light-cart`). [Simulated only](chip/sim/slot/README.md). There is no such file here to load.
 - Every new file gets the full safety check before it goes near a console, and its own checksum.
 
 ## 4. The light in more emulators and other consoles

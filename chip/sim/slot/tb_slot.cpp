@@ -41,7 +41,6 @@ static void slot_step(){ static uint16_t la=0; static bool lrd=true,lcs=true,lwr
   t->cart_drv=shifter; t->cart_q=cdrive?q:0xff;
   if(shifter&&t->fpga_drv) both++;                    // chip and shifter drive the same pins
   if(!toChip&&cdrive) shiftfight++;                   // shifter and cartridge drive the same pins
-  if(!powered&&(!rd||!wr)) {}
   if(!rd&&!wr) rdwr++;
   if(!wr&&lwr){ wrfall=cyc; wa=a; wd=t->c_d; if(cyc-dchg<setupmin) setupmin=cyc-dchg; if(t->hdma) hdma_wr++; }
   if(!wr&&!lwr&&(a!=wa||t->c_d!=wd)) unstable++;
@@ -82,7 +81,7 @@ int main(int c,char**v){ Verilated::commandArgs(c,v); FILE*f=fopen(v[1],"rb"); f
     if(fsat&&cyc==fsat){ fsat=0; // the engine saw the frame start a few clocks ago
       { static uint64_t last=0; uint32_t clk=(uint32_t)((cyc-last)/16); last=cyc; if(fr>=from&&n==23040){ static uint8_t six[69120]; if((cur_rg.ctl&1)&&g==23040) memcpy(six,got,69120); else for(int i=0;i<23040;i++) for(int k=0;k<3;k++){ int z=(px[i]>>(5*k))&31; six[3*i+k]=(z<<1)|(z>>4); } fwrite(six,1,69120,o1); fwrite(px,2,23040,o1); fwrite(tag,1,23040,o1); fwrite(&cur_rg,1,132,o1); fwrite(&clk,4,1,o1); fflush(o1); } }
       if(n==23040){ bool on=cur_rg.ctl&1; compose(px,tag,cur_rg,writes,Fd,ref); long b=0; if(g!=23040) b=-1; else for(int i=0;i<69120;i++) b+=got[i]!=ref[i]; if(on&&ref_ok){ good++; if(b){ bad+=b; badf++; if(badf<6) printf("frame %d: %ld wrong, %d pixels out\n",fr,b,g); } }
-        if(0){ if(on) for(int i=0;i<69120;i++) got[i]=(got[i]<<2)|(got[i]>>4); static uint8_t pl[69120]; for(int i=0;i<23040;i++) for(int k=0;k<3;k++){ int z=(px[i]>>(5*k))&31; pl[3*i+k]=(z<<3)|(z>>2); } fwrite(on?got:pl,1,69120,o1); fwrite(pl,1,69120,o0); } }
+      }
       else if(fr>2) printf("frame %d: %d pixels\n",fr,n);
       if(t->busy&&!run){ if(nr){ memcpy(Fd,Fn,sizeof Fd); ref_ok=true; } if(n==23040){ capture(px,tag,cur_rg,writes,M.raw); uc::light(M); memcpy(Fn,M.F,sizeof Fn); nr=true; } run=true; t0=cyc-38; }
       if(fr%50==0){ printf("frame %d, light %s, light pictures up to %.2f ms, checked %ld frames, wrong %ld\n",fr,(rg.ctl&1)?"on":"off",worst,good,badf); fflush(stdout); used=stock=0; }

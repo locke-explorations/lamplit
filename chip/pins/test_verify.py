@@ -10,6 +10,7 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import verify
 
 CLS_ATTRVALS = {
+    '0': 1,
     '1': 2,
     'SIG': 3,
     'INV': 4,
@@ -74,45 +75,38 @@ class TestVerify(unittest.TestCase):
             (1, 2, 'N1', 'F0'),
         })
 
-    def test_dff_checks_and_dffe_requires_ce(self):
+    def test_dff_kinds_and_blocked_clock_enable(self):
+        def cell(kind, bel):
+            return {'type': kind, 'attributes': {'NEXTPNR_BEL': bel}}
         cells = {
-            'ff_ok': {'type': 'DFF', 'attributes': {'NEXTPNR_BEL': 'X1Y2/DFF0'}},
-            'ff_re_ok': {'type': 'DFFRE', 'attributes': {'NEXTPNR_BEL': 'X1Y2/DFF2'}},
-            'ff_re_no_ce': {'type': 'DFFRE', 'attributes': {'NEXTPNR_BEL': 'X1Y2/DFF4'}},
-            'ff_re_ce_and_1': {'type': 'DFFRE', 'attributes': {'NEXTPNR_BEL': 'X1Y2/DFF6'}},
-            'ff_re_none': {'type': 'DFFRE', 'attributes': {'NEXTPNR_BEL': 'X2Y2/DFF0'}},
-            'ff_re_direct': {'type': 'DFFRE', 'attributes': {'NEXTPNR_BEL': 'X2Y2/DFF2'}},
-            'ff_re_wrong_base': {'type': 'DFFRE', 'attributes': {'NEXTPNR_BEL': 'X2Y2/DFF4'}},
-            'ff_bad_kind': {'type': 'DFFR', 'attributes': {'NEXTPNR_BEL': 'X2Y2/DFF6'}},
+            'ok': cell('DFF', 'X1Y2/DFF0'),
+            'ok_e': cell('DFFRE', 'X1Y2/DFF2'),            # a normally wired enable leaves no trace in the slice
+            'ok_e_by_name': cell('DFFRE', 'X1Y2/DFF4'),
+            'inverted': cell('DFFRE', 'X1Y2/DFF6'),
+            'held_at_0': cell('DFFR', 'X2Y2/DFF0'),        # stops a flip-flop without an enable just as well
+            'other_kind': cell('DFFRE', 'X2Y2/DFF2'),
+            'other_kind_no_e': cell('DFFR', 'X2Y2/DFF4'),
+            'absent': cell('DFFR', 'X3Y2/DFF0'),
         }
         bels = {
-            (2, 1): {
-                'DFF0': {'DFF'},
-                'DFF2': {'DFFR'},
-                'DFF4': {'DFFR'},
-                'DFF6': {'DFFR'},
-            },
-            (2, 2): {
-                'DFF0': {'DFFR'},
-                'DFF2': {'DFFRE'},
-                'DFF4': {'DFFS'},
-                'DFF6': {'DFFS'},
-            },
+            (2, 1): {'DFF0': {'DFF'}, 'DFF2': {'DFFR'}, 'DFF4': {'DFFRE'}, 'DFF6': {'DFFR'}},
+            (2, 2): {'DFF0': {'DFFR'}, 'DFF2': {'DFFS'}, 'DFF4': {'DFFS'}},
         }
         cls_map = {
-            (2, 1, 0): {'CEMUX_1': CLS_ATTRVALS['1']},
-            (2, 1, 1): {'CEMUX_CE': CLS_ATTRVALS['SIG']},
-            (2, 1, 2): {'CEMUX_1': CLS_ATTRVALS['1']},
-            (2, 1, 3): {'CEMUX_CE': CLS_ATTRVALS['SIG'], 'CEMUX_1': CLS_ATTRVALS['1']},
-            (2, 2, 0): None,
-            (2, 2, 2): {'CEMUX_CE': CLS_ATTRVALS['SIG']},
+            (2, 1, 0): {},
+            (2, 1, 1): {},
+            (2, 1, 3): {'CEMUX_CE': CLS_ATTRVALS['INV']},
+            (2, 2, 0): {'CEMUX_1': CLS_ATTRVALS['0']},
         }
         n, bad, ex = verify.check_dffs(cells, bels, lambda y, x, s: cls_map.get((y, x, s)), CLS_ATTRVALS)
-        self.assertEqual(n, 8)
-        self.assertEqual(bad, 5)
-        self.assertEqual(ex[('DFFRE', 'missing CE')], 3)
-        self.assertEqual(ex[('DFFRE', "['DFFS']")], 1)
-        self.assertEqual(ex[('DFFR', "['DFFS']")], 1)
+        self.assertEqual((n, bad), (8, 5))
+        self.assertEqual(ex, {
+            ('DFFRE', 'clock enable blocked'): 1,
+            ('DFFR', 'clock enable blocked'): 1,
+            ('DFFRE', "['DFFS']"): 1,
+            ('DFFR', "['DFFS']"): 1,
+            ('DFFR', '[]'): 1,
+        })
 
     def test_lut_checks_and_ssram_child_skip(self):
         cells = {

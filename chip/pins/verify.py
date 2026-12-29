@@ -72,16 +72,14 @@ def check_luts(cells, bels, skip_ssram_luts=None):
     return n, bad, samples
 
 
-def has_ce_enabled(attrs, cls_attrvals):
-    """True when the CLS slice attributes route CE from a signal (not tied to 1)."""
-    if attrs is None:
-        return False
-    return (attrs.get('CEMUX_CE') == cls_attrvals['SIG']
-            and attrs.get('CEMUX_1') != cls_attrvals['1'])
+def ce_blocked(attrs, cls_attrvals):
+    """True when the slice inverts its clock enable or holds it at 0.
+    That is the only switch a slice has for it. An enable that is wired as usual, or always 1, leaves no trace here. The wire itself is checked with the others."""
+    return attrs is not None and (attrs.get('CEMUX_CE') == cls_attrvals['INV'] or attrs.get('CEMUX_1') == cls_attrvals['0'])
 
 
 def check_dffs(cells, bels, cls_attrs_fn, cls_attrvals):
-    """Verify DFF* cell kinds and require CE enable fuses for DFF*E cells."""
+    """Verify DFF* cell kinds, and that no slice blocks the clock enable of its flip-flops."""
     bad = n = 0
     ex = collections.Counter()
     for name, c in cells.items():
@@ -91,24 +89,19 @@ def check_dffs(cells, bels, cls_attrs_fn, cls_attrvals):
         x, y, z = map(int, m.groups())
         n += 1
         q = bels.get((y, x), {}).get('DFF%d' % z) or set()
-        if c['type'] in q:
-            continue
-        if c['type'].endswith('E'):
-            base = c['type'][:-1]
-            if base not in q:
-                bad += 1
-                ex[c['type'], str(sorted(map(str, q)))[:40]] += 1
-            elif not has_ce_enabled(cls_attrs_fn(y, x, z // 2), cls_attrvals):
-                bad += 1
-                ex[c['type'], 'missing CE'] += 1
-        elif c['type'] not in q:
+        base = c['type'][:-1] if c['type'].endswith('E') else c['type']
+        if base not in q and c['type'] not in q:
             bad += 1
             ex[c['type'], str(sorted(map(str, q)))[:40]] += 1
+        elif ce_blocked(cls_attrs_fn(y, x, z // 2), cls_attrvals):
+            bad += 1
+            ex[c['type'], 'clock enable blocked'] += 1
     return n, bad, ex
 
 
 def check_ram16sdp4(cells, bels, cls_attrs_fn, cls_attrvals):
-    """Verify GW5A RAM16SDP4 INIT_0..3 data LUTs, zeroed LUT4/LUT5, and SSRAM slice attrs."""
+    """Verify GW5A RAM16SDP4 INIT_0..3 data LUTs, zeroed LUT4/LUT5, and SSRAM slice attrs.
+    Only tried on made-up data: Apicula's 0.36 chip database has no such memory for this chip, so no real file has one yet."""
     bad = n = 0
     samples = []
     for name, c in cells.items():
@@ -249,7 +242,7 @@ def main():
                 cls_cache[key] = None if table is None else U.parse_attrvals(tile, slice_info, table, attrids.cls_attrids, 'CLS')
         return cls_cache[key]
 
-    # flip-flop kinds (strictly checking CE enable for DFF*E)
+    # flip-flop kinds, and their clock enables
     n, bad, ex = check_dffs(M['cells'], bels, cls_attrs, attrids.cls_attrvals)
     print('flip-flops', n, 'different kind', bad, ex.most_common(6))
 
