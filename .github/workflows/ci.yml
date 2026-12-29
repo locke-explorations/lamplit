@@ -88,6 +88,8 @@ jobs:
         run: node baked/check.js
       - name: The web emulator wrapper and its safety checks
         run: node emulator/web/test_api.js
+      - name: The GB Studio 4.3.3 live-light plugin and its C/emulator checks
+        run: node kit/gb-studio-live/test_plugin.js
       - name: The light in C against the chip's exact model, with memory checks
         run: |
           mkdir -p /tmp/light

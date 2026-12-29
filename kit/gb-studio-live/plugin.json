@@ -1,0 +1,11 @@
+{
+  "id": "lamplit_live",
+  "type": "enginePlugin",
+  "name": "Lamplit Live",
+  "author": "Lamplit",
+  "description": "Real-time hardware lighting for Lamplit format 1 ($FF78/$FF79) in GB Studio 4.3.3. Separate from the baked \"lamplit\" starter plugin.",
+  "version": "2.0.0",
+  "gbsVersion": "4.3.3",
+  "license": "MIT",
+  "url": "https://github.com/locke-explorations/lamplit/tree/main/kit/gb-studio-live"
+}
