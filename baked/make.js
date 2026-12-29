@@ -2,13 +2,13 @@
 // make.js: from a drawing and lamps to a cartridge that runs, and to files for your own game.
 //   node make.js scene.json [folder for the results]
 //   node make.js one.png two.png ... [folder]      pictures that are lit already, they share their tiles
-//   --time 8     with pictures: show each for 8 refreshes (60 are a second) and start over. Without it, buttons turn the pages
+//   --time 8     with PNGs or curves: show each for 8 refreshes (60 are a second) and start over. Without it, buttons turn the pages
 //   --gbdk       also writes the files for a game in C, made with GBDK-2020
 //   --gbstudio   also writes a plugin for GB Studio (it takes the half version by itself), see player/gbstudio/README.md
 //   --lake 80,32 with pictures: water with real waves from line 80 on, 32 lines high (in scene.json: "lake", see lake-rom.js)
 //                --lake 88,32,banks.png: what is white in that picture stands in front of the water, such as the banks of a pond
 //   --half       half the processor time and half the space for colors, a little rougher
-//   --report-space  run baked/table-space on the baked tiles and looks and print byte savings (alias: --table-space)
+//   --report-space  estimate potential tile and look savings without changing the ROM or player (alias: --table-space)
 // SPDX-License-Identifier: MIT
 // Copyright (C) 2026 locke-explorations
 'use strict';
@@ -21,12 +21,14 @@ const USAGE = [
   '  node make.js one.png two.png ... [folder]',
   '',
   'Options:',
-  '  --time N                       show each picture for N refreshes (0 to 255, 60 are a second)',
-  '  --lake FROM,LINES[,FRONT.png]  water with waves from line FROM, LINES (16, 24 or 32) high',
+  '  --time N                       PNGs or curves: N refreshes per look (1 to 255, 0 for manual)',
+  '  --lake FROM,LINES[,FRONT.png]  PNG inputs only. Start at FROM, height 16, 24 or 32.',
+  '                                 For JSON scenes, set "lake" at the top level.',
   '  --half                         half the processor time and half the space for colors',
   '  --gbdk                         also write files for a game in C with GBDK-2020',
   '  --gbstudio                     also write a plugin for GB Studio (uses --half)',
-  '  --report-space                 print raw vs deduplicated ROM size via table-space (alias: --table-space)',
+  '  --report-space                 estimate tile and look savings (alias: --table-space)',
+  '                                 ROM bytes and player stay unchanged',
   '  -h, --help                     show this help',
 ].join('\n');
 function parseTime(v) {
@@ -77,6 +79,25 @@ const picture = f => {
 };
 const say = (() => { let last = -1; return f => { const p = Math.round(f * 100); if (p !== last && process.stderr.isTTY) process.stderr.write(`\rbaking ${p}%  `); last = p; if (f === 1 && process.stderr.isTTY) process.stderr.write('\n'); }; })();
 const num = Number.isFinite, isHex = c => typeof c === 'string' && /^#[0-9a-f]{6}$/i.test(c), toHex = c => typeof c === 'string' ? c : '#' + c.map(v => Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, '0')).join('');
+// Warn about likely typos without treating a scene as a closed schema.
+// Allow a case change or one insertion, deletion, substitution or adjacent swap.
+function nearKey(a, b) {
+  if (a.length > b.length) [a, b] = [b, a];
+  if (b.length - a.length > 1) return false;
+  let i = 0;
+  while (i < a.length && a[i] === b[i]) i++;
+  if (a.length < b.length) return a.slice(i) === b.slice(i + 1);
+  return a.slice(i + 1) === b.slice(i + 1) ||
+    (a[i] === b[i + 1] && a[i + 1] === b[i] && a.slice(i + 2) === b.slice(i + 2));
+}
+function warnKeys(obj, prefix, keys, f) {
+  for (const key of Object.keys(obj)) {
+    if (keys.includes(key)) continue;
+    // Short keys like "on" are too easy to confuse with unrelated metadata.
+    const match = keys.find(k => k.length >= 4 && nearKey(key.toLowerCase(), k.toLowerCase()));
+    if (match) console.error(`Warning: ${f} ignores "${prefix}${key}". Did you mean "${prefix}${match}"?`);
+  }
+}
 function validateTrack(keys, isColor, label, f) {
   if (!Array.isArray(keys) || !keys.length) fail(`${label} in ${f} has to be a non-empty list of [time, value] pairs`);
   let prev = -1;
@@ -95,14 +116,17 @@ function validateTrack(keys, isColor, label, f) {
 }
 function validateSunCast(sc, label, f) {
   if (!isObj(sc)) fail(`${label} in ${f} has to be an object`);
+  warnKeys(sc, 'sunCast.', ['pattern', 'camera', 'placement', 'horizon', 'centre', 'samples', 'pose', 'poseStep', 'ground'], f);
   const rows = sc.pattern;
   if (!Array.isArray(rows) || !rows.length || typeof rows[0] !== 'string' || !rows[0].length) fail(`${label}.pattern in ${f} has to be a non-empty list of equal-length "." and "#" strings`);
   const w = rows[0].length;
   for (const r of rows) if (typeof r !== 'string' || r.length !== w || /[^.#]/.test(r)) fail(`${label}.pattern in ${f} has to be a rectangular grid of "." and "#"`);
   if (!isObj(sc.camera)) fail(`${label}.camera in ${f} has to be an object`);
+  warnKeys(sc.camera, 'sunCast.camera.', ['focal', 'height', 'repeat', 'poses'], f);
   for (const k of ['focal', 'height', 'repeat', 'poses']) if (!num(sc.camera[k]) || sc.camera[k] <= 0) fail(`${label}.camera.${k} in ${f} has to be a positive number`);
   if (!Number.isSafeInteger(sc.camera.poses)) fail(`${label}.camera.poses in ${f} has to be a whole number`);
   if (!isObj(sc.placement)) fail(`${label}.placement in ${f} has to be an object`);
+  warnKeys(sc.placement, 'sunCast.placement.', ['span', 'depth', 'left', 'position', 'skew', 'rake', 'penumbra'], f);
   for (const k of ['span', 'depth']) if (!num(sc.placement[k]) || sc.placement[k] <= 0) fail(`${label}.placement.${k} in ${f} has to be a positive number`);
   for (const k of ['left', 'position']) if (!num(sc.placement[k])) fail(`${label}.placement.${k} in ${f} has to be a number`);
   for (const k of ['skew', 'rake']) if (sc.placement[k] !== undefined && !num(sc.placement[k])) fail(`${label}.placement.${k} in ${f} has to be a number`);
@@ -120,6 +144,7 @@ function validateCurves(s, f) {
   const hasPerLamp = (s.lamps || []).some(l => l.curve !== undefined);
   if (s.curves !== undefined) {
     if (!isObj(s.curves)) fail(`"curves" in ${f} has to be an object`);
+    warnKeys(s.curves, 'curves.', ['frames', 'ambient', 'lamps'], f);
     if (!Number.isInteger(s.curves.frames) || s.curves.frames < 2 || s.curves.frames > 85) fail(`"curves.frames" in ${f} has to be a whole number from 2 to 85`);
     if (s.curves.ambient !== undefined) {
       if (!Array.isArray(s.curves.ambient) || !s.curves.ambient.length) fail(`"curves.ambient" in ${f} has to be a non-empty list of { y, keys }`);
@@ -142,6 +167,12 @@ function validateCurves(s, f) {
     for (const l of s.lamps || []) if (l.curve) for (const [t] of l.curve) if (t > maxT) maxT = t;
     const derived = maxT + 1;
     if (!Number.isInteger(derived) || derived < 2 || derived > 85) fail(`derived curve frame count (${derived}) in ${f} has to be from 2 to 85; set "curves.frames" explicitly`);
+  } else {
+    const moving = (s.lamps || []).findIndex(l => l.sunCast && l.sunCast.poseStep);
+    if (moving >= 0) fail(`A nonzero "sunCast.poseStep" on lamp ${moving + 1} in ${f} needs "curves.frames" or a per-lamp "curve". Use 0 for a fixed pose.`);
+    const missing = (s.lamps || []).findIndex(l => l.sunCast && (!l.spots || !l.spots.length));
+    if (missing >= 0) fail(`Interactive sunCast lamp ${missing + 1} in ${f} needs a first spot for the switch. Add "spots": [{"x": 80, "y": 60, "bulb": false}] to the lamp or use "curves.frames" for playback.`);
+    if (time > 0) fail(`--time ${time} cannot advance an interactive scene. Omit --time for lamp controls or use PNGs, "curves.frames" or a per-lamp "curve" for timed playback.`);
   }
   if ((s.curves !== undefined || hasPerLamp) && (!s.curves || s.curves.ambient === undefined) && Array.isArray(s.ambient)) {
     let prev = -1;
@@ -174,6 +205,7 @@ function sceneFile(f) {
   const text = fs.readFileSync(f, 'utf8'); let s;
   try { s = JSON.parse(text); } catch (e) { const at = /position (\d+)/.exec(e.message); fail(`${f} has a typing mistake${at ? ` near line ${text.slice(0, +at[1]).split('\n').length}` : ''}. Often it's a comma too many or a quote missing`); }
   if (!isObj(s)) fail(`${f} has to be a JSON object`);
+  warnKeys(s, '', ['name', 'art', 'walls', 'ambient', 'haze', 'ground', 'levels', 'on', 'lamps', 'bake', 'lake', 'curves', 'maker'], f);
   if (typeof s.art !== 'string' || !s.art) fail(`${f} needs "art", the name of your drawing`);
   if (s.walls !== undefined && s.walls !== null && typeof s.walls !== 'string') fail(`"walls" in ${f} has to be a file name`);
   if (s.name !== undefined && typeof s.name !== 'string') fail(`"name" in ${f} has to be text`);
@@ -185,26 +217,34 @@ function sceneFile(f) {
   if (s.on !== undefined && !(Array.isArray(s.on) && s.on.every(v => typeof v === 'boolean'))) fail(`"on" in ${f} has to be a list of true or false`);
   if (s.bake !== undefined) {
     if (!isObj(s.bake)) fail(`"bake" in ${f} has to be an object`);
+    warnKeys(s.bake, 'bake.', Object.keys(Glow.DEFAULTS), f);
     if (s.bake.every !== undefined && ![2, 4].includes(s.bake.every)) fail(`"bake.every" in ${f} has to be 2 or 4`);
   }
   if (s.lake !== undefined) {
     if (!isObj(s.lake)) fail(`"lake" in ${f} has to be an object`);
+    warnKeys(s.lake, 'lake.', ['from', 'lines', 'wind', 'own', 'front'], f);
     for (const k of ['from', 'lines', 'wind', 'own']) if (s.lake[k] !== undefined && !num(s.lake[k])) fail(`"lake.${k}" in ${f} has to be a number`);
     if (s.lake.front !== undefined && s.lake.front !== null && typeof s.lake.front !== 'string') fail(`"lake.front" in ${f} has to be a file name`);
   }
   if (s.lamps !== undefined && !Array.isArray(s.lamps)) fail(`"lamps" in ${f} has to be a list`);
   (s.lamps || []).forEach((l, i) => {
     if (!isObj(l)) fail(`lamp ${i + 1} in ${f} has to be an object`);
+    warnKeys(l, `lamps[${i}].`, ['name', 'color', 'power', 'spots', 'field', 'sunCast', 'curve'], f);
     if (l.name !== undefined && typeof l.name !== 'string') fail(`"name" of lamp ${i + 1} in ${f} has to be text`);
     if (typeof l.color !== 'string' || !/^#[0-9a-f]{6}$/i.test(l.color)) fail(`lamp ${i + 1} in ${f} needs a color like "#ffa440"`);
     if (l.sunCast !== undefined) {
       validateSunCast(l.sunCast, `"sunCast" of lamp ${i + 1}`, f);
+      if (l.ground !== undefined) console.error(`Warning: lamp ${i + 1} in ${f} ignores "ground" at lamp level. Put "ground" inside "sunCast" for the mask.`);
       if (l.spots !== undefined && !Array.isArray(l.spots)) fail(`"spots" of lamp ${i + 1} in ${f} has to be a list`);
     } else if (!Array.isArray(l.spots) || !l.spots.length) fail(`lamp ${i + 1} in ${f} needs "spots", for example [{ "x": 60, "y": 32, "r": 3 }]`);
     if (l.curve !== undefined) validateTrack(l.curve, false, `"curve" of lamp ${i + 1}`, f);
-    if (l.power !== undefined && !num(l.power)) fail(`"power" of lamp ${i + 1} in ${f} has to be a number`);
+    // Validate cached fields before any rendering path can use them. JSON arrays are dense.
+    const nonnegative = v => num(v) && v >= 0;
+    if (l.field !== undefined && (!Array.isArray(l.field) || l.field.length !== Glow.N || !l.field.every(nonnegative))) fail(`"field" of lamp ${i + 1} in ${f} needs ${Glow.N} finite non-negative numbers, one per pixel`);
+    if (l.power !== undefined && !nonnegative(l.power)) fail(`"power" of lamp ${i + 1} in ${f} has to be a finite non-negative number`);
     for (const p of l.spots || []) {
-      if (!isObj(p) || !num(p.x) || !num(p.y) || ['r', 'power'].some(k => p[k] !== undefined && !num(p[k]))) fail(`the spots of lamp ${i + 1} in ${f} need numbers for x and y, for example { "x": 60, "y": 32, "r": 3 }`);
+      if (!isObj(p) || !num(p.x) || !num(p.y) || (p.r !== undefined && !num(p.r))) fail(`the spots of lamp ${i + 1} in ${f} need numbers for x and y, for example { "x": 60, "y": 32, "r": 3 }`);
+      if (p.power !== undefined && !nonnegative(p.power)) fail(`spot "power" of lamp ${i + 1} in ${f} has to be a finite non-negative number`);
       if (p.x < 0 || p.y < 0 || p.x > 159 || p.y > 143) console.error(`lamp ${i + 1} in ${f} hangs outside of the picture, which is 160x144`);
     }
   });
@@ -214,6 +254,7 @@ function sceneFile(f) {
 const started = Date.now(); let out, baked, pics, name, rom = null, lit = null, looks = null, scene = null, lake = null, curveMode = false;
 const player = p => fs.readFileSync(path.join(__dirname, `player/demo${lake ? '-lake' : p}.bin`)), wet = (l, ground) => { if (studio) fail('--gbstudio can not make a lake yet'); if (gbdk) fail('--gbdk can not make a lake yet, only the RGBDS files can'); try { lake = LakeRom.check(l, ground, half.every || (scene && scene.bake && scene.bake.every), scene && scene.lamps); } catch (e) { fail(e.message); } pics = LakeRom.mirror(pics, lake, scene && scene.lamps, looks); };
 if (/\.json$/i.test(args[0])) {
+  if (water) fail('--lake is for PNG inputs only. In a JSON scene, set "lake": { "from": 80, "lines": 32 } at the top level.');
   scene = sceneFile(args[0]); const at = path.dirname(args[0]); name = path.basename(args[0], path.extname(args[0])); out = args[1] || path.join(at, 'out');
   scene.art = picture(path.join(at, scene.art)).rgb; scene.walls = scene.walls ? picture(path.join(at, scene.walls)).rgb.filter((_, i) => i % 3 === 0) : null;
   curveMode = scene.curves !== undefined || (scene.lamps || []).some(l => l.curve !== undefined);
@@ -288,7 +329,7 @@ const sceneInfo = curveMode ? null : scene;
 fs.mkdirSync(out, { recursive: true }); const save = (f, d) => { fs.writeFileSync(path.join(out, f), d); console.log(`  ${f}  ${d.length} bytes`); }, id = name.replace(/[^A-Za-z0-9_]/g, '_').replace(/^(?=\d)/, '_'); // a label can't start with a digit
 console.log(`${out}:`);
 save(`${name}.gbc`, rom);
-save(`${id}.tiles`, Glow.tiles(baked));
+const tiles = Glow.tiles(baked); save(`${id}.tiles`, tiles);
 const all = Buffer.concat(baked.colors.map((_, i) => Buffer.from(Glow.colors(baked, i)))); save(`${id}.looks`, all);
 if (lit) save(`${id}.walker`, Rom.walker(lit, looks, scene.ground || 128));
 if (lake) { save(`${id}.lake`, LakeRom.data(baked)); save(`${id}_water.asm`, Buffer.from(LakeRom.water(baked))); }
@@ -305,11 +346,12 @@ const show = sceneInfo ? [...new Set([0, ...scene.lamps.map((_, i) => (scene.lev
 show.forEach((k, c) => [Uint8Array.from(pics[k], v => Math.round(v * 255)), LakeRom.show(Glow, baked, k)].forEach((p, r) => { for (let y = 0; y < 144; y++) sheet.set(p.subarray(y * 480, y * 480 + 480), ((r * 148 + y) * SW + c * 164) * 3); }));
 show.forEach(k => { const g = LakeRom.show(Glow, baked, k), w = pics[k]; for (let y = 0; y < 144; y += 4) for (let x = 0; x < 160; x += 4) for (let q = 0; q < 3; q++) { let d = 0; for (let j = 0; j < 4; j++) for (let i = 0; i < 4; i++) { const n = ((y + j) * 160 + x + i) * 3 + q; d += g[n] - w[n] * 255; } err += Math.abs(d / 16); } }); err /= show.length * 4320;
 save('preview.png', Png.write(SW, 292, sheet));
-console.log(`${pics.length} looks, ${((6120 + all.length) / 1024).toFixed(0)} KB of cartridge space, ${((Date.now() - started) / 1000).toFixed(1)} seconds. Average color error ${err.toFixed(1)} of 255 ${err < 2.5 ? '(very close)' : err < 4 ? '(good, look at the preview)' : '(rough: try fewer different colors in one spot, or fewer lamps)'}`);
+console.log(`${pics.length} looks, ${tiles.length + all.length} bytes for .tiles + .looks, ${rom.length} bytes for the .gbc file, ${((Date.now() - started) / 1000).toFixed(1)} seconds. Average color error ${err.toFixed(1)} of 255 ${err < 2.5 ? '(very close)' : err < 4 ? '(good, look at the preview)' : '(rough: try fewer different colors in one spot, or fewer lamps)'}`);
 if (reportSpace) {
   const TableSpace = require('./table-space/index.js');
-  const space = TableSpace.summary(TableSpace.plan([{ tiles: Glow.tiles(baked), looks: all }]));
+  const space = TableSpace.summary(TableSpace.plan([{ tiles, looks: all }]));
   const pct = (space.saved * 100 / space.raw).toFixed(1);
+  console.log('Potential savings for .tiles and .looks only. ROM bytes and player stay unchanged.');
   console.log(`table-space: ${space.raw} raw bytes -> ${space.stored} stored bytes (${space.saved} saved, ${pct}%). Tiles: mode ${space.tiles.mode}, ${space.tiles.raw} -> ${space.tiles.stored} (${space.tiles.saved} saved). Looks: mode ${space.looks.mode}, ${space.looks.raw} -> ${space.looks.stored} (${space.looks.saved} saved).`);
 }
 if (pics.length === 1) console.log('A single picture whose light never changes may look as good or better with png2hicolorgb: https://github.com/bbbbbr/png2hicolorgb');

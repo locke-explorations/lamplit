@@ -58,6 +58,10 @@ It writes `scene.gbc`, a preview picture, and the files for your own game. A sce
 
 All levels of all lamps multiplied can't be more than 85: 3 lamps with 4 levels are 64 states, 4 lamps with 3 levels are 81.
 
+Interactive scenes use the lamp controls. A positive `--time` requires a sequence of PNGs or a scene with curves. Omit it or use `--time 0` for manual control.
+
+Check the terminal for spelling warnings. For example, `bake.evrey` has no effect. Use `bake.every` instead. The maker suggests likely corrections without changing the file. You can keep extra notes and Maker settings in the JSON.
+
 ### Water with real waves
 
 ![Three lanterns around a pond, mirrored in moving water](pond/pond.png)
@@ -79,7 +83,7 @@ Add this to a scene, and what you've drawn there becomes a lake that mirrors eve
 [`lake/`](lake/) is a whole example, and [`pond/`](pond/) one with banks and an island. In the cartridge, Down skips a stone. In the browser page, press **Tap the water** and tap the pond in your picture, or pull the slider for a lake from side to side. With your own lit pictures: `node make.js day1.png day2.png --lake 80,32`, and for a pond with banks `--lake 80,32,banks.png`, where `banks.png` is the `front` picture.
 
 The waves are worked out on the console while you play, 60 times a second: a small simulation moves the height of the water at 20 places on each line, and its slope bends the mirror there.
-It needs `--half` left out, `--gbdk` cannot make it yet, and the ground can't run through the lake. In mGBA a few dots of the waves come slightly early.
+For a lake, leave out `--half`, `--gbdk` and `--gbstudio`. Keep the ground clear of the lake. In mGBA a few dots of the waves come slightly early.
 
 **Pictures you've lit yourself**, for example in Blender, work too. They need the same view, because they share their tiles:
 
@@ -87,11 +91,17 @@ It needs `--half` left out, `--gbdk` cannot make it yet, and the ground can't ru
 node make.js day1.png day2.png day3.png out --time 12
 ```
 
-`--time 12` shows each for 12 refreshes (60 are a second). Without it, A and B turn the pages. `--half` needs half the processor time and half the space, and looks a little rougher. `--report-space` (alias `--table-space`) runs `baked/table-space` after baking and prints exact raw vs deduplicated tile/look byte counts and savings.
+`--time 12` shows each for 12 refreshes (60 are a second). Without it, A and B turn the pages. `--half` needs half the processor time and half the space, and looks a little rougher.
+
+`--report-space` (alias `--table-space`) compares the raw `.tiles` and `.looks` data with alternative layouts after baking. The `saved` count shows how many bytes those layouts could save in the tables alone. It excludes player code, alignment and bank placement. The flag leaves the exported `.gbc` bytes and the player unchanged.
 
 ### Time-of-day curves and dappled sunlight
 
-To animate sky gradients, lamps, and patterned sunlight on independent clocks straight into a `.gbc` cartridge, add `"curves"` to `scene.json` (using [`light-curves`](light-curves/) and optionally [`sun-cast`](sun-cast/)). It accepts `2` to `85` frames and works with `--time N`, `--half`, `--lake`, `--gbdk`, `--gbstudio`, and `--report-space`:
+To animate sky gradients, lamps, and patterned sunlight with separate keys on one timeline in a `.gbc` file, add `"curves"` to `scene.json` (using [`light-curves`](light-curves/) and optionally [`sun-cast`](sun-cast/)). It accepts `2` to `85` frames and works with `--time N`, `--half`, `--gbdk`, `--gbstudio`, and `--report-space`.
+
+For water, add `"lake": { "from": 80, "lines": 32 }` at the top level of the JSON scene. The `--lake` flag works only with PNG inputs.
+
+A nonzero `sunCast.poseStep` advances the sunlight pattern each frame. Set `curves.frames` or supply a per-lamp `curve` so the maker can infer the frame count. For a fixed pattern, omit `poseStep` or set it to `0`.
 
 ```json
 {
@@ -134,7 +144,15 @@ To animate sky gradients, lamps, and patterned sunlight on independent clocks st
 node make.js scene.json out --time 6 --report-space
 ```
 
-You can also put `"curve": [[0, 0], [4, 1]]` directly on individual lamps instead of `"curves.lamps"` (do not use both in the same file). A lamp with `"sunCast"` may omit `"spots"` and optionally set `"ground": "mask.png"` to limit dappled light to ground pixels.
+Each sky stop and lamp has its own keys. They all use the same frame numbers. Here `"frames": 8` makes looks 0 through 7. The sun fades out by look 5 as the window reaches full brightness. Reducing `frames` to 4 keeps only looks 0 through 3.
+
+`--time 6` holds each look for six refreshes. At the end this example jumps from night back to daylight. Leave out `--time` and use A and B to inspect every look. The sheet in `preview.png` shows only looks 0, 2, 5 and 7 here. Step to 3 to see the sunset key.
+
+You can also put `"curve": [[0, 0], [4, 1]]` directly on individual lamps instead of `"curves.lamps"` (do not use both in the same file).
+
+With curves, a lamp with `sunCast` can omit `spots`. In an interactive scene, the first spot tells the player where to switch that lamp. Add `"spots": [{"x": 80, "y": 60, "bulb": false}]` beside `"sunCast"` to place an invisible switch at x = 80. Choose the x position you want.
+
+To limit sunlight to a path, add `"ground": "mask.png",` **inside `sunCast`**, just above `"horizon": 72`. Save a 160 × 144 black-and-white PNG beside `scene.json`. Paint the path white and everything else black. The mask uses the red channel as a switch. Zero blocks this sunlight and any nonzero value lets it through. The scene’s top-level `ground` sets the walker’s row in interactive scenes.
 
 ## Put it in your own game
 

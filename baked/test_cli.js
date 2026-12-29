@@ -387,7 +387,7 @@ try {
       const res = runNode(MAKE_JS, [flag]);
       assert.strictEqual(res.status, 0);
       assert.match(res.stdout, /Usage:/);
-      assert.match(res.stdout, /--time/);
+      assert.match(res.stdout, /--time.*PNGs or curves/);
       assert.match(res.stdout, /--lake/);
       assert.match(res.stdout, /--gbstudio/);
     }
@@ -437,6 +437,23 @@ try {
     }
   });
 
+  test('--lake is for PNG inputs and never overrides a JSON scene', () => {
+    const file = path.join(tmpRoot, 'water.json');
+    const out = path.join(tmpRoot, 'water-out');
+    const scene = { art: 'missing-water.png' };
+    const guidance = /--lake.*PNG.*"lake".*top level/;
+    fs.writeFileSync(file, JSON.stringify(scene));
+    assertCleanFail(runNode(MAKE_JS, [file, out, '--lake', '80,32']), guidance);
+    scene.curves = { frames: 2 };
+    scene.lake = { from: 88, lines: 16 };
+    fs.writeFileSync(file, JSON.stringify(scene));
+    assertCleanFail(runNode(MAKE_JS, ['--lake=80,32', file, out]), guidance);
+    // Valid input combinations reach the deliberately missing art.
+    assertCleanFail(runNode(MAKE_JS, [file, out]), /can't find .*missing-water\.png/);
+    assertCleanFail(runNode(MAKE_JS, [path.join(tmpRoot, scene.art), out, '--lake', '80,32']), /can't find .*missing-water\.png/);
+    assert.ok(!fs.existsSync(out));
+  });
+
   test('malformed scene.json files fail cleanly without TypeError', () => {
     const cases = [
       ['syntax.json', '{ "art": "art.png", }', /typing mistake/],
@@ -448,6 +465,8 @@ try {
       ['null-lamp.json', '{"art":"art.png","lamps":[null]}', /lamp 1.*object/],
       ['bad-spots.json', '{"art":"art.png","lamps":[{"color":"#ffaa00","spots":"bad"}]}', /needs "spots"/],
       ['null-spot.json', '{"art":"art.png","lamps":[{"color":"#ffaa00","spots":[null]}]}', /spots of lamp 1/],
+      ['infinite-power.json', '{"art":"art.png","lamps":[{"color":"#ffaa00","power":1e309,"spots":[{"x":0,"y":0}]}]}', /power.*lamp 1.*finite/],
+      ['infinite-spot.json', '{"art":"art.png","lamps":[{"color":"#ffaa00","spots":[{"x":0,"y":0,"power":1e309}]}]}', /spot.*power.*lamp 1.*finite/],
       ['bad-on.json', '{"art":"art.png","on":"yes"}', /"on".*true or false/],
       ['num-on.json', '{"art":"art.png","on":[1,0]}', /"on".*true or false/],
       ['null-lake.json', '{"art":"art.png","lake":null}', /"lake".*object/],
@@ -501,6 +520,9 @@ try {
     assert.strictEqual(fs.statSync(path.join(outDir, 'scene.tiles')).size, 6120);
     assert.strictEqual(fs.statSync(path.join(outDir, 'scene.looks')).size, Glow.steps(4) * 32 * 2);
     assert.strictEqual(fs.statSync(path.join(outDir, 'scene.walker')).size, 2 * 120);
+    const raw = fs.statSync(path.join(outDir, 'scene.tiles')).size + fs.statSync(path.join(outDir, 'scene.looks')).size;
+    assert.ok(res.stdout.includes(`${raw} bytes for .tiles + .looks, ${rom.length} bytes for the .gbc file`));
+    assert.doesNotMatch(res.stdout, /Potential savings/);
     const inc = fs.readFileSync(path.join(outDir, 'scene.inc'), 'utf8');
     assert.match(inc, /ASSERT GLOW_P == 4/);
 
@@ -610,9 +632,17 @@ try {
     assert.strictEqual(res.status, 0, `make.js failed:\nstdout: ${res.stdout}\nstderr: ${res.stderr}`);
     assert.match(res.stdout, /table-space:\s+\d+\s+raw bytes\s+->\s+\d+\s+stored bytes\s+\(\d+\s+saved,\s+[\d.]+%\)/);
     assert.match(res.stdout, /6 looks/);
+    assert.ok(res.stdout.includes('Potential savings for .tiles and .looks only. ROM bytes and player stay unchanged.'));
+    assert.match(res.stdout, /ROM bytes and player stay unchanged/);
 
     const romPath = path.join(outDir, 'scene.gbc');
     const rom = fs.readFileSync(romPath);
+    const plainDir = path.join(tmpRoot, 'curves-without-report');
+    const plain = runNode(MAKE_JS, [path.join(sceneDir, 'scene.json'), plainDir, '--time', '4']);
+    assert.strictEqual(plain.status, 0, plain.stderr);
+    assert.doesNotMatch(plain.stdout, /table-space:/);
+    assert.ok(rom.equals(fs.readFileSync(path.join(plainDir, 'scene.gbc'))), '--report-space changed ROM bytes');
+
     assert.ok(rom.length >= 0x8000 && (rom.length & (rom.length - 1)) === 0);
     assert.strictEqual(rom[0x3000], 0, 'curves ROM should use slideshow/animation player mode');
     assert.strictEqual(rom[0x3001], 6, 'curves ROM should contain 6 animated frames');
@@ -620,6 +650,9 @@ try {
     assert.strictEqual(fs.existsSync(path.join(outDir, 'scene.walker')), false);
     assert.strictEqual(fs.statSync(path.join(outDir, 'scene.tiles')).size, 6120);
     assert.strictEqual(fs.statSync(path.join(outDir, 'scene.looks')).size, Glow.steps(2) * 32 * 6);
+    const raw = fs.statSync(path.join(outDir, 'scene.tiles')).size + fs.statSync(path.join(outDir, 'scene.looks')).size;
+    assert.ok(res.stdout.includes(`${raw} bytes for .tiles + .looks, ${rom.length} bytes for the .gbc file`));
+    assert.ok(res.stdout.includes(`table-space: ${raw} raw bytes`));
 
     const preview = Png.read(fs.readFileSync(path.join(outDir, 'preview.png')));
     assert.strictEqual(preview.height, 292);
@@ -699,14 +732,66 @@ try {
     assert.match(eventJs, /Picture \(0 to 3\)/);
   });
 
-  test('curves and sunCast validation rejects bad inputs cleanly', () => {
-    const validSun = {
-      pattern: ['...#', '..#.', '....'],
-      camera: { height: 1.8, focal: 96, repeat: 3.4, poses: 8 },
-      placement: { left: -0.4, span: 1.25, depth: 1.4, position: 0.65 },
-      horizon: 72,
+  const validSun = {
+    pattern: ['...#', '..#.', '....'],
+    camera: { height: 1.8, focal: 96, repeat: 3.4, poses: 8 },
+    placement: { left: -0.4, span: 1.25, depth: 1.4, position: 0.65 },
+    horizon: 72,
+  };
+
+  test('interactive sunCast uses a switch spot, accepts Maker metadata and rejects positive --time', () => {
+    const file = path.join(tmpRoot, 'switch.json'), out = path.join(tmpRoot, 'switch-out');
+    const lamp = { color: '#ffe5ac', sunCast: validSun, spots: [{ x: 45, y: 65, bulb: false }] };
+    const scene = {
+      art: 'switch.png', lamps: [lamp], levels: [0, 1], on: [true],
+      maker: { dark: 60, sky: [{ y: 0, color: '#6070a0' }] }, credit: 'example',
+      bake: { tries: 1, rounds: 8, touch: 2, seed: 431 },
     };
+    fs.writeFileSync(file, JSON.stringify(scene));
+    for (const opts of [['--time', '6'], ['--time=6']]) {
+      assertCleanFail(runNode(MAKE_JS, [file, out, ...opts]), /--time.*interactive.*curves/);
+      assert.ok(!fs.existsSync(out));
+    }
+    fs.writeFileSync(path.join(tmpRoot, scene.art), Png.write(160, 144, makeSolidRgb(90, 100, 120)));
+    const res = runNode(MAKE_JS, [file, out, '--time=0']);
+    assert.strictEqual(res.status, 0, res.stderr);
+    assert.strictEqual(res.stderr, '');
+    assert.ok(fs.existsSync(path.join(out, 'switch.walker')));
+  });
+
+  test('likely spelling mistakes warn with paths and suggestions, extra metadata stays valid', () => {
+    const file = path.join(tmpRoot, 'spell.json'), out = path.join(tmpRoot, 'spell-out');
+    fs.writeFileSync(path.join(tmpRoot, 'spell.png'), Png.write(160, 144, makeSolidRgb(90, 100, 120)));
+    fs.writeFileSync(file, JSON.stringify({
+      art: 'spell.png', curvs: {}, curves: { frames: 2, lmaps: [], ambinet: [] },
+      lamps: [{ color: '#ffe5ac', sunCast: { ...validSun, posestep: 1 }, editorNotes: 'example' }],
+      bake: { tries: 1, rounds: 8, touch: 2, seed: 431, evrey: 4, roundss: 10 },
+    }));
+    const res = runNode(MAKE_JS, [file, out, '--time', '6']);
+    assert.strictEqual(res.status, 0, res.stderr);
+    assert.strictEqual(fs.statSync(path.join(out, 'spell.looks')).size, Glow.steps(2) * 32 * 2);
+    const expected = { curvs: 'curves', 'curves.lmaps': 'curves.lamps', 'curves.ambinet': 'curves.ambient',
+      'bake.evrey': 'bake.every', 'bake.roundss': 'bake.rounds', 'sunCast.posestep': 'sunCast.poseStep' };
+    const warnings = res.stderr.trim().split('\n');
+    assert.strictEqual(warnings.length, Object.keys(expected).length, res.stderr);
+    for (const [key, fix] of Object.entries(expected)) {
+      assert.ok(warnings.some(w => w.includes(`ignores "${key}". Did you mean "${fix}"?`)), res.stderr);
+    }
+  });
+
+  test('curves and sunCast validation rejects bad inputs cleanly', () => {
+    const spot = { x: 10, y: 10, r: 2 };
+    const lamp = { color: '#ffaa00', spots: [spot] };
+    const movingSun = { color: '#ffe5ac', sunCast: { ...validSun, poseStep: 1 } };
+    const field = Array(160 * 144).fill(0);
     const cases = [
+      ['short-field.json', { art: 'art.png', curves: { frames: 2 }, lamps: [{ ...lamp, field: [0] }, movingSun] }, /field.*lamp 1.*23040/],
+      ['negative-field.json', { art: 'art.png', lamps: [{ ...lamp, field: [...field.slice(1), -1] }] }, /field.*lamp 1.*non-negative/],
+      ['bad-field.json', { art: 'art.png', lamps: [{ ...lamp, field: [null, ...field.slice(1)] }] }, /field.*lamp 1.*finite/],
+      ['negative-power.json', { art: 'art.png', lamps: [{ ...lamp, power: -1 }] }, /power.*lamp 1.*non-negative/],
+      ['negative-spot.json', { art: 'art.png', curves: { frames: 2 }, lamps: [{ ...lamp, spots: [{ ...spot, power: -1 }] }] }, /spot.*power.*lamp 1.*non-negative/],
+      // Reaching the missing art proves zero and boosts pass validation, without a full bake.
+      ['valid-boost.json', { art: 'absent-boost.png', lamps: [{ ...lamp, field: [2, ...field.slice(1)], power: 1.5, spots: [{ ...spot, power: 2 }] }, { ...lamp, power: 0, spots: [{ ...spot, power: 0 }] }] }, /can't find .*absent-boost\.png/],
       ['curves-not-obj.json', { art: 'art.png', curves: 'bad', lamps: [] }, /"curves".*object/],
       ['curves-frames-low.json', { art: 'art.png', curves: { frames: 1 }, lamps: [] }, /"curves\.frames".*2 to 85/],
       ['curves-frames-high.json', { art: 'art.png', curves: { frames: 86 }, lamps: [] }, /"curves\.frames".*2 to 85/],
@@ -725,11 +810,27 @@ try {
       ['sun-bad-penumbra.json', { art: 'art.png', lamps: [{ color: '#ffe5ac', sunCast: { ...validSun, placement: { ...validSun.placement, penumbra: -0.1 } } }] }, /penumbra.*non-negative/],
       ['sun-bad-horizon.json', { art: 'art.png', lamps: [{ color: '#ffe5ac', sunCast: { ...validSun, horizon: 145 } }] }, /horizon.*0 to 144/],
       ['sun-bad-samples.json', { art: 'art.png', lamps: [{ color: '#ffe5ac', sunCast: { ...validSun, samples: 17 } }] }, /samples.*1 to 16/],
+      ['sun-no-frames.json', { art: 'art.png', lamps: [{ color: '#ffe5ac', sunCast: { ...validSun, poseStep: 1 } }] }, /sunCast\.poseStep.*lamp 1.*curves\.frames.*per-lamp "curve"/],
+      ['sun-no-spot.json', { art: 'absent.png', lamps: [{ color: '#ffe5ac', sunCast: validSun }] }, /sunCast lamp 1.*spots.*curves/],
+      ['sun-empty.json', { art: 'absent.png', lamps: [lamp, { color: '#ffe5ac', sunCast: validSun, spots: [] }] }, /sunCast lamp 2.*spots.*curves/],
+      // Both valid cases should pass scene validation and reach the missing art.
+      ['sun-still.json', { art: 'missing-sun.png', lamps: [{ color: '#ffe5ac', spots: [spot], sunCast: { ...validSun, poseStep: 0 } }] }, /can't find .*missing-sun\.png/],
+      ['sun-inferred.json', { art: 'missing-sun.png', lamps: [{ color: '#ffe5ac', sunCast: { ...validSun, poseStep: -1 }, curve: [[0, 0], [2, 1]] }] }, /can't find .*missing-sun\.png/],
     ];
     for (const [fname, obj, pattern] of cases) {
       const p = path.join(tmpRoot, fname);
       fs.writeFileSync(p, JSON.stringify(obj));
       assertCleanFail(runNode(MAKE_JS, [p]), pattern);
+    }
+    // Both placements reach the missing art. Only the misplaced mask should warn.
+    for (const misplaced of [true, false]) {
+      const lamp = { color: '#ffe5ac', spots: [spot], sunCast: { ...validSun } };
+      (misplaced ? lamp : lamp.sunCast).ground = 'mask.png';
+      const p = path.join(tmpRoot, 'sun-mask.json');
+      fs.writeFileSync(p, JSON.stringify({ art: 'missing-mask-art.png', ground: 128, lamps: [lamp] }));
+      const res = runNode(MAKE_JS, [p]);
+      assertCleanFail(res, /can't find .*missing-mask-art\.png/);
+      assert.strictEqual(/Warning: lamp 1 .*"ground" inside "sunCast"/.test(res.stderr), misplaced);
     }
   });
 
