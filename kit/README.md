@@ -12,6 +12,7 @@ one real Chromatic, with a small game built into the chip. It hasn't run there w
 | In this folder | What it does |
 |---|---|
 | `editor.html` | [open it in your browser](https://locke-explorations.github.io/lamplit/kit/editor.html): play your game, click a lamp, save the light. Works offline |
+| `lamplit.js` | command-line dev tool for inspecting ROMs, converting/diffing tables, rendering PNG previews, packing `.lamplit` bundles, and scaffolding projects |
 | `gbdk/` | `light.c` and `light.h`, for games in C with GBDK. Tested with 4.4.0 and 4.5.0 |
 | `rgbds/` | `light.asm` and `light.inc`, for games in assembly with RGBDS. Tested with 1.0.1. Optional [binary tables](TABLE.md#using-a-binary-table-in-rgbds) use `light_table.inc` |
 | `example/` | a small garden, written for both: run `make GBDK_HOME=/path/to/gbdk` in `example/gbdk/`, or `make RGBDS=/path/to/rgbds/` in `example/rgbds/` |
@@ -201,3 +202,20 @@ and `$FF79` gives the format, `$01`. Other consoles give `$FF`.
 A mark is glow * 16 + block. `$0F` is plain. The editor saves these 132 bytes in a `.table` file.
 The [short form](TABLE.md#using-a-binary-table-in-rgbds) leaves out the first 64 bytes.
 `LightSet` and `light_set` take the 132 bytes, `LightSetOne` and `light_set_one` the 68.
+
+## Command-line tool (`lamplit.js`)
+
+`kit/lamplit.js` is a zero-dependency Node.js CLI (MIT-licensed) for working with live-light ROMs, light tables, PNG previews, `.lamplit` bundles, and starter projects. It uses `emulator/core/lightcore.js` and `baked/png.js` from this repository.
+
+| Command | What it does |
+|---|---|
+| `node kit/lamplit.js inspect <game.gbc> [--frames N] [--json]` | Parses the cartridge header (warns if not CGB-compatible with `-C` / `-Wm-yC`, bad checksums, or size mismatch), scans for `$FF78`/`$FF79` register hints, and runs `N` frames (default 60) to report live lighting state |
+| `node kit/lamplit.js table <file> [--to table\|short\|gbdk\|rgbds\|json] [--name my_light] [-o out]` | Reads 132-byte full or 68-byte short `.table`, JSON, GBDK `.h`, or RGBDS `.inc`; validates every mark and control byte; summarizes or converts between formats (short 68-byte export is allowed only when the second set is unused) |
+| `node kit/lamplit.js table diff <a.table> <b.table> [--json]` | Lists every mark, ambient RGB, and control byte difference between two tables |
+| `node kit/lamplit.js preview <game.gbc> [--table file.table] [--frames N] [--keys "from:to:KEY,..."] [--mode lit\|plain\|split] [--split X] -o out.png` | Runs `<game.gbc>` in the emulator with an optional external table, settles the light, and writes a 160×144 PNG (`lit`, `plain`, or side-by-side `split` with a divider line) |
+| `node kit/lamplit.js bundle <game.gbc> [file.table] -o out.lamplit [--name my_game]` | Packs a `.gbc` ROM and optional normalized 132-byte `.table` into a versioned `.lamplit` v1 JSON bundle (`format: "lamplit-bundle"`, `version: 1`, `name`, `title`, `cgb`, `romSize`, `romSha256`, base64 `rom`, optional `tableSize`, `tableSha256`, base64 `table`) |
+| `node kit/lamplit.js bundle verify <file.lamplit> [--json]` | Validates magic, version, safe name (no path traversal), base64, sizes, SHA-256 digests, CGB header match, and table bytes |
+| `node kit/lamplit.js bundle unpack <file.lamplit> -o <dir>` | Safely verifies and extracts `<name>.gbc` and optional `<name>.table` with atomic writes |
+| `node kit/lamplit.js init <dir> [--kit gbdk\|rgbds] [--name my_game]` | Scaffolds a starter project (refusing to overwrite an existing folder) with `light.{c,h}` or `light.{asm,inc,table.inc}`, minimal `main.c`/`main.asm`, `<name>_light.{h,inc}`, and a `Makefile` with `inspect`, `preview`, and `bundle` targets |
+
+Run the CLI test suite with `node kit/test_lamplit.js`.
