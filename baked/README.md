@@ -133,7 +133,7 @@ glow_stop();                               // when you leave the scene
 
 ### What it costs
 
-| | Best picture | `--half` | A lake, on top of the best picture |
+| Resource | Best picture | `--half` | A lake, on top of the best picture |
 |---|---|---|---|
 | Cartridge, for the scene | 6,120 bytes | 6,120 bytes | 1 KB more in bank 0 and 5 to 8 KB in switchable banks |
 | Cartridge, for each state of light | 2,336 bytes | 1,184 bytes | nothing more |
@@ -173,7 +173,7 @@ the same tiles get other colors from the next picture on. It hides the squares b
 [png2hicolorgb](https://github.com/bbbbbr/png2hicolorgb) turns one picture into hi-color and has been part of GBDK-2020 for years. **If your picture never changes its light, it may suit you
 as well or better.** We ran both on the lantern scene:
 
-| | png2hicolorgb | This, 64 states of light |
+| Measurement | png2hicolorgb | Lamplit with 64 states of light |
 |---|---|---|
 | Difference from the wanted picture, dot by dot | 4.4 of 255 | 7.5 |
 | The same seen from a little away (blurred by 1.5 dots) | 2.3 | 1.8 |

@@ -5,13 +5,13 @@ One film shows a real console: [the light on a real Chromatic](on-a-real-chromat
 | Film | What it shows | Made with |
 |---|---|---|
 | [**The light on a real Chromatic**](on-a-real-chromatic.mp4) | 30 seconds, one night at the lakeside. `light-demo-12.fs`, the file in the download, on 24 December 2026. The phone makes it brighter and bluer than it looks to the eye | Filmed with a phone, with the console's own sound |
-| [The lakeside walk](lakeside-walk.mp4) | A day and a night in 90 seconds. Above with the live light, below from an ordinary cartridge | Emulator, [the cartridge file](../scenes/lakeside-walk/README.md) |
-| [Be the firefly](../scenes/firefly/media/firefly.mp4) | One minute from the grass to the moon, from an ordinary cartridge. Two pictures mixed, as with frame blending | Emulator, [the cartridge file](../scenes/firefly/README.md) |
-| [The turning island](turning-island.mp4) | One year in half a minute, from an ordinary cartridge | Emulator, [the cartridge file](../scenes/turning-island/README.md) |
-| [Sunset by the lake](sunset.mp4) | Stones skipping across living water, from sunset to the moon's path on the lake, from an ordinary cartridge | Emulator, [the cartridge file](../baked/sunset-water/README.md) |
-| [The creature of light](light-creature.mp4) | It hatches, lights the trees, loses a piece and grows it again, from an ordinary cartridge | Emulator, [the cartridge file](../scenes/light-creature/README.md) |
-| [The sunset in the wind](sunset-wind.mp4) | A day and a night in 90 seconds, from an ordinary cartridge | Emulator, [the cartridge file](../scenes/sunset-wind/README.md) |
-| [Lanterns by a pond](pond.mp4) | Three lanterns, their light on the water, and a skipped stone, from an ordinary cartridge. No sound | Emulator, [the cartridge file](../baked/pond/) |
+| [The lakeside walk](lakeside-walk.mp4) | A day and a night in 90 seconds. Above with the live light, below from an ordinary cartridge | Emulator, [Lakeside Walk guide](../scenes/lakeside-walk/README.md) |
+| [Be the firefly](../scenes/firefly/media/firefly.mp4) | One minute from the grass to the moon, from an ordinary cartridge. Two pictures mixed, as with frame blending | Emulator, [Firefly guide](../scenes/firefly/README.md) |
+| [The turning island](turning-island.mp4) | One year in half a minute, from an ordinary cartridge | Emulator, [Turning Island guide](../scenes/turning-island/README.md) |
+| [Sunset by the lake](sunset.mp4) | Stones skipping across living water, from sunset to the moon's path on the lake, from an ordinary cartridge | Emulator, [sunset and water guide](../baked/sunset-water/README.md) |
+| [The creature of light](light-creature.mp4) | It hatches, lights the trees, loses a piece and grows it again, from an ordinary cartridge | Emulator, [Creature of Light guide](../scenes/light-creature/README.md) |
+| [The sunset in the wind](sunset-wind.mp4) | A day and a night in 90 seconds, from an ordinary cartridge | Emulator, [sunset and wind guide](../scenes/sunset-wind/README.md) |
+| [Lanterns by a pond](pond.mp4) | Three lanterns, their light on the water, and a skipped stone, from an ordinary cartridge. No sound | Emulator, [pond cartridge folder](../baked/pond/) |
 | [Lakeside, the sunrise and the meteor](lakeside-night.mp4) | One night in 30 seconds with the live light | Emulator with the light part |
 | [Lakeside, the whole day](lakeside-day.mp4) | 90 seconds with the live light | Emulator with the light part |
 | [Lakeside, the first one](lakeside.mp4) | The game that glowed on a real Chromatic, without and with the light | Emulator with the light part |

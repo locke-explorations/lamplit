@@ -53,7 +53,7 @@ the next, because dots that jump while you walk are what the eye sees first.
 
 ## What it costs
 
-| | |
+| Resource | Use |
 |---|---|
 | Cartridge | 4 MB. The lit far shore takes 208 of the 256 banks |
 | Video memory | All of it: two far shores, leaves, ground, sprites |
@@ -71,7 +71,7 @@ same, byte for byte, as the cartridge that was tested.
 `sh build.sh light` works out the light of leaves, grass and trunk again, in a minute. `sh build.sh all` works out all of the light again, in about six minutes on 4 cores,
 and needs 1.1 GB of disk. After either of them the cartridge looks the same but isn't the same byte for byte.
 
-| | |
+| Source | Purpose |
 |---|---|
 | `cart/` | The program: `main.c`, the fast parts `walk.s` and `fast.s`, the music `music.s`. The title comes from [`../title`](../title/README.md) |
 | `build.py` | Puts pictures, colors, tables and program into the cartridge |
@@ -83,7 +83,7 @@ and needs 1.1 GB of disk. After either of them the cartridge looks the same but 
 
 `lakeside-walk.gbc`, SHA-256 starts with `279ee881`. Every refresh was compared, dot by dot.
 
-| | |
+| Comparison | Observed result |
 |---|---|
 | Gambatte against SameBoy | A whole day, 5,579 refreshes: 0 different dots. Four runs with buttons held, 12,516 refreshes: 0 |
 | mGBA against SameBoy | The same runs: 1 dot different over the day, never more than 2 with buttons held |

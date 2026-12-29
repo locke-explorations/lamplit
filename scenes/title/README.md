@@ -19,7 +19,7 @@ Nintendo asked for that message in every game made only for the Game Boy Color. 
 
 It leaves a black screen that is switched **on**. Load your scene with `vmemcpy` and `set_vram_byte`, because a screen that is switched off is white. [`main.c` of the lakeside walk](../lakeside-walk/cart/main.c) shows how.
 
-| | |
+| Source | Purpose |
 |---|---|
 | `title.c`, `title.s` | The program, 1.3 KB. `title.s` has to stand in bank 0 |
 | `title.py`, `letters.py` | Draw the letters and work out the pictures |

@@ -49,7 +49,7 @@ The light that it throws on the trees, the ground and the lake was worked out on
 
 ## Tested
 
-| | |
+| Comparison | Observed result |
 |---|---|
 | Against the rule on the PC | 9,000 steps (10 minutes) left alone, and 4 times 3,000 steps with random buttons: all 1,024 cells and the place were the same after every step (SameBoy's core) |
 | SameBoy against Gambatte | 1,602 pictures left alone: all the same. After a button the two may be a refresh apart |

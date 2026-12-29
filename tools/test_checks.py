@@ -260,6 +260,39 @@ class CheckRepoHelpersTests(unittest.TestCase):
     def tearDown(self):
         check_repo.load_repo(self.orig_top)
 
+    def test_player_links_resolve_scene_ids_in_the_published_page(self):
+        (self.repo / 'play.html').write_text(_make_play_page([{'id': 'lakeside-night'}, {'id': 'city'}]),
+                                             encoding='utf-8')
+        (self.repo / 'guides').mkdir()
+        guide = self.repo / 'guides' / 'README.md'
+        guide.write_text(
+            f'[Night]({check_repo.SITE}play.html#lakeside-night)\n'
+            '[Player](../play.html)\n'
+            '[City](../play.html?source=guide#city)\n'
+            '[Other site](https://example.org/play.html#unrelated)\n'
+            '`[example](../play.html#example)`\n', encoding='utf-8')
+        check_repo.load_repo(self.repo)
+        check_repo.links()
+        self.assertEqual(check_repo.wrong, [])
+
+        # The player silently opens its default for an unknown or mis-cased ID.
+        guide.write_text(
+            f'[Old link]({check_repo.SITE}play.html#old-scene)\n'
+            '[Misspelled][city]\n\n[city]: ../play.html#City\n'
+            '[Encoded](../play.html#lakeside%2Dnight)\n', encoding='utf-8')
+        check_repo.load_repo(self.repo)
+        check_repo.links()
+        self.assertCountEqual(check_repo.wrong, [
+            f'guides/README.md: no scene #{name} in play.html'
+            for name in ('old-scene', 'City', 'lakeside%2Dnight')])
+
+    def test_player_link_reports_malformed_scene_list_once(self):
+        (self.repo / 'play.html').write_text('<html>Missing scenes</html>', encoding='utf-8')
+        (self.repo / 'README.md').write_text('[A](play.html#a) [B](play.html#b)', encoding='utf-8')
+        check_repo.load_repo(self.repo)
+        check_repo.links()
+        self.assertEqual(check_repo.wrong, ['play.html: expected one GAMES declaration'])
+
     def test_checksums_rejects_directory_and_bad_hash(self):
         (self.repo / 'subdir').mkdir()
         (self.repo / 'subdir/file.txt').write_text('hi', encoding='utf-8')

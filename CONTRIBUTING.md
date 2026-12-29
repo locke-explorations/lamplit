@@ -1,7 +1,7 @@
 # Help make Lamplit better
 
 Glad you're here. The light works and glows on a real console. The next step is to make it something everyone can use, and if you know more than we do about any part of it, that could be you.
-Know chips? No engineer has looked at this one yet. Beginners are welcome too: trying something and telling us what happened is real help.
+Know chips? Help check the timing questions in [issue 6](https://github.com/locke-explorations/lamplit/issues/6). Beginners are welcome too: trying something and telling us what happened is real help.
 
 If you got stuck, [find the right guide or report a problem](SUPPORT.md) using a built-in example.
 
@@ -59,6 +59,14 @@ If you got stuck, [find the right guide or report a problem](SUPPORT.md) using a
 - **Check failed or cancelled?** Look at the latest run for the branch or pull request. Retrying an older run of the same event can cancel a newer one. If GitHub says no runner picked up the job and no steps ran, ask a maintainer to retry that job in the original run. A separate manual run won't update it. If a test failed, include the first failing step in your report.
 - **Changed a download?** Run `python3 tools/test_packaging.py` with the synthetic examples. For the GB Studio starter, review the [file list](baked/player/gbstudio/starter-files.txt) when an example file changes name or is added or removed. Run `python3 baked/player/gbstudio/pack.py check` to compare with the stored ZIP.
 - **Not sure?** Ask in an issue. There are no silly questions here.
+
+## When a pull request is ready
+
+Say what decision you need from the reviewer. Name the target branch, any PR that must land first and which parts can be reviewed independently. If the change is an experiment, say what would show it works. Keep unfinished work in draft.
+
+For a page, try a keyboard alone, a narrow screen and enlarged text. For a file format, reopen an export in the next tool and check that rejecting a bad file preserves your edits. Describe any case you could not test.
+
+Before merging, check the latest commit and its base. If another PR changed the same workflow, preserve both sets of checks and test them together. After merging into main, check the [push run](https://github.com/locke-explorations/lamplit/actions/workflows/ci.yml?query=branch%3Amain+event%3Apush) and the [Pages deployment](https://github.com/locke-explorations/lamplit/actions/workflows/pages/pages-build-deployment) for the new commit.
 
 ## Three things to keep
 

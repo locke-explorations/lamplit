@@ -43,9 +43,9 @@ because it copies an old screen.
 
 Emulators that don't change colors in the middle of a picture, Goomba Color among them, can't show these scenes.
 
-# The live light
+## The live light
 
-## Has it run on a real Chromatic?
+### Has it run on a real Chromatic?
 
 **Yes, on one console so far, with games built into the chip.** On 24 December 2026, [`light-demo-4.fs`](chip/README.md#how-the-file-was-built) was loaded into a
 ModRetro Chromatic's temporary memory with no cartridge in. The game, the screen and the buttons worked, and the light glowed: moonlight across the

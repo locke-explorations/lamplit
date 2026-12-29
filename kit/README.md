@@ -9,7 +9,7 @@ You don't need a special console to start. [The light editor](https://locke-expl
 On a real console, the light part is a change to the chip of the ModRetro Chromatic. It has run on
 one real Chromatic, with a small game built into the chip. It hasn't run there with a cartridge yet.
 
-| In this folder | |
+| In this folder | What it does |
 |---|---|
 | `editor.html` | [open it in your browser](https://locke-explorations.github.io/lamplit/kit/editor.html): play your game, click a lamp, save the light. Works offline |
 | `gbdk/` | `light.c` and `light.h`, for games in C with GBDK. Tested with 4.4.0 and 4.5.0 |
@@ -29,7 +29,7 @@ Your game has to be marked as a Game Boy Color game: `-Wm-yC` for GBDK's `lcc`, 
    If the outline includes other objects, drag a box around the text and choose **Only this area** when available.
    With the keyboard, choose **Select area** while the picture is frozen. Move with the arrow keys. Hold Shift to move eight pixels at a time. Press Enter at each corner. Escape cancels the box. Use the arrow keys to choose a scope when one is offered.
    **More lamps further on?** Choose **Play on**. If you used the keyboard, press **Escape** before walking. Freeze again and mark the other lamps. One table holds the whole scene.
-5. **Choose GBDK or RGBDS and press "Save my_light".** Move the saved file next to your source files.
+5. **Choose GBDK or RGBDS.** With the default name, press **Save my_light.h** for GBDK or **Save my_light.inc** for RGBDS. Move the saved file next to your source files.
 6. **Copy the code there too:** `light.c` and `light.h` for GBDK, `light.asm` and `light.inc` for RGBDS.
 7. **Add the lines the editor shows you.** It has three boxes, one for each place they go. The first two look like this.
 
@@ -127,7 +127,7 @@ itself ignores that bit. "Only this" in the editor uses it, so a lamp can shine 
 
 ## While your game runs
 
-| | GBDK | RGBDS |
+| Task | GBDK | RGBDS |
 |---|---|---|
 | Is the light part there? | `light_found()` | `call LightFound`, nz if so |
 | Change the mark of background palette 2, color 1 | `light_mark(LIGHT_BKG(2, 1), LIGHT_GLOW(8));` | `ld b, LIGHT_BG + 2*4 + 1`, `ld c, LIGHT_GLOW*8`, `call LightMark` |
@@ -154,7 +154,7 @@ itself ignores that bit. "Only this" in the editor uses it, so a lamp can shine 
 `$FF78` is an address, `$FF79` writes a byte there and moves on by one. Reading `$FF78` gives `$4C` if the light part is there,
 and `$FF79` gives the format, `$01`. Other consoles give `$FF`.
 
-| Address | Bytes | |
+| Address | Bytes | Purpose |
 |---|---|---|
 | `$40`-`$7F` | 64 | second set of marks: background palettes 0-7, then sprite palettes 0-7, four colors each |
 | `$80`-`$BF` | 64 | first set of marks, in the same order |

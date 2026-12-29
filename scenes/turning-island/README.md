@@ -25,7 +25,7 @@ Petals, leaves, snow, smoke, fireflies and geese are sprites, on top of the pain
 
 ## What it costs
 
-| | |
+| Resource | Use |
 |---|---|
 | Cartridge | 8,672 bytes a picture, 460 pictures; code, music and tables 13 KB, the title 31 KB, the light coming up 28 KB. The 4 MB are nearly full |
 | Video memory | all of it: two pictures and 48 sprite tiles |
@@ -42,7 +42,7 @@ So this is a way to make a scene, not a background for a busy game. Fewer pictur
 
 In the emulators every refresh was compared, dot by dot, with the pictures the cartridge was made from. Left out of the comparison: the dots under sprites, and the rippling water in front. The title, the light coming up, the pause and the restart came later, so the first five rows are about the version before them (`5b04bf57`). The other rows are about this one.
 
-| | |
+| Emulator and input | Observed result |
 |---|---|
 | SameBoy 1.0.5 core, Game Boy Color | whole year, 1,850 refreshes: 0 wrong dots, all 460 pictures, 4 refreshes each |
 | Gambatte (gambatte-core), Game Boy Color mode | whole year, 1,840 refreshes: 0 wrong dots |

@@ -34,7 +34,7 @@ Issues [#4](https://github.com/locke-explorations/lamplit/issues/4) and [#3](htt
 [`@yowasp/openfpgaloader`](https://www.npmjs.com/package/@yowasp/openfpgaloader), and the Chromatic's cable type `gwu2x` works in it with a pretend console.
 But it is the whole program, 8 MB with the part that writes permanent memory, and our page must not have that part. So the page gets its own small code, and the package is what we compare it with.
 
-| | Web page | One program per system |
+| Requirement | Web page | One program per system |
 |---|---|---|
 | **To install** | Nothing | A download, and a warning about an unknown developer unless it is signed |
 | **Works on** | Chrome and Edge on a computer. Not Safari, Firefox or an iPhone | Any computer |
