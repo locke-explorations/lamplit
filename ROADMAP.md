@@ -16,12 +16,16 @@ memory chip, and the Game Boy reads it from there. We read its source next to ou
 | **Its USB needs a permanent install** | ChromatiX says its USB only starts when the design is in the console's permanent memory. We promise never to write there | Send the game through the cable's other half, the programming port that already loads the chip file. The chip has a block for that (`GW_JTAG`), and LiteX can use it |
 | **The free tools don't know that block here** | Apicula knows where `GW_JTAG` sits in three other Gowin chips, not in this one | Find it, as was done for the others |
 | **Block memory is full** | All 56 blocks are in use. The virtual cartridge's cache needs about three | A smaller cache in lookup tables, of which a quarter is free, or three blocks saved elsewhere |
-| **Both want the same place** | The light and the virtual cartridge both start at `$400000` in the memory chip | Move the light down to `$200000`. It's one number, and nothing else in the source uses that range |
+| **Both want the same place** | The light and the virtual cartridge both start at `$400000` in the memory chip | Move the light down to `$200000` via the existing `BASE` parameter (`chromatic_light` / `light_tap`, default stays `$400000` for v1.0). **Simulated** (`./chip/engine/test.sh`): every request stays within `$200000..$380000`, leaving `$400000..$77FFFF` free |
 
 **Steps**
 
-1. In simulation: both parts together, with a game that jumps around in its ROM a lot. The virtual cartridge goes first at the memory chip, so the light has to wait more.
-   **This ends the plan** if a light picture then takes longer than the 33.5 ms it has. Today it takes 29.8, so there are 3.7 ms to spare.
+1. In simulation (**done — Simulated in Verilator 5.020, not yet on hardware**): [`chip/engine/vcart_budget.sh`](chip/engine/vcart_budget.sh) runs the light engine at `BASE=$200000` with virtual-cartridge read bursts given higher priority (`VCART_PRIO=1`, matching `MultiPortRAMCtrl`).
+   - Baseline (0% vcart): **29.71 ms** (+3.78 ms margin vs 33.49 ms; light 65.4%, screen 7.3%).
+   - Light–normal gameplay (1.3–5.0% vcart, 64–128 B bursts): **29.94–30.59 ms** (+2.90 to +3.55 ms margin), 0 wrong / 0 out-of-bounds.
+   - Heavy bank-switching (7.2–12.8% vcart, 64–128 B bursts): **30.97–32.13 ms** (+1.36 to +2.52 ms margin), 0 wrong / 0 out-of-bounds.
+   - **Breaking point:** **18.3% vcart** (128 B every 320 idle clocks) still finishes in **33.33 ms** (+0.16 ms margin); at **20.7% vcart** (256 B every 512 idle clocks) it reaches **34.25 ms** (−0.76 ms), missing the 33.49 ms budget (and 28.6–30.6% reaches 36.63–37.51 ms). No scanline capture/fetch stalls fired even at 30.6%.
+   - **Go/No-Go:** **Go** for simulation, provided the virtual cartridge keeps PSRAM miss traffic below ~18% busy (preferring 64–128 B lines).
 2. Find `GW_JTAG` in this chip and send one byte through it, in the simulated chip file first.
 3. A loader that sends the game, with the same safeguards as [the script](chromatic/README.md#what-the-script-does).
 4. The full safety check that every chip file here gets, then one console, with nothing in the slot.

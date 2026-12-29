@@ -7,7 +7,7 @@
 // must not be reset: the bits they follow keep their value, so a history set to 0 would report a flip that never happened.
 // If clock jitter lets a pixel cross in 2 clocks right after one that took 3, gap holds it by 1 clock so px_valid stays >= 16 clocks apart.
 `default_nettype none
-module light_tap(input wire hclk, input wire clk, input wire rst,
+module light_tap #(parameter [22:0] BASE=23'h400000)(input wire hclk, input wire clk, input wire rst,
   input wire lcd_clkena, input wire [14:0] lcd_data, input wire [6:0] lcd_tag, input wire lcd_vsync, input wire lt_wr, input wire [7:0] lt_a, input wire [7:0] lt_d,
   output wire on, output wire busy, output wire out_valid, output wire [17:0] out_rgb,
   output wire m_req, output wire m_rnw, output wire [22:0] m_addr, output wire [10:0] m_len, output wire [15:0] m_din, input wire m_wnext, input wire m_done, input wire m_dvalid, input wire [15:0] m_dout);
@@ -21,7 +21,7 @@ module light_tap(input wire hclk, input wire clk, input wire rst,
     else begin if(gap!=4'd0) gap<=gap-4'd1; if(new_px) pend<=1'b1; end
     if(new_px) begin pd2<=pd; pg2<=pg; end
     if(new_byte) begin ra<=lt_a; rd<=lt_d; end end
-  chromatic_light l(.clk(clk),.rst(rst),.reg_we(rw),.reg_a(ra),.reg_d(rd),.on(on),.busy(busy),.fstart(fs),.px_valid(pv),.px_c(pd2),.px_tag(pg2),.out_valid(out_valid),.out_rgb(out_rgb),
+  chromatic_light #(.BASE(BASE)) l(.clk(clk),.rst(rst),.reg_we(rw),.reg_a(ra),.reg_d(rd),.on(on),.busy(busy),.fstart(fs),.px_valid(pv),.px_c(pd2),.px_tag(pg2),.out_valid(out_valid),.out_rgb(out_rgb),
     .m_req(m_req),.m_rnw(m_rnw),.m_addr(m_addr),.m_len(m_len),.m_din(m_din),.m_wnext(m_wnext),.m_done(m_done),.m_dvalid(m_dvalid),.m_dout(m_dout));
 endmodule
 `default_nettype wire
