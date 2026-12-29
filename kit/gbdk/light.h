@@ -33,8 +33,8 @@ typedef struct {
 #define LIGHT_SPRITE(palette, color) (0xA0 + (palette) * 4 + (color))
 #define LIGHT_SECOND_MARKS           (-0x40)
 
-uint8_t light_set(const light_table_t *table);             // hand over a 132-byte table ($40-$C3). Returns 1 if format 1 is there
-uint8_t light_set_one(const uint8_t *table68);             // hand over a 68-byte one-set table ($80-$C3). Returns 1 if format 1 is there
+uint8_t light_set(const light_table_t *table);             // hand over a whole table, when a scene starts. Returns 1 if the light part is there (format 1)
+uint8_t light_set_one(const uint8_t *table68);             // the same for a 68-byte table with one set of marks
 uint8_t light_found(void);                                 // 1 if $FF78 == $4C and $FF79 == $01 (format 1), 0 otherwise
 void light_mark(uint8_t which, uint8_t mark);              // change one mark: light_mark(LIGHT_SPRITE(1, 1), LIGHT_GLOW(9))
 void light_ambient(uint8_t red, uint8_t green, uint8_t blue);

@@ -10,31 +10,27 @@ uint8_t light_found(void) {
     return DATA == 0x01;
 }
 
+// 4 bytes a turn, so that a whole table fits into one VBlank at normal speed
+static void copy(const uint8_t *p, uint8_t fours) {
+    do {
+        DATA = *p++;
+        DATA = *p++;
+        DATA = *p++;
+        DATA = *p++;
+    } while (--fours);
+}
+
 uint8_t light_set(const light_table_t *table) {
-    const uint8_t *p;
-    uint8_t n, ctrl;
     if (!light_found()) return 0;
-    ctrl = table->control;
-    ADDR = 0xC3;
-    DATA = ctrl & 0x02; // turn bit 0 off while staging; preserve target bit 1
     ADDR = 0x40;
-    p = (const uint8_t *)table;
-    n = sizeof(light_table_t) - 1;
-    do DATA = *p++; while (--n);
-    DATA = ctrl; // address is now 0xC3
+    copy((const uint8_t *)table, sizeof(light_table_t) / 4);
     return 1;
 }
 
 uint8_t light_set_one(const uint8_t *table68) {
-    const uint8_t *p;
-    uint8_t n;
     if (!light_found()) return 0;
-    ADDR = 0xC3;
-    DATA = 0x00; // clear bits 0 and 1 before staging one-set table
     ADDR = 0x80;
-    p = table68;
-    n = 68;
-    do DATA = *p++; while (--n);
+    copy(table68, 68 / 4);
     return 1;
 }
 

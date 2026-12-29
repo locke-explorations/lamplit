@@ -39,7 +39,7 @@ It needs python3 with numpy and Pillow.
 | `squeeze.py`, `unpack.s` | A small packer and its unpacker, made for this game |
 | `main.c`, `fast.s` | The game |
 | `music.s` | Skyfire, made by the [`music`](../../music/README.md) folder |
-| `light.c`, `light.h` | From the [light kit](../../kit/README.md) |
+| `light.c`, `light.h` | From the [light kit](../../kit/README.md) of Lamplit 1.0, which this cartridge was made with |
 | `check/` | The tests below |
 
 ## How the pink moment works

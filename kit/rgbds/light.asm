@@ -8,55 +8,38 @@ INCLUDE "light.inc"
 PUSHS
 SECTION "Light part", ROM0
 
-; Hand over a whole 132-byte table ($40-$C3), when a scene starts. Works at any time, screen on or off.
-; hl = table. Changes af, b, hl.
+; Hand over a whole 132-byte table ($40-$C3), when a scene starts. Works at any time, screen on or off, and fits into one VBlank at normal speed.
+; The control byte goes last. hl = table. Changes af, hl.
 ; Returns a = 1 (nz) if this console has the light part (format 1), a = 0 (z) if not.
 LightSet::
     call LightFound
     ret  z
-    push hl
-    ld   a, l
-    add  a, LIGHT_TABLE_SIZE - 1
-    ld   l, a
-    adc  a, h
-    sub  l
-    ld   h, a            ; hl = table + 131 (target control byte)
-    ld   a, $C3
-    ldh  [rLIGHTADDR], a
-    ld   a, [hl]
-    and  $02             ; clear bit 0 while staging; preserve target bit 1
-    ldh  [rLIGHTDATA], a
-    pop  hl
+    push bc
     ld   a, $40
-    ldh  [rLIGHTADDR], a
-    ld   b, LIGHT_TABLE_SIZE
-.copy
-    ld   a, [hl+]
-    ldh  [rLIGHTDATA], a
-    dec  b
-    jr   nz, .copy
-    ld   a, 1
-    or   a               ; a = 1 (nz)
-    ret
+    ld   b, LIGHT_TABLE_SIZE / 4
+    jr   LightCopy
 
-; Hand over a 68-byte one-set table ($80-$C3), when a scene starts. Works at any time, screen on or off.
-; hl = table68. Changes af, b, hl.
-; Returns a = 1 (nz) if this console has the light part (format 1), a = 0 (z) if not.
+; The same for a 68-byte table with one set of marks ($80-$C3).
 LightSetOne::
     call LightFound
     ret  z
-    ld   a, $C3
-    ldh  [rLIGHTADDR], a
-    xor  a               ; clear bits 0 and 1 before staging one-set table
-    ldh  [rLIGHTDATA], a
+    push bc
     ld   a, $80
+    ld   b, LIGHT_ONE_TABLE_SIZE / 4
+    ; falls through
+
+; a = first table address, b = bytes / 4, hl = table, bc is on the stack
+LightCopy:
     ldh  [rLIGHTADDR], a
-    ld   b, LIGHT_ONE_TABLE_SIZE
+    ld   c, LOW(rLIGHTDATA)
 .copy
+    REPT 4
     ld   a, [hl+]
-    ldh  [rLIGHTDATA], a
+    ldh  [c], a
+    ENDR
     dec  b
     jr   nz, .copy
+    pop  bc
     ld   a, 1
     or   a               ; a = 1 (nz)
     ret
@@ -75,21 +58,27 @@ LightFound::
     xor  a               ; a = 0 (z)
     ret
 
-; Change one mark. b = which color, c = its new mark. Changes af.
+; Everything from here on does nothing on a console without the light part, and keeps all registers and flags unless it says otherwise.
+
+; Change one mark. b = which color, c = its new mark.
 ; Example: a flickering flame.  ld b, LIGHT_OBJ + 1*4 + 1 / ld c, LIGHT_GLOW*9 / call LightMark
 LightMark::
+    push af
     call LightFound
-    ret  z
+    jr   z, .no
     ld   a, b
     ldh  [rLIGHTADDR], a
     ld   a, c
     ldh  [rLIGHTDATA], a
+.no
+    pop  af
     ret
 
-; Light that is everywhere. b = red, c = green, d = blue. 255, 255, 255 is full day. Changes af.
+; Light that is everywhere. b = red, c = green, d = blue. 255, 255, 255 is full day.
 LightAmbient::
+    push af
     call LightFound
-    ret  z
+    jr   z, .no
     ld   a, $C0
     ldh  [rLIGHTADDR], a
     ld   a, b
@@ -98,9 +87,20 @@ LightAmbient::
     ldh  [rLIGHTDATA], a
     ld   a, d
     ldh  [rLIGHTDATA], a
+.no
+    pop  af
     ret
 
-; Write the control byte ($C3). a = LIGHT_OFF_ONE, LIGHT_ON_ONE, LIGHT_OFF_TWO, or LIGHT_ON_TWO. Changes af.
+; Turn the light off (the picture looks as on an ordinary console) or on again. Both change a.
+; LightOff also clears the switch for the second set, and LightOn sets it. To pause a scene and keep its sets as they are, use LightControl.
+LightOff::
+    ld   a, LIGHT_OFF_ONE
+    jr   LightControl
+LightOn::
+    ld   a, LIGHT_ON
+    ; falls through
+
+; Write the control byte ($C3). a = LIGHT_OFF_ONE, LIGHT_ON_ONE, LIGHT_OFF_TWO or LIGHT_ON_TWO.
 LightControl::
     push af
     call LightFound
@@ -112,18 +112,5 @@ LightControl::
     ret
 .no
     pop  af
-    xor  a
     ret
-
-; Turn the light off ($00, clears bit 1). For pausing a two-set scene without clearing bit 1,
-; use ld a, LIGHT_OFF_TWO / call LightControl. Changes af.
-LightOff::
-    xor  a
-    jr   LightControl
-
-; Turn the light on (LIGHT_ON = $03, two-set enabled) for v1.0 compatibility.
-; For one-set scenes, use ld a, LIGHT_ON_ONE / call LightControl. Changes af.
-LightOn::
-    ld   a, LIGHT_ON
-    jr   LightControl
 POPS

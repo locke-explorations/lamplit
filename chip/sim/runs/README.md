@@ -48,11 +48,13 @@ python3 compare_with_chip.py ../../chip/sim/runs/chip_glow.bin glow.bin 29
 python3 compare_with_chip.py ../../chip/sim/runs/chip_garden.bin garden.bin 20
 ```
 
+The garden has been built again since, with a kit that looks for the light part before every write. In the emulator, 1,200 pictures of the two came out the same. The file the chip played is `git show v1.1:kit/example/rgbds/garden.gbc`.
+
 SHA-256:
 
 ```
 dae3148775cab149b46e922595bdeff2304326a3a870da57ddbb92a82e8b3e3b  scenes/test-garden/glow.gbc
-1fedc46e4546bb660638984f365fa416d1e07ef9a4068c4e052b161f2973b263  kit/example/rgbds/garden.gbc
+1fedc46e4546bb660638984f365fa416d1e07ef9a4068c4e052b161f2973b263  kit/example/rgbds/garden.gbc, as in Lamplit 1.1
 01a19efc2617bc70315b3cec025f7246ae3cffbef9af7af7962177d953cdef33  scenes/lakeside/lakeside.gbc
 f849cfd4b83b364f251543c2d855f703b5b245847909376afd3e4f3e10b1bf45  scenes/lakeside-day/lakeside.gbc
 aa6bdcae2554ecc0086148c88b3d91d4eabc7dcf84995782ec466b7933106bd0  chromatix-81ce565-light.patch, as in Lamplit 1.0

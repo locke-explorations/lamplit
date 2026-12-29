@@ -325,44 +325,30 @@ static void test_gbdk_staging_order(void) {
     check(g_addr_reads == 1 && g_data_reads == 1, "light_found reads $FF78 then $FF79 once each");
     check(g_addr_writes == 0 && g_data_writes == 0, "light_found makes zero writes");
 
-    /* light_set with two-set control ($03): must stage $C3 = $02 first, then $40..$C2, then $C3 = $03 */
-    bus_reset_counts();
-    check(light_set(&t2) == 1, "light_set returns 1 on format 1");
-    check(g_log_len >= 135, "light_set writes control stage + 132 table bytes");
-    check(g_log[0].is_addr == 1 && g_log[0].value == 0xC3, "light_set addresses $C3 first");
-    check(g_log[1].is_addr == 0 && g_log[1].target == 0xC3 && g_log[1].value == 0x02,
-          "light_set stages $C3 = 0x02 (bit 0 off, bit 1 preserved) before streaming");
-    check(g_log[2].is_addr == 1 && g_log[2].value == 0x40, "light_set then addresses $40");
-    for (unsigned i = 0; i < 132; i++) {
-        check(g_log[3 + i].is_addr == 0 && g_log[3 + i].target == (uint8_t)(0x40 + i),
-              "light_set streams sequential $40..$C3");
+    /* light_set: $40 to $C3 in order, whatever the control byte, so the switch goes last */
+    const gbdk_light_table_t *whole[] = {&t2, &t1};
+    for (unsigned n = 0; n < 2; n++) {
+        const uint8_t *bytes = (const uint8_t *)whole[n];
+        bus_reset_counts();
+        check(light_set(whole[n]) == 1, "light_set returns 1 on format 1");
+        check(g_log_len == 1 + 132, "light_set writes the address and 132 table bytes");
+        check(g_log[0].is_addr == 1 && g_log[0].value == 0x40, "light_set addresses $40");
+        for (unsigned i = 0; i < 132; i++) {
+            check(g_log[1 + i].is_addr == 0 && g_log[1 + i].target == (uint8_t)(0x40 + i) && g_log[1 + i].value == bytes[i],
+                  "light_set writes the table in order, $C3 last");
+        }
+        check(light_table(l)[0xC3 - 0x40] == whole[n]->control, "emulator table has the control byte");
     }
-    check(g_log[3 + 131].target == 0xC3 && g_log[3 + 131].value == KIT_ON_TWO,
-          "light_set writes target control byte $03 to $C3 last");
-    check(light_table(l)[0xC3 - 0x40] == KIT_ON_TWO, "emulator table $C3 == $03");
 
-    /* light_set with one-set control ($01): must stage $C3 = $00 first, then $40..$C2, then $C3 = $01 */
-    bus_reset_counts();
-    check(light_set(&t1) == 1, "light_set (one-set) returns 1 on format 1");
-    check(g_log[1].target == 0xC3 && g_log[1].value == 0x00,
-          "light_set (ctrl=$01) stages $C3 = 0x00 before streaming");
-    check(g_log[3 + 131].target == 0xC3 && g_log[3 + 131].value == KIT_ON_ONE,
-          "light_set (ctrl=$01) writes $01 to $C3 last");
-
-    /* light_set_one (68 bytes): must stage $C3 = $00 first, then $80..$C2, then $C3 = table68[67] */
+    /* light_set_one: $80 to $C3 in order */
     bus_reset_counts();
     check(light_set_one(t68) == 1, "light_set_one returns 1 on format 1");
-    check(g_log_len == 3 + 68, "light_set_one writes control stage + addr $80 + 68 bytes");
-    check(g_log[0].is_addr == 1 && g_log[0].value == 0xC3, "light_set_one addresses $C3 first");
-    check(g_log[1].is_addr == 0 && g_log[1].target == 0xC3 && g_log[1].value == 0x00,
-          "light_set_one stages $C3 = 0x00 (clears bits 0 and 1)");
-    check(g_log[2].is_addr == 1 && g_log[2].value == 0x80, "light_set_one then addresses $80");
+    check(g_log_len == 1 + 68, "light_set_one writes the address and 68 table bytes");
+    check(g_log[0].is_addr == 1 && g_log[0].value == 0x80, "light_set_one addresses $80");
     for (unsigned i = 0; i < 68; i++) {
-        check(g_log[3 + i].is_addr == 0 && g_log[3 + i].target == (uint8_t)(0x80 + i),
-              "light_set_one streams sequential $80..$C3");
+        check(g_log[1 + i].is_addr == 0 && g_log[1 + i].target == (uint8_t)(0x80 + i) && g_log[1 + i].value == t68[i],
+              "light_set_one writes the table in order, $C3 last");
     }
-    check(g_log[3 + 67].target == 0xC3 && g_log[3 + 67].value == KIT_ON_ONE,
-          "light_set_one writes table68[67] to $C3 last");
 
     /* light_control / light_off / light_on */
     light_control(KIT_OFF_TWO);
@@ -507,7 +493,7 @@ static void test_two_set_pause_resume_and_caption(const uint16_t *px, const uint
     check(diff_pixels(light_picture(pos), light_picture(ref)) == 0,
           "two-set $03 -> $02 -> $03 pause/resume produces 0 wrong pixels");
 
-    /* Room re-entry with light_set keeps bit 1 set throughout staging */
+    /* Room re-entry with light_set */
     check(light_set(&t) == 1, "two-set room re-entry");
     for (int f = 0; f < 6; f++) render_frame(pos, px, labels);
     check(diff_pixels(light_picture(pos), light_picture(ref)) == 0,

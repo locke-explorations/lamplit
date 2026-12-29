@@ -107,6 +107,9 @@ def parse_rgbds_inc(path: Path) -> dict[str, int]:
 
 def eval_expr(expr: str, defs: dict[str, int]) -> int:
     expr = expr.strip()
+    low = re.fullmatch(r'LOW\((.+)\)', expr, re.I)
+    if low:
+        return eval_expr(low.group(1), defs) & 0xFF
     py = re.sub(r'\$([0-9A-Fa-f]+)', r'0x\1', expr)
     if not re.fullmatch(r'[A-Za-z0-9_+\-*/()\s]+', py):
         raise ValueError(f'Unsupported RGBDS expression: {expr!r}')
@@ -119,7 +122,19 @@ def parse_rgbds_asm(path: Path):
     labels: dict[str, int] = {}
     exports: set[str] = set()
     cur_global = None
+    lines: list[str] = []
+    rept = None  # (count, first line of the body)
     for raw in path.read_text(encoding='utf-8').splitlines():
+        word = raw.split(';', 1)[0].split()
+        if word[:1] == ['REPT']:
+            assert rept is None, 'nested REPT'
+            rept = (int(word[1]), len(lines))
+        elif word[:1] == ['ENDR']:
+            lines += lines[rept[1]:] * (rept[0] - 1)
+            rept = None
+        else:
+            lines.append(raw)
+    for raw in lines:
         line = raw.split(';', 1)[0].strip()
         if not line:
             continue
@@ -187,6 +202,23 @@ class SM83Bus:
         raise AssertionError(f'Unexpected MMIO write at ${port:04X}')
 
 
+def cycles(op: str, ops: list[str], taken: bool) -> int:
+    """M-cycles of the instructions the kit uses. A picture's VBlank has 1,140 of them at normal speed."""
+    if op == 'call':
+        return 6
+    if op == 'jr':
+        return 3 if taken else 2
+    if op == 'ret':
+        return 4 if not ops else 5 if taken else 2
+    if op in ('push', 'pop'):
+        return 4 if op == 'push' else 3
+    if op == 'ldh':
+        return 2 if '[c]' in ops else 3
+    if op == 'ld' and ops[1].startswith('['):
+        return 2
+    return 1 if all(o in ('a', 'b', 'c', 'd', 'e', 'h', 'l') for o in ops) else 2
+
+
 def run_sm83(insns, labels, defs, entry: str, bus: SM83Bus, mem: dict[int, int], regs: dict[str, int]):
     a = regs.get('a', 0xAA) & 0xFF
     b = regs.get('b', 0xBB) & 0xFF
@@ -195,13 +227,14 @@ def run_sm83(insns, labels, defs, entry: str, bus: SM83Bus, mem: dict[int, int],
     e = regs.get('e', 0xEE) & 0xFF
     h = (regs.get('hl', 0x1234) >> 8) & 0xFF
     l = regs.get('hl', 0x1234) & 0xFF
-    zf = 0
-    cf = 0
+    zf = regs.get('zf', 0)
+    cf = regs.get('cf', 0)
     stack: list[int] = []
     sent = -9999
     stack.append(sent)
     pc = labels[entry]
     steps = 0
+    spent = 0
 
     def resolve_lbl(cur_g, target):
         if target.startswith('.'):
@@ -216,6 +249,8 @@ def run_sm83(insns, labels, defs, entry: str, bus: SM83Bus, mem: dict[int, int],
             nxt = (addr + 1) & 0xFFFF
             return addr  # increment handled by caller
         inner = expr.strip()
+        if inner == 'c':  # ldh [c], a
+            return 0xFF00 | c
         if inner in defs:
             return defs[inner]
         return eval_expr(inner, defs)
@@ -229,6 +264,8 @@ def run_sm83(insns, labels, defs, entry: str, bus: SM83Bus, mem: dict[int, int],
             raise AssertionError(f'SM83 loop overrun in {entry}')
         cur_g, op, ops, raw = insns[pc]
         pc += 1
+        cond = ops[0] if op in ('jr', 'ret') and ops and ops[0] in ('z', 'nz') else None
+        spent += cycles(op, ops, cond is None or (cond == 'z') == bool(zf))
 
         if op == 'ld':
             dst, src = ops
@@ -315,6 +352,8 @@ def run_sm83(insns, labels, defs, entry: str, bus: SM83Bus, mem: dict[int, int],
         elif op == 'push':
             if ops[0] == 'hl':
                 stack.append((h << 8) | l)
+            elif ops[0] == 'bc':
+                stack.append((b << 8) | c)
             elif ops[0] == 'af':
                 stack.append((a << 8) | (zf << 7) | (cf << 4))
             else:
@@ -323,6 +362,8 @@ def run_sm83(insns, labels, defs, entry: str, bus: SM83Bus, mem: dict[int, int],
             val = stack.pop()
             if ops[0] == 'hl':
                 h, l = (val >> 8) & 0xFF, val & 0xFF
+            elif ops[0] == 'bc':
+                b, c = (val >> 8) & 0xFF, val & 0xFF
             elif ops[0] == 'af':
                 a = (val >> 8) & 0xFF
                 zf = (val >> 7) & 1
@@ -351,7 +392,7 @@ def run_sm83(insns, labels, defs, entry: str, bus: SM83Bus, mem: dict[int, int],
 
     if stack:
         raise AssertionError(f'Unbalanced stack after {entry}: {stack}')
-    return {'a': a, 'b': b, 'c': c, 'd': d, 'e': e, 'hl': (h << 8) | l, 'zf': zf, 'cf': cf}
+    return {'a': a, 'b': b, 'c': c, 'd': d, 'e': e, 'hl': (h << 8) | l, 'zf': zf, 'cf': cf, 'cycles': spent}
 
 
 def run_rgbds_sm83_tests() -> None:
@@ -395,29 +436,26 @@ def run_rgbds_sm83_tests() -> None:
         table = [((i * 7) + 3) & 0xFF for i in range(131)] + [ctrl]
         mem = {base + i: v for i, v in enumerate(table)}
         bus = SM83Bus(0x4C, 0x01)
-        r = run_sm83(insns, labels, defs, 'LightSet', bus, mem, {'c': 0x55, 'd': 0x66, 'e': 0x77, 'hl': base})
+        r = run_sm83(insns, labels, defs, 'LightSet', bus, mem, {'b': 0x44, 'c': 0x55, 'd': 0x66, 'e': 0x77, 'hl': base})
         assert_eq((r['a'], r['zf']), (1, 0), f'LightSet ctrl={ctrl} returns a=1, nz')
-        assert_eq((r['c'], r['d'], r['e']), (0x55, 0x66, 0x77), f'LightSet ctrl={ctrl} preserves c,de')
-        assert_eq(bus.log[0], ('addr', None, 0xC3), f'LightSet ctrl={ctrl} addresses $C3 first')
-        assert_eq(bus.log[1], ('data', 0xC3, ctrl & 0x02), f'LightSet ctrl={ctrl} stages $C3 = ctrl & $02')
-        assert_eq(bus.log[2], ('addr', None, 0x40), f'LightSet ctrl={ctrl} then addresses $40')
-        assert_eq(len(bus.log), 3 + 132, f'LightSet ctrl={ctrl} total write count')
-        assert_eq([v for (_, _, v) in bus.log[3:]], table, f'LightSet ctrl={ctrl} streams exact bytes')
+        assert_eq((r['b'], r['c'], r['d'], r['e']), (0x44, 0x55, 0x66, 0x77), f'LightSet ctrl={ctrl} preserves bc,de')
+        assert_eq(r['hl'], base + 132, f'LightSet ctrl={ctrl} leaves hl after the table')
+        assert_eq(bus.log[0], ('addr', None, 0x40), f'LightSet ctrl={ctrl} addresses $40')
+        assert_eq([(at, v) for (_, at, v) in bus.log[1:]], list(zip(range(0x40, 0xC4), table)), f'LightSet ctrl={ctrl} writes the table in order, $C3 last')
         assert_eq(bus.table[0xC3], ctrl, f'LightSet ctrl={ctrl} final $C3')
+        assert_eq(r['cycles'] + 6 <= 800, True, f'LightSet and its call take {r["cycles"] + 6} M-cycles, 800 leave room for more in a VBlank of 1,140')
 
-    # LightSetOne (68 bytes, clearing bits 0 and 1 before staging)
+    # LightSetOne (68 bytes, over a table with two sets)
     base = 0x30D0
     t68 = [((i * 5) + 1) & 0xFF for i in range(67)] + [1]
     mem = {base + i: v for i, v in enumerate(t68)}
     bus = SM83Bus(0x4C, 0x01)
     bus.table[0xC3] = 3
-    r = run_sm83(insns, labels, defs, 'LightSetOne', bus, mem, {'c': 0x55, 'd': 0x66, 'e': 0x77, 'hl': base})
+    r = run_sm83(insns, labels, defs, 'LightSetOne', bus, mem, {'b': 0x44, 'c': 0x55, 'd': 0x66, 'e': 0x77, 'hl': base})
     assert_eq((r['a'], r['zf']), (1, 0), 'LightSetOne returns a=1, nz')
-    assert_eq((r['c'], r['d'], r['e']), (0x55, 0x66, 0x77), 'LightSetOne preserves c,de')
-    assert_eq(bus.log[0], ('addr', None, 0xC3), 'LightSetOne addresses $C3 first')
-    assert_eq(bus.log[1], ('data', 0xC3, 0x00), 'LightSetOne stages $C3 = $00')
-    assert_eq(bus.log[2], ('addr', None, 0x80), 'LightSetOne then addresses $80')
-    assert_eq([v for (_, _, v) in bus.log[3:]], t68, 'LightSetOne streams exact 68 bytes')
+    assert_eq((r['b'], r['c'], r['d'], r['e']), (0x44, 0x55, 0x66, 0x77), 'LightSetOne preserves bc,de')
+    assert_eq(bus.log[0], ('addr', None, 0x80), 'LightSetOne addresses $80')
+    assert_eq([(at, v) for (_, at, v) in bus.log[1:]], list(zip(range(0x80, 0xC4), t68)), 'LightSetOne writes the table in order, $C3 last')
     assert_eq(bus.table[0xC3], 1, 'LightSetOne final $C3 == $01')
 
     # LightMark, LightAmbient, LightControl, LightOff, LightOn
@@ -447,6 +485,12 @@ def run_rgbds_sm83_tests() -> None:
     assert_eq(bus.log, [('addr', None, 0xC3), ('data', 0xC3, 3)], 'LightOn writes $03')
     assert_eq((r['b'], r['c'], r['d'], r['e'], r['hl']), (0x11, 0x22, 0x33, 0x44, 0x5566), 'LightOn preserves bc,de,hl')
 
+    # The flags survive on a console with the light part too
+    for routine in ('LightMark', 'LightAmbient', 'LightControl', 'LightOff', 'LightOn'):
+        for zf, cf in ((0, 0), (0, 1), (1, 0), (1, 1)):
+            r = run_sm83(insns, labels, defs, routine, SM83Bus(0x4C, 0x01), {}, {'a': 2, 'b': 0x85, 'zf': zf, 'cf': cf})
+            assert_eq((r['zf'], r['cf']), (zf, cf), f'{routine} preserves the flags')
+
     # 2. Absent ($FF) and unsupported format ($4C/$02, $4C/$00): ZERO writes across EVERY routine
     sample_mem = {0x2000 + i: i & 0xFF for i in range(132)}
     for name, ff78, ff79 in (('absent', 0xFF, 0xFF), ('format2', 0x4C, 0x02), ('format0', 0x4C, 0x00)):
@@ -454,7 +498,13 @@ def run_rgbds_sm83_tests() -> None:
             bus = SM83Bus(ff78, ff79)
             r = run_sm83(insns, labels, defs, routine, bus, sample_mem, {'a': 2, 'b': 0x85, 'c': 0x8A, 'd': 26, 'e': 0x44, 'hl': 0x2000})
             assert_eq((bus.addr_writes, bus.data_writes), (0, 0), f'{name} {routine} makes ZERO writes')
-            assert_eq((r['a'], r['zf']), (0, 1), f'{name} {routine} returns a=0, z')
+            if routine in ('LightFound', 'LightSet', 'LightSetOne'):
+                assert_eq((r['a'], r['zf']), (0, 1), f'{name} {routine} returns a=0, z')
+            for zf, cf in ((0, 0), (0, 1), (1, 0), (1, 1)):  # callers written for 1.0 may rely on the flags
+                again = run_sm83(insns, labels, defs, routine, SM83Bus(ff78, ff79), sample_mem, {'a': 2, 'b': 0x85, 'c': 0x8A, 'd': 26, 'e': 0x44, 'hl': 0x2000, 'zf': zf, 'cf': cf})
+                assert_eq([again[k] for k in ('b', 'c', 'd', 'e', 'hl')], [0x85, 0x8A, 26, 0x44, 0x2000], f'{name} {routine} preserves bc,de,hl')
+                if routine not in ('LightFound', 'LightSet', 'LightSetOne'):
+                    assert_eq((again['zf'], again['cf']), (zf, cf), f'{name} {routine} preserves the flags')
             if ff78 != 0x4C:
                 assert_eq(bus.data_reads, 0, f'{name} {routine} must not read $FF79')
             else:
