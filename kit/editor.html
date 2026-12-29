@@ -84,11 +84,12 @@ pre{overflow-x:auto;background:#0d221d;border-radius:6px;padding:12px 14px;font:
 #grid button.on{outline:3px solid var(--ink);outline-offset:0;z-index:1}
 #pad{display:none}
 #say{min-height:1.5em;color:var(--soft)}
+#say,#unsavedname,#save,#saved{overflow-wrap:anywhere}
 summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:600}
 summary::before{content:"+";width:1.2em}details[open]>summary::before{content:"\2212"}
 .drop #stage{outline:4px dashed var(--hat)}
 @media(max-width:860px){main{grid-template-columns:minmax(0,1fr)}}
-@media(pointer:coarse){#pad{display:grid;grid-template-columns:repeat(3,48px) 1fr 56px 56px;gap:4px;margin-top:12px;touch-action:none;user-select:none}#pad button{padding:0;justify-content:center;-webkit-user-select:none}}
+@media(pointer:coarse){#pad{display:grid;grid-template-columns:repeat(3,48px) minmax(0,1fr) 56px minmax(56px,max-content);gap:4px;margin-top:12px;touch-action:none;user-select:none}#pad button{padding:0;justify-content:center;-webkit-user-select:none}}
 [hidden]{display:none!important}
 @media(max-width:420px){
   #which,#kind{grid-template-columns:1fr}
@@ -102,8 +103,13 @@ aside{container-type:inline-size}
   .slide{grid-template-columns:minmax(0,1fr) max-content}
   .slide label{grid-column:1/-1}
 }
-@media(pointer:coarse) and (max-width:420px){
-  #pad{grid-template-columns:repeat(3,48px) minmax(0,1fr) 56px minmax(56px,max-content)}
+@container(max-width:20em){
+  #kit{display:grid}
+  #kit label{justify-content:center}
+  #kit label+label{border-left:0;border-top:1px solid var(--line)}
+}
+@media(pointer:coarse) and (max-width:350px){
+  #pad{grid-template-columns:repeat(3,44px) minmax(0,1fr) 52px minmax(56px,max-content)}
 }
 @media(forced-colors:active){
   button[aria-pressed=true],.pick label:has(:checked){text-decoration:underline 2px;text-underline-offset:.16em}
@@ -670,6 +676,8 @@ function code() {
   $('boxes').replaceChildren(...all.flatMap(([where, lines, extra], i) => {
     const head = document.createElement('div'), h = document.createElement('h3'), b = document.createElement('button'), pre = document.createElement('pre')
     head.className = 'head'; h.textContent = extra ? where : `${i + 1}. ${where}`; b.textContent = 'Copy'; b.setAttribute('aria-label', `Copy: ${where}`); b.onclick = e => copy(lines, e.currentTarget); pre.textContent = lines
+    h.id = 'step-' + i
+    pre.tabIndex = 0; pre.setAttribute('role', 'group'); pre.setAttribute('aria-labelledby', h.id)
     if (copying) b.setAttribute('aria-disabled', 'true')
     head.append(h, b); return [head, pre]
   }))
@@ -949,7 +957,8 @@ function clearKeys() {
 addEventListener('keydown', e => {
   if (e.key !== 'Shift') selectOnRelease = false
   if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey || !gb) return
-  if (e.target.closest?.('a[href],button,select,input,textarea,summary')) {
+  // Leave arrow keys and Space to the browser in the scrollable code and palette.
+  if (e.target.closest?.('a[href],button,select,input,textarea,summary,pre,#grid')) {
     if (e.key == 'Escape' && e.target.closest('button,input[type=radio],input[type=checkbox],input[type=range]')) $('stage').focus()
     return
   }

@@ -144,6 +144,39 @@ async function garden(p) {
   await p.setViewportSize({ width: 861, height: 740 });
   await p.locator('#kind input:checked').press('Shift+Tab');
   await visible(127);
+
+  // On a narrow screen a long code sample needs the arrow keys for scrolling.
+  await p.setViewportSize({ width: 320, height: 740 });
+  const code = p.locator('#boxes pre').nth(1);
+  assert(await code.evaluate(e => e.scrollWidth > e.clientWidth), 'expected a wide code sample');
+  await p.locator('#boxes button').nth(1).press('Tab');
+  assert(await code.evaluate(e => e.matches(':focus-visible')), 'Tab skipped the code');
+  await key('ArrowRight');
+  await p.waitForFunction(() => document.querySelector('#boxes pre:focus')?.scrollLeft > 0, null, {timeout: 2000});
+  await key('Space');
+  assert(await p.locator('#stage.frozen').count(), 'scrolling a code sample started the game');
+}
+
+async function largeText(browser, file) {
+  const p = await browser.newPage({ viewport: {width: 320, height: 740}, isMobile: true, hasTouch: true,
+    reducedMotion: 'reduce', offline: true });
+  await p.goto(file);
+  await p.locator('#stage.frozen').waitFor();
+  await p.evaluate(() => { document.documentElement.style.webkitTextSizeAdjust = '200%'; });
+  await p.locator('#label').fill('a_long_light_name_for_the_garden');
+  for (const width of [320, 480]) {
+    await p.setViewportSize({width, height: 740});
+    for (const e of await p.locator('#pad button, #kit label, #save').all()) {
+      assert(await e.evaluate(el => {
+        const range = document.createRange();
+        range.selectNodeContents(el);
+        const box = el.getBoundingClientRect(), text = range.getBoundingClientRect();
+        return parseFloat(getComputedStyle(el).fontSize) >= 32 && text.width > 0 &&
+          text.left >= box.left - 1 && text.right <= box.right + 1 && box.left >= 0 && box.right <= innerWidth;
+      }), (await e.textContent()) + ' clipped at ' + width + 'px');
+    }
+  }
+  await p.close();
 }
 
 (async () => {
@@ -160,6 +193,7 @@ async function garden(p) {
     await p.goto(file);
     assert.equal(p.url(), file);
     await garden(p);
+    if (engine === 'chromium') await largeText(browser, file);
     assert.deepEqual(faults, []);
     console.log('ok   editor area, Undo, palette and sliders in', engine, browser.version());
   } finally { await browser.close(); }
