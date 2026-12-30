@@ -173,7 +173,7 @@ function pretend(name) {
       const doctor = cli(['doctor'], { PATH, GBDK_HOME: '', RGBDS: '', LCC: '' });
       assert.equal(doctor.status, 1); assert.match(doctor.stdout, /missing {2}GBDK[^]*missing {2}RGBDS[^]*Not ready yet/);
       assert.match(cli(['inspect', 'nothing.gbc']).stderr, /Can't find "nothing\.gbc"/);
-      assert.equal(cli(['--version']).stdout, '1.3.0\n');
+      assert.equal(cli(['--version']).stdout, '2.0.0\n');
     });
 
     const at = pretend('firefly'), d = await dev(at), P = d.port, H = `127.0.0.1:${P}`;
@@ -187,7 +187,7 @@ function pretend(name) {
       const game = await ask(P, { at: '/dev/game.gbc' });
       assert.deepEqual(game.body, fs.readFileSync(path.join(at, 'firefly.gbc')));
       const info = await ask(P, { at: '/dev/info', headers: { Host: `localhost:${P}` } });
-      assert.deepEqual(JSON.parse(info.body), { name: 'firefly', light: 'firefly_light', game: 'firefly.gbc', ready: true, kit: 'gbdk', file: 'firefly_light.h', version: '1.3.0', token: d.token });
+      assert.deepEqual(JSON.parse(info.body), { name: 'firefly', light: 'firefly_light', game: 'firefly.gbc', ready: true, kit: 'gbdk', file: 'firefly_light.h', version: '2.0.0', token: d.token });
       assert.equal(info.headers['access-control-allow-origin'], undefined);
       for (const where of ['/', '/editor.html', '/dev/info']) assert.equal((await ask(P, { at: where })).headers['x-frame-options'], 'DENY', where);
     });

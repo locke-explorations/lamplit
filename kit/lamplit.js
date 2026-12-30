@@ -11,7 +11,7 @@ const fs = require('fs');
 const http = require('http');
 const path = require('path');
 
-const VERSION = '1.3.0';
+const VERSION = '2.0.0';
 
 const REPO_ROOT = path.resolve(__dirname, '..');
 const DEFAULT_CORE_PATH = path.join(REPO_ROOT, 'emulator/core/lightcore.js');

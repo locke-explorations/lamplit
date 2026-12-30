@@ -8,6 +8,7 @@ is designed to keep its usual appearance. We have no test result on Nintendo har
 You don't need a special console to start. [The light editor](https://locke-explorations.github.io/lamplit/kit/editor.html), `editor.html` in this folder, has the light part inside and shows what it would draw.
 On a real console, the light part is a change to the chip of the ModRetro Chromatic. It has run on
 one real Chromatic, with a small game built into the chip, and on a real cartridge [with this kit's garden and with a full homebrew game](../TESTED.md#has-it-run-from-a-real-cartridge), once each.
+The chip file for cartridges isn't public. So for now you see your own game lit in the editor and in the player, not on a console.
 
 | In this folder | What it does |
 |---|---|
