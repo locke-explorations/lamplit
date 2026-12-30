@@ -65,9 +65,10 @@ section{padding:0 var(--side);margin:0 0 clamp(5rem,11vw,9rem)}
 .rows p{margin:.15rem 0 0}
 pre{overflow-x:auto;background:var(--code);padding:.75rem .9rem;font:.8125rem/1.6 var(--mono);margin:.75rem 0 0;tab-size:4}
 code{font-family:var(--mono);font-size:.875em}
-#pad{display:none;gap:.5rem;margin-top:.75rem;justify-content:space-between;touch-action:none;user-select:none;-webkit-user-select:none}
+#pad{display:none;gap:.5rem;margin-top:.5rem;justify-content:space-between;touch-action:none;user-select:none;-webkit-user-select:none}
 #pad div{display:flex;gap:.35rem}#pad button{min-width:2.75rem;min-height:2.75rem;padding:0 .6rem}
 @media(pointer:coarse){#pad.on{display:flex}}
+@media(max-width:350px){#pad div{gap:.15rem}#pad button{min-width:2.5rem;padding:0}}
 footer{padding:0 var(--side) 3rem;max-width:100rem;margin:auto}
 @media(max-width:860px){
   .two{grid-template-columns:minmax(0,1fr)}
@@ -242,7 +243,7 @@ async function choose(button) {
     if (!now || now.place != button) return
     button.setAttribute('aria-pressed', 'true'); $('say').textContent = ''
     if (document.activeElement != button) button.focus({preventScroll: true}) // Safari on a Mac doesn't focus a button you click, and the keys need it
-    button.closest('li').append($('pad')); $('pad').classList.add('on')
+    button.after($('pad')); $('pad').classList.add('on')
   } catch { problem() }
 }
 const heroAgain = () => { if (heroOn) showHero().catch(() => {}) }
