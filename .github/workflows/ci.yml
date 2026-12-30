@@ -83,6 +83,8 @@ jobs:
         run: node kit/editor/test_editor.js
       - name: The page that looks for a Chromatic, with a pretend one
         run: node chromatic/test/usb_page.js
+      - name: The first page and its examples
+        run: node tools/test_front_page.js
 
   light:
     name: The light, in an emulator

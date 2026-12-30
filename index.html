@@ -1,41 +1,257 @@
 <!DOCTYPE html>
-<html lang="en">
-<meta charset="utf-8">
-<title>Lamplit</title>
-<meta name="description" content="Play twelve Game Boy Color scenes, compare live lighting, or make a scene with your own picture.">
-<meta name="viewport" content="width=device-width">
+<html lang="en"><head><meta charset="utf-8">
+<title>Lamplit: real light for Game Boy Color games</title>
+<meta name="description" content="Say which colors glow and which block light. Light your own Game Boy Color game in the browser, play six lit examples and take the code with you.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="icon" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAABABAMAAABYR2ztAAAAGFBMVEUYDiJ4Si7ocB7/vkb/9sgAAAAAAAAAAABPJGsBAAAACHRSTlP//////wAAAPM/dMYAAABbSURBVHjaY2AYeMCIzBGE0u+RxJgImUC5AmQXCGKy6OKGwaCAET0eGNDigw5uYIG5QBBD6j2d3YAeEu/pGRcsgyBfjCoYPApYGLCmxIFyw/uRXEYxDoLyYTAAAMcqCajPm/X+AAAAAElFTkSuQmCC">
 <meta property="og:type" content="website">
-<meta property="og:title" content="Lamplit">
-<meta property="og:description" content="Glowing light for the Game Boy Color. Play it in your browser, make your own scene, light up your game.">
-<meta property="og:image" content="https://locke-explorations.github.io/lamplit/media/social-preview.png">
-<meta property="og:image:alt" content="A pink sunset behind trees by a lake, in Game Boy Color pixels">
+<meta property="og:title" content="Lamplit: real light for Game Boy Color games">
+<meta property="og:description" content="Say which colors glow and which block light. Try it on your own game, in your browser.">
+<meta property="og:image" content="https://locke-explorations.github.io/lamplit/media/social-tools.png">
+<meta property="og:image:alt" content="A campfire in a forest clearing in Game Boy Color pixels. The left part is flat, on the right the fire lights the grass, the tent and the camper">
 <meta property="og:url" content="https://locke-explorations.github.io/lamplit/">
 <meta name="twitter:card" content="summary_large_image">
-<!-- for GitHub Pages: the address without a file name opens the player -->
-<meta http-equiv="refresh" content="0; url=play.html">
 <style>
-:root{color-scheme:dark;scroll-padding-block:2rem}
-body{margin:0;background:#17231c;color:#f3ead6;font:1rem/1.5 "Avenir Next",Avenir,"Segoe UI",Nunito,system-ui,sans-serif;overflow-wrap:anywhere}
-main{max-width:36rem;margin:auto;padding:clamp(1rem,6vw,4rem) 1.25rem}
-h1{margin:0;color:#ffc65c;font-size:2rem;line-height:1.2}
-p{margin:.75rem 0}
-nav{display:flex;flex-wrap:wrap;gap:.5rem}
-a{scroll-margin-block:.625rem;display:flex;align-items:center;box-sizing:border-box;max-width:100%;min-height:44px;color:inherit;text-underline-offset:.2em}
-a:focus-visible{outline:3px solid currentColor;outline-offset:3px}
-nav a{padding:.5rem .875rem;border:1px solid #b9bfa9;border-radius:.5rem}
-nav a:first-child{color:#ffc65c;border-color:currentColor;font-weight:700}
-nav a:hover{background:#0d1511}
-@media(max-width:32rem){nav{display:grid;grid-template-columns:minmax(0,1fr)}}
-</style>
+/* Colors, type and spacing for the whole page. The light editor has the same block. */
+:root{color-scheme:light;
+  --paper:#fff;--ink:#26272b;--gray:#686a70;--line:#8c8e94;--hair:#dcdde0;--blue:#1d43d8;--bluer:#1636b4;--code:#f6f6f7;
+  --font:"Helvetica Neue",Helvetica,Arial,sans-serif;--mono:ui-monospace,Menlo,Consolas,monospace;
+  --small:.9375rem;--side:clamp(1.25rem,5vw,6rem);--gap:clamp(2rem,6vw,6rem);--round:.375rem}
+*{box-sizing:border-box;min-width:0}
+html{background:var(--paper);color:var(--ink);font:400 1.0625rem/1.5 var(--font);-webkit-text-size-adjust:100%}
+body{margin:0;overflow-x:clip}
+h1{font-size:clamp(2.25rem,4.4vw,3.5rem);line-height:1.08;font-weight:500;letter-spacing:-.028em;margin:0 0 1.25rem;text-wrap:balance}
+h2{font-size:1.75rem;line-height:1.2;font-weight:500;letter-spacing:-.02em;margin:0 0 .75rem;text-wrap:balance}
+h3{font-size:1.0625rem;font-weight:500;margin:0}
+p{margin:0 0 .75rem;max-width:32rem}
+a{color:var(--blue);text-underline-offset:.2em}a:hover{color:var(--bluer)}
+.soft{color:var(--gray);font-size:var(--small)}
+header{display:flex;flex-wrap:wrap;gap:0 1.5rem;align-items:center;padding:1.25rem var(--side)}
+header a{color:var(--ink);text-decoration:none;min-height:2.75rem;min-width:2.75rem;display:inline-flex;align-items:center}
+header a:hover{color:var(--blue);text-decoration:underline}
+header b{margin-right:auto;font-weight:500}
+main{max-width:100rem;margin:auto}
+section{padding:0 var(--side);margin:0 0 clamp(5rem,11vw,9rem)}
+#top{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:var(--gap);align-items:center;padding-top:1rem}
+.go{display:flex;flex-wrap:wrap;gap:.75rem;margin-top:2rem}
+.button,button{font:inherit;font-weight:500;min-height:3rem;padding:.6rem 1.35rem;border:1px solid var(--line);border-radius:var(--round);background:var(--paper);color:var(--ink);cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;justify-content:center}
+.button:hover,button:hover{border-color:var(--ink);color:var(--ink)}
+.button.main{background:var(--blue);border-color:var(--blue);color:#fff}.button.main:hover{background:var(--bluer);color:#fff}
+:focus-visible{outline:3px solid var(--blue);outline-offset:3px}
+.screen{display:block;position:relative;width:100%;aspect-ratio:160/144;background:#000;padding:0;border:0;border-radius:0;overflow:clip}
+.screen:is(img,canvas),.screen :is(img,canvas){image-rendering:pixelated}
+.screen :is(img,canvas){position:absolute;inset:0;width:100%;height:100%;display:block}
+#top .screen{max-width:calc((100vh - 13rem)*160/144);min-width:min(100%,20rem);margin-left:auto}
+#top .under{max-width:calc((100vh - 13rem)*160/144);min-width:min(100%,20rem);margin:.75rem 0 0 auto}
+.compare{display:grid;grid-template-columns:auto 1fr auto;gap:.75rem;align-items:center;font-size:var(--small);color:var(--gray)}
+.compare input{accent-color:var(--blue);width:100%;height:2.75rem;margin:0}
+.tiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:3rem clamp(1.25rem,3vw,3rem);margin:2.25rem 0 0;padding:0;list-style:none}
+.tiles h3{margin:.75rem 0 .15rem}.tiles p{margin:0;font-size:var(--small);color:var(--gray)}
+.tiles p.how{color:var(--ink)}
+.tiles .links{display:flex;flex-wrap:wrap;gap:0 1.25rem}.tiles .links a{min-height:2.75rem;min-width:2.75rem;display:inline-flex;align-items:center}
+.tiles button.screen{min-height:0;cursor:pointer}
+.tiles .screen::after{content:"Play";position:absolute;right:0;top:0;background:var(--paper);color:var(--ink);font-size:var(--small);font-weight:500;padding:.35rem .8rem}
+.tiles .screen[aria-pressed=true]::after{content:"Stop"}
+.two{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:2.5rem var(--gap)}
+.rows{list-style:none;margin:0;padding:0;counter-reset:n}
+.rows>li{border-top:1px solid var(--hair);padding:1rem 0;display:grid;grid-template-columns:2rem minmax(0,1fr)}
+.rows>li:last-child{border-bottom:1px solid var(--hair)}
+.rows>li::before{counter-increment:n;content:counter(n);color:var(--gray)}
+.rows.plain>li{display:block}.rows.plain>li::before{content:none}
+.rows p{margin:.15rem 0 0}
+pre{overflow-x:auto;background:var(--code);padding:.75rem .9rem;font:.8125rem/1.6 var(--mono);margin:.75rem 0 0;tab-size:4}
+code{font-family:var(--mono);font-size:.875em}
+#pad{display:none;gap:.5rem;margin-top:.75rem;justify-content:space-between;touch-action:none;user-select:none;-webkit-user-select:none}
+#pad div{display:flex;gap:.35rem}#pad button{min-width:2.75rem;min-height:2.75rem;padding:0 .6rem}
+@media(pointer:coarse){#pad.on{display:flex}}
+footer{padding:0 var(--side) 3rem;max-width:100rem;margin:auto}
+@media(max-width:860px){
+  #top,.two{grid-template-columns:minmax(0,1fr)}
+  #top{gap:2rem}#top>.show{order:-1}#top :is(.screen,.under){margin-left:0;max-width:none}
+  .tiles{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:560px){.tiles{grid-template-columns:minmax(0,1fr);gap:2.25rem}.go .button{flex:1 1 auto}header{gap:0 1rem}header b{flex-basis:100%}}
+@media(forced-colors:active){.screen{forced-color-adjust:none}.button.main{border:2px solid ButtonText}}
+[hidden]{display:none!important}
+</style></head><body>
+<header><b>Lamplit</b>
+  <a href="kit/editor.html">Light Editor</a><a href="#examples">Examples</a><a href="https://github.com/locke-explorations/lamplit/blob/main/kit/README.md">Guide</a><a href="https://github.com/locke-explorations/lamplit">GitHub</a>
+</header>
 <main>
-  <h1>Lamplit</h1>
-  <p>Choose from twelve Game Boy Color scenes. Five let you compare the view with and without live lighting.</p>
-  <p>The player, scene maker and editor need JavaScript.</p>
-  <nav aria-label="Tools">
-    <a href="play.html">Play the scenes</a>
-    <a href="maker.html">Make a scene</a>
-    <a href="kit/editor.html">Light your game</a>
-  </nav>
-  <p><a href="https://github.com/locke-explorations/lamplit">Guides and downloads on GitHub</a></p>
+<section id="top">
+  <div>
+    <h1>Real light for Game Boy Color games</h1>
+    <p>Say which colors glow and which ones block light. The light spreads, mixes and throws soft shadows while the game runs.</p>
+    <p>Try it on your own game. It stays on your computer.</p>
+    <div class="go"><a class="button main" href="kit/editor.html">Light your game</a><a class="button" href="#examples">Play the examples</a></div>
+  </div>
+  <div class="show">
+    <div class="screen" id="hero"><img src="kit/scenes/campfire/lit.png" width="160" height="144" alt="A campfire in a forest clearing lights the grass, a tent and a camper"></div>
+    <div class="under">
+      <div class="compare" id="compare" hidden><span aria-hidden="true">Without the light</span><input type="range" id="cut" min="0" max="160" value="62" aria-label="Move the line between the picture without the light and with it"><span aria-hidden="true">With it</span></div>
+      <button id="still" hidden>Play</button>
+    </div>
+  </div>
+</section>
+
+<section id="examples">
+  <h2>Six small games, lit</h2>
+  <p>Choose one to play it here. Arrow keys walk, X is A and Z is B. Escape stops.</p>
+  <p class="soft" id="say" role="status"></p>
+  <ul class="tiles" id="tiles">
+    <li><button class="screen" data-rom="kit/scenes/campfire/campfire.gbc" aria-pressed="false" aria-label="Campfire"><img src="kit/scenes/campfire/lit.png" width="160" height="144" alt="" loading="lazy"></button>
+      <h3>Campfire</h3><p>Flames flicker and the camper throws a long shadow.</p><p class="how">Left and right walk. A adds wood.</p><div class="links"><a href="kit/editor.html#scene=campfire">Change its light</a><a href="https://github.com/locke-explorations/lamplit/tree/main/kit/scenes/campfire">Code</a></div></li>
+    <li><button class="screen" data-rom="kit/scenes/fireflies/fireflies.gbc" aria-pressed="false" aria-label="Fireflies"><img src="kit/scenes/fireflies/lit.png" width="160" height="144" alt="" loading="lazy"></button>
+      <h3>Fireflies</h3><p>Each one you catch makes the jar shine brighter.</p><p class="how">Arrows walk. A opens the jar.</p><div class="links"><a href="kit/editor.html#scene=fireflies">Change its light</a><a href="https://github.com/locke-explorations/lamplit/tree/main/kit/scenes/fireflies">Code</a></div></li>
+    <li><button class="screen" data-rom="kit/scenes/fireworks/fireworks.gbc" aria-pressed="false" aria-label="Fireworks"><img src="kit/scenes/fireworks/lit.png" width="160" height="144" alt="" loading="lazy"></button>
+      <h3>Fireworks</h3><p>Every burst lights the sky and the town.</p><p class="how">Left and right walk. A launches.</p><div class="links"><a href="kit/editor.html#scene=fireworks">Change its light</a><a href="https://github.com/locke-explorations/lamplit/tree/main/kit/scenes/fireworks">Code</a></div></li>
+    <li><button class="screen" data-rom="kit/scenes/lanterns/lanterns.gbc" aria-pressed="false" aria-label="Lantern street"><img src="kit/scenes/lanterns/lit.png" width="160" height="144" alt="" loading="lazy"></button>
+      <h3>Lantern street</h3><p>Five paper lanterns, each with its own color.</p><p class="how">Left and right walk. A lights a lantern.</p><div class="links"><a href="kit/editor.html#scene=lanterns">Change its light</a><a href="https://github.com/locke-explorations/lamplit/tree/main/kit/scenes/lanterns">Code</a></div></li>
+    <li><button class="screen" data-rom="kit/scenes/sunset/sunset.gbc" aria-pressed="false" aria-label="Sunset by the sea"><img src="kit/scenes/sunset/lit.png" width="160" height="144" alt="" loading="lazy"></button>
+      <h3>Sunset by the sea</h3><p>The sun sinks, the sky changes color and stars come out.</p><p class="how">Left and right turn the clock. A switches the lighthouse.</p><div class="links"><a href="kit/editor.html#scene=sunset">Change its light</a><a href="https://github.com/locke-explorations/lamplit/tree/main/kit/scenes/sunset">Code</a></div></li>
+    <li><button class="screen" data-rom="kit/example/rgbds/garden.gbc" aria-pressed="false" aria-label="Garden"><img src="kit/example/art/garden-lit.png" width="160" height="144" alt="" loading="lazy"></button>
+      <h3>Garden</h3><p>A lamp, a lantern you carry and a moth. The one to read first.</p><p class="how">Arrows walk. A is the lamp, B day or night.</p><div class="links"><a href="kit/editor.html#scene=garden">Change its light</a><a href="https://github.com/locke-explorations/lamplit/tree/main/kit/example">Code</a></div></li>
+  </ul>
+  <div id="pad" aria-label="Game buttons" role="group"><div><button data-k="2" aria-label="Left">&#9664;</button><button data-k="4" aria-label="Up">&#9650;</button><button data-k="8" aria-label="Down">&#9660;</button><button data-k="1" aria-label="Right">&#9654;</button></div><div><button data-k="32">B</button><button data-k="16">A</button></div></div>
+</section>
+
+<section class="two">
+  <div><h2>Put it in your own game</h2>
+    <p>It works with GBDK in C and with RGBDS in assembly. A light table takes 132 bytes, and still lights cost the game almost no processor time.</p>
+    <p>The code that goes into your game has the MIT license, also for games you sell.</p></div>
+  <ol class="rows">
+    <li><div><h3>Drop in your game</h3><p>Open your <code>.gbc</code> file in <a href="kit/editor.html">the Light Editor</a> and choose <b>Light it for me</b>. That is a first guess. Click a lamp or a wall to change it.</p></div></li>
+    <li><div><h3>Download one file</h3><p>It has your light, the code it needs and the steps, written for your game.</p></div></li>
+    <li><div><h3>Add a few lines</h3>
+<pre tabindex="0" role="group" aria-label="The lines in C">#include "light.h"
+#include "my_light.h"
+
+light_set(&amp;my_light); // after your map is drawn</pre></div></li>
+  </ol>
+</section>
+
+<section class="two">
+  <div><h2>Or start from a scene</h2>
+    <p>This makes a project of its own from any of the five new scenes. Save a file, and the page shows your new build.</p>
+    <p class="soft">Needs Node, make, and GBDK or RGBDS. <code>doctor</code> says what is missing.</p>
+    <!-- kit download --></div>
+  <pre tabindex="0" role="group" aria-label="Commands" style="margin:0;align-self:start">git clone --depth 1 https://github.com/locke-explorations/lamplit
+node lamplit/kit/lamplit.js doctor
+node lamplit/kit/lamplit.js init my-game --scene campfire
+cd my-game
+make dev</pre>
+</section>
+
+<section class="two">
+  <h2>More to try</h2>
+  <ul class="rows plain">
+    <li><a href="play.html">Play twelve larger scenes</a><p class="soft">Seven of them are made for ordinary Game Boy Color cartridges.</p></li>
+    <li><a href="maker.html">Make a scene without code</a><p class="soft">Hang lamps in a picture and get a cartridge file. There is a plugin for GB Studio too.</p></li>
+    <li><a href="https://github.com/locke-explorations/lamplit/blob/main/SPEC.md">Add the light to an emulator or FPGA</a><p class="soft">Two registers, and a specification under the MIT license.</p></li>
+  </ul>
+</section>
+
+<section class="two">
+  <h2>What has been tried</h2>
+  <div class="soft"><p>What you see on this page is an emulator. On a console, the light needs a changed chip. Two games on a real cartridge have shown it, once each, on one ModRetro Chromatic. That chip file isn't public yet.</p>
+    <p>Games are designed to look as they always did on a console without the light part. We haven't tested that on Nintendo hardware.</p>
+    <p><a href="https://github.com/locke-explorations/lamplit/blob/main/TESTED.md">The whole test record</a></p></div>
+</section>
 </main>
+<footer class="soft"><p>Unofficial. Game Boy is a trademark of Nintendo. ModRetro and Chromatic are trademarks of ModRetro. Neither made or endorses this project. Made with AI, <a href="https://github.com/locke-explorations/lamplit#standing-on">as the project page explains</a>.</p></footer>
+<script src="emulator/core/lightcore.js" async id="corefile"></script>
+<script>
+{
+const $ = id => document.getElementById(id), W = 160, H = 144, STEP = 1000 / 59.7275
+const KEYS = {ArrowRight: 1, ArrowLeft: 2, ArrowUp: 4, ArrowDown: 8, x: 16, z: 32, Shift: 64, Enter: 128}
+const calm = matchMedia('(prefers-reduced-motion: reduce)'), hero = $('hero'), roms = new Map()
+let core = null, now = null, last = 0, asked = 0, heroOn = !calm.matches, heroSeen = true
+/* One console at a time: the campfire at the top, or the example you chose */
+async function rom(url) {
+  if (!roms.has(url)) {
+    const answer = await fetch(url)
+    if (!answer.ok) throw Error(answer.status)
+    roms.set(url, new Uint8Array(await answer.arrayBuffer()))
+  }
+  return roms.get(url)
+}
+async function start(place, url) {
+  const id = ++asked, bytes = await rom(url)
+  if (id != asked) return
+  stop()
+  const gb = core({light: true}), canvas = document.createElement('canvas')
+  gb.load(bytes); canvas.width = W; canvas.height = H; canvas.setAttribute('aria-hidden', 'true')
+  now = {gb, place, canvas, c: canvas.getContext('2d'), held: 0, shown: false}
+  last = 0
+}
+function stop() {
+  if (!now) return
+  now.gb.free(); now.canvas.remove(); now.place.setAttribute('aria-pressed', 'false')
+  if (now.place == hero) hero.removeAttribute('aria-pressed')
+  now = null; $('pad').classList.remove('on')
+}
+function draw() {
+  const lit = now.gb.lit()
+  if (!lit) return
+  const cut = now.place == hero ? +$('cut').value : 0 // left of the line: without the light
+  if (cut) {
+    const plain = now.gb.plain()
+    if (plain) for (let y = 0; y < H; y++) { const at = y * W * 4; lit.set(plain.subarray(at, at + cut * 4), at) }
+  }
+  now.c.putImageData(new ImageData(lit, W, H), 0, 0)
+  if (cut > 0 && cut < W) { now.c.fillStyle = '#fff'; now.c.fillRect(cut, 0, 1, H) }
+  if (!now.shown) { now.shown = true; now.place.append(now.canvas) }
+}
+function run(t) {
+  requestAnimationFrame(run)
+  if (!now || now.place == hero && !(heroOn && heroSeen)) { last = 0; return }
+  if (!last) last = t - STEP
+  let n = Math.min(4, Math.floor((t - last) / STEP)) // after a pause it goes on from there
+  if (!n) return
+  last = n == 4 ? t : last + n * STEP
+  now.gb.setKeys(now.held)
+  while (n--) now.gb.frame()
+  draw()
+}
+const showHero = () => start(hero, 'kit/scenes/campfire/campfire.gbc').then(() => { $('compare').hidden = false })
+const problem = () => { $('say').textContent = location.protocol == 'file:'
+  ? 'A page opened from disk can’t load the examples. Use the website, or open the .gbc files in the Light Editor.'
+  : 'The examples didn’t load. Check your connection, then reload this page.' }
+async function choose(button) {
+  if (!core) { problem(); return }
+  if (now && now.place == button) { asked++; stop(); heroAgain(); return }
+  $('say').textContent = 'Loading…'
+  try {
+    await start(button, button.dataset.rom)
+    if (!now || now.place != button) return
+    button.setAttribute('aria-pressed', 'true'); $('say').textContent = ''
+    button.closest('li').append($('pad')); $('pad').classList.add('on')
+  } catch { problem() }
+}
+const heroAgain = () => { if (heroOn) showHero().catch(() => {}) }
+$('tiles').addEventListener('click', e => { const b = e.target.closest('button.screen'); if (b) choose(b) })
+$('cut').oninput = () => { if (now && now.place == hero) draw() }
+$('still').onclick = () => { heroOn = !heroOn; $('still').textContent = heroOn ? 'Pause' : 'Play'; if (heroOn && (!now || now.place != hero)) showHero().catch(problem) }
+/* Keys go to the game only while its picture has the focus, so the page scrolls as usual */
+const mine = e => now && now.place != hero && document.activeElement == now.place && !e.ctrlKey && !e.metaKey && !e.altKey
+addEventListener('keydown', e => {
+  if (!mine(e)) return
+  if (e.key == 'Escape') { choose(now.place); return }
+  const k = KEYS[e.key.length == 1 ? e.key.toLowerCase() : e.key]
+  if (k && e.key != 'Shift') { now.held |= k; e.preventDefault() }
+})
+addEventListener('keyup', e => { const k = KEYS[e.key.length == 1 ? e.key.toLowerCase() : e.key]; if (now && k) now.held &= ~k })
+addEventListener('blur', () => { if (now) now.held = 0 })
+for (const b of $('pad').querySelectorAll('button')) {
+  const k = +b.dataset.k, up = () => { if (now) now.held &= ~k }
+  b.onpointerdown = e => { if (now) now.held |= k; e.preventDefault() }
+  b.onpointerup = b.onpointercancel = b.onpointerleave = up; b.oncontextmenu = e => e.preventDefault()
+}
+new IntersectionObserver(l => { heroSeen = l[l.length - 1].isIntersecting }).observe(hero)
+const ready = () => createLightCore().then(c => {
+  core = c; $('still').hidden = false; $('still').textContent = heroOn ? 'Pause' : 'Play'
+  requestAnimationFrame(run); if (heroOn) return showHero()
+}).catch(() => { $('still').hidden = true })
+if (typeof createLightCore == 'function') ready(); else { $('corefile').onload = ready }
+}
+</script>
+</body></html>

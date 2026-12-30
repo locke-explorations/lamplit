@@ -3,6 +3,7 @@
 # Copyright (C) 2026 locke-explorations
 # Simulates the light part alone on real frames and compares every pixel with uc.h.
 #   ./test.sh                                (needs verilator 5 and g++, and python3 with numpy for made-up pictures. About a minute)
+#   CXX=clang++ ./test.sh                    builds the simulations with another compiler. g++ is the one that CI goes by
 #   ./test.sh frames.bin [skip] [count]      with your own pictures, the path as seen from this folder
 # Make frames.bin with the runner in ../../scenes/test-garden:  DUMP=frames.bin EVERY=30 ./run glow.gbc cgb_boot_fast.bin 1 900 > /dev/null
 # or leave it out: mkframes.py makes up pictures, with both sets of marks and plain marks. Then it also
@@ -14,6 +15,7 @@
 set -e
 cd "$(dirname "$0")"; here=$PWD
 sim='--cc --exe --build --assert -O3 -Wno-fatal -Wno-lint -Wno-style'
+[ -z "$CXX" ] || sim="$sim -MAKEFLAGS CXX=$CXX -MAKEFLAGS LINK=$CXX"
 build() { log=$1.log; shift; verilator $sim "$@" > "$log" 2>&1 || { tail -20 "$log"; exit 1; }; }
 mkdir -p obj
 build obj/engine --build-jobs 4 --x-assign fast -CFLAGS "-O2 -I$here" light_engine.v light_checks.sv dsp_model.v "$here/tb.cpp" --top-module chromatic_light -Mdir obj/engine
