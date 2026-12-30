@@ -2,7 +2,7 @@
 
 | What | By | License | Where |
 |---|---|---|---|
-| Maker (`glow.js`, `scene.js`, `rom.js`, `png.js`, `make.js`, `check.js`, `page/`), lake (`lake.js`, `water.js`, `lake-rom.js`) | locke-explorations, written with Claude | MIT | here |
+| Maker (`glow.js`, `scene.js`, `rom.js`, `png.js`, `make.js`, `tries.js`, `check.js`, `page/`), lake (`lake.js`, `water.js`, `lake-rom.js`) | locke-explorations, written with Claude | MIT | here |
 | Player (`player/glow.asm`, `player/lake.asm`, `player/demo.asm`, `player/demo-lake.asm`), example games (`own-game/`, `gbdk/`) | the same | MIT | here, and in every cartridge you make |
 | GB Studio plugin (`gbstudio.js`, `player/gbstudio/`) | the same. Its patch quotes a few lines of [GB Studio](https://github.com/chrismaltby/gb-studio)'s engine, and the example game contains that engine, its fonts, frame, palettes and settings, by Chris Maltby, Toxa and contributors | MIT, [GB Studio's too](player/gbstudio/LICENSE-GB-Studio.txt) | here, and in what the maker writes for GB Studio |
 | Example drawings (`lanterns/`, `lake/`, `pond/`) | the same | MIT | here |

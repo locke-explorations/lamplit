@@ -12,7 +12,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (C) 2026 locke-explorations
 'use strict';
-const fs = require('fs'), path = require('path'), Png = require('./png.js'), Glow = require('./glow.js'), Scene = require('./scene.js'), Rom = require('./rom.js'), LakeRom = require('./lake-rom.js'), GbStudio = require('./gbstudio.js');
+const fs = require('fs'), path = require('path'), Png = require('./png.js'), Glow = require('./glow.js'), Scene = require('./scene.js'), Rom = require('./rom.js'), LakeRom = require('./lake-rom.js'), Tries = require('./tries.js'), GbStudio = require('./gbstudio.js');
 const fail = m => { console.error(m); process.exit(1); };
 const isObj = v => v !== null && typeof v === 'object' && !Array.isArray(v);
 const USAGE = [
@@ -251,8 +251,13 @@ function sceneFile(f) {
   validateCurves(s, f);
   return s;
 }
+(async () => { // to the end: the tries run in threads, and this waits for them
 const started = Date.now(); let out, baked, pics, name, rom = null, lit = null, looks = null, scene = null, lake = null, curveMode = false;
 const player = p => fs.readFileSync(path.join(__dirname, `player/demo${lake ? '-lake' : p}.bin`)), wet = (l, ground) => { if (studio) fail('--gbstudio can not make a lake yet'); if (gbdk) fail('--gbdk can not make a lake yet, only the RGBDS files can'); try { lake = LakeRom.check(l, ground, half.every || (scene && scene.bake && scene.bake.every), scene && scene.lamps); } catch (e) { fail(e.message); } pics = LakeRom.mirror(pics, lake, scene && scene.lamps, looks); };
+const bake = async (options, fitOn) => {
+  const first = Glow.begin(pics, options, fitOn); baked = Glow.finish(first, await Tries.all(first, n => say(n / (first.tries + 2))), say);
+  if (lake) { const water = LakeRom.begin(baked, pics, lake); LakeRom.into(baked, lake, water, await Tries.all(water)); }
+};
 if (/\.json$/i.test(args[0])) {
   if (water) fail('--lake is for PNG inputs only. In a JSON scene, set "lake": { "from": 80, "lines": 32 } at the top level.');
   scene = sceneFile(args[0]); const at = path.dirname(args[0]); name = path.basename(args[0], path.extname(args[0])); out = args[1] || path.join(at, 'out');
@@ -306,7 +311,7 @@ if (/\.json$/i.test(args[0])) {
     const mind = Scene.light(baseScene).mind;
     const some = Math.min(8, pics.length);
     const key = [...new Set(Array.from({ length: some }, (_, i) => Math.round(i * (pics.length - 1) / Math.max(1, some - 1))))];
-    baked = Glow.bake(pics, Object.assign({ mind }, scene.bake, half), key, say); if (lake) LakeRom.into(baked, pics, lake);
+    await bake(Object.assign({ mind }, scene.bake, half), key);
     rom = Rom.show(player(baked.every), baked, Math.min(255, time), scene.name || name); if (lake) rom = LakeRom.finish(rom, baked, scene.name || name);
   } else {
     scene.levels = scene.levels || [0, 0.3, 0.82, 1];
@@ -316,13 +321,13 @@ if (/\.json$/i.test(args[0])) {
     lit = Scene.light(scene); const steps = Scene.mixes(L, M); looks = steps.map(m => m.map(i => scene.levels[i])); pics = looks.map(m => lit.picture(m));
     if (scene.lake) wet(Object.assign({}, scene.lake, { front: scene.lake.front ? picture(path.join(at, scene.lake.front)).rgb.filter((_, i) => i % 3 === 0) : null }), scene.ground === undefined ? 128 : scene.ground);
     // the tiles are made for the dark, every lamp alone, pairs, and all together
-    const full = steps.map((m, i) => m.every(v => v === 0 || v === M - 1) ? i : -1).filter(i => i >= 0); baked = Glow.bake(pics, Object.assign({ mind: lit.mind }, scene.bake, half), full, say); if (lake) LakeRom.into(baked, pics, lake);
+    const full = steps.map((m, i) => m.every(v => v === 0 || v === M - 1) ? i : -1).filter(i => i >= 0); await bake(Object.assign({ mind: lit.mind }, scene.bake, half), full);
     rom = Rom.make(player(baked.every), scene, lit, looks, baked); if (lake) rom = LakeRom.finish(rom, baked, scene.name, scene.ground === undefined ? 128 : scene.ground);
   }
 } else {
   args.forEach((a, i) => { if (!/\.png$/i.test(a) && (i < args.length - 1 || !i || /\.(jpe?g|webp|gif|bmp)$/i.test(a))) picture(a); }); // only the last one can be a folder
   const files = args.filter(a => /\.png$/i.test(a)); if (files.length > 255) fail('255 pictures are the most'); name = path.basename(files[0], path.extname(files[0])); out = args.find(a => !/\.png$/i.test(a)) || path.join(path.dirname(files[0]), 'out');
-  pics = files.map(f => Float32Array.from(picture(f).rgb, v => v / 255)); if (water) wet({ from: water.from, lines: water.lines, front: water.front ? picture(water.front).rgb.filter((_, i) => i % 3 === 0) : null }); const some = Math.min(8, pics.length); baked = Glow.bake(pics, half, [...new Set(Array.from({ length: some }, (_, i) => Math.round(i * (pics.length - 1) / Math.max(1, some - 1))))], say); if (lake) LakeRom.into(baked, pics, lake);
+  pics = files.map(f => Float32Array.from(picture(f).rgb, v => v / 255)); if (water) wet({ from: water.from, lines: water.lines, front: water.front ? picture(water.front).rgb.filter((_, i) => i % 3 === 0) : null }); const some = Math.min(8, pics.length); await bake(half, [...new Set(Array.from({ length: some }, (_, i) => Math.round(i * (pics.length - 1) / Math.max(1, some - 1))))]);
   rom = Rom.show(player(baked.every), baked, Math.min(255, time), name); if (lake) rom = LakeRom.finish(rom, baked, name);
 }
 const sceneInfo = curveMode ? null : scene;
@@ -355,3 +360,4 @@ if (reportSpace) {
   console.log(`table-space: ${space.raw} raw bytes -> ${space.stored} stored bytes (${space.saved} saved, ${pct}%). Tiles: mode ${space.tiles.mode}, ${space.tiles.raw} -> ${space.tiles.stored} (${space.tiles.saved} saved). Looks: mode ${space.looks.mode}, ${space.looks.raw} -> ${space.looks.stored} (${space.looks.saved} saved).`);
 }
 if (pics.length === 1) console.log('A single picture whose light never changes may look as good or better with png2hicolorgb: https://github.com/bbbbbr/png2hicolorgb');
+})();

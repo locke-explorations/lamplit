@@ -387,20 +387,50 @@ $('art').onchange = e => { if (e.target.files[0]) open(e.target.files[0]); e.tar
 addEventListener('dragover', e => e.preventDefault()); addEventListener('drop', e => { e.preventDefault(); if (e.dataTransfer.files[0]) open(e.dataTransfer.files[0]) })
 
 /* ---- making it */
-function bake(job, program, tell, id) { // runs in a worker, or here if the browser refuses. id: a name for GB Studio instead of a cartridge
+async function bake(job, program, tell, tries, id) { // runs in a worker, or here if the browser refuses. id: a name for GB Studio instead of a cartridge
   const lit = Scene.light(job), L = job.lamps.length, M = job.levels.length, steps = Scene.mixes(L, M), looks = steps.map(m => m.map(i => job.levels[i])), lake = job.lake && LakeRom.check(job.lake, job.ground, 2, job.lamps); let pics = looks.map(m => lit.picture(m)); if (lake) pics = LakeRom.mirror(pics, lake, job.lamps, looks)
-  const full = steps.map((m, i) => m.every(v => v === 0 || v === M - 1) ? i : -1).filter(i => i >= 0), baked = Glow.bake(pics, {mind: lit.mind, tries: 6, rounds: 200, every: id ? 4 : 2}, full, f => tell(lake ? f * 0.6 : f)); if (lake) LakeRom.into(baked, pics, lake)
+  const full = steps.map((m, i) => m.every(v => v === 0 || v === M - 1) ? i : -1).filter(i => i >= 0), first = Glow.begin(pics, {mind: lit.mind, tries: 6, rounds: 200, every: id ? 4 : 2}, full), baked = Glow.finish(first, await tries(first), f => tell(lake ? f * 0.6 : f))
+  if (lake) { const water = LakeRom.begin(baked, pics, lake); LakeRom.into(baked, lake, water, await tries(water)) }
   let err = 0, n = 0; for (const k of [0, looks.length - 1]) { const g = LakeRom.show(Glow, baked, k), w = pics[k]; for (let y = 0; y < 144; y += 4) for (let x = 0; x < 160; x += 4) for (let q = 0; q < 3; q++) { let d = 0; for (let j = 0; j < 4; j++) for (let i = 0; i < 4; i++) { const o = ((y + j) * 160 + x + i) * 3 + q; d += g[o] - w[o] * 255 } err += Math.abs(d / 16); n++ } }
   if (id) return {files: GbStudio.files(id, baked, pics, {...job, name: id, lamps: job.lamps.map((l, i) => ({...l, name: 'Lamp ' + (i + 1)}))}, (w, h, rgb) => rgb), looks: looks.length, err: err / n}
   let rom = Rom.make(program, job, lit, looks, baked); if (lake) rom = LakeRom.finish(rom, baked, job.name, job.ground)
   return {baked, rom, err: err / n}
 }
+function helper() { // what every worker runs. The first one bakes. Its tries go to the page, which shares them out between all workers
+  let go; const tries = ({by, share, tries}) => new Promise(f => { go = f; postMessage({ask: {by, share, tries}}) })
+  onmessage = ({data: d}) => {
+    if (d.job) bake(d.job, d.program, f => postMessage({f}), tries, d.id).then(r => postMessage({r})).catch(e => setTimeout(() => { throw e }))
+    else if (d.tried) go(d.tried)
+    else postMessage({t: d.t, one: self[d.by].attempt(d.share, d.t)})
+  }
+}
+const HELPERS = 3 // six tries take two turns with 3 workers and also with 5. Fewer need less memory on a phone
 async function work(job, program, tell, id) { // gives null if the scene changed meanwhile
   const run = () => new Promise((yes, no) => {
-    const url = URL.createObjectURL(new Blob([$('maker').textContent, `;${bake};onmessage = e => { const r = bake(e.data.job, e.data.program, f => postMessage({f}), e.data.id); postMessage({r}) }`], {type: 'text/javascript'}))
-    let w; try { w = new Worker(url) } catch (e) { URL.revokeObjectURL(url); return no(e) }
-    const end = (f, v) => { w.terminate(); URL.revokeObjectURL(url); halt = null; f(v) }; if (!id) halt = () => end(yes, null)
-    w.onmessage = e => { if (e.data.r) end(yes, e.data.r); else tell(e.data.f) }; w.onerror = e => end(no, e); w.postMessage({job, program, id})
+    const url = URL.createObjectURL(new Blob([$('maker').textContent, `;${bake};${helper};helper()`], {type: 'text/javascript'})), team = []; let ask, tried, ready
+    const end = (f, v) => { team.forEach(w => w.terminate()); URL.revokeObjectURL(url); halt = null; f(v) }
+    const give = (w, t) => { w.mine.push(t); w.postMessage({by: ask.by, share: ask.share, t}) }
+    const hire = () => {
+      const w = new Worker(url); w.mine = []; team.push(w)
+      w.onmessage = ({data: d}) => {
+        if (d.r) end(yes, d.r)
+        else if (d.ask) {
+          ask = d.ask; tried = []; ready = 0; for (const w of team) w.mine = []
+          try { while (team.length < Math.min(HELPERS, navigator.hardwareConcurrency - 1)) hire() } catch {} // the first one can do it alone
+          for (let t = 0; t < ask.tries; t++) give(team[t % team.length], t)
+        } else if (!d.one) tell(d.f)
+        else if (!tried[d.t]) {
+          tried[d.t] = d.one; ready++; if (ask.by === 'Glow') tell(ready / (ask.tries + 2) * (job.lake ? 0.6 : 1))
+          if (ready === ask.tries) team[0].postMessage({tried})
+        }
+      }
+      w.onerror = e => {
+        if (w === team[0]) return end(no, e)
+        w.terminate(); team.splice(team.indexOf(w), 1); for (const t of w.mine) if (!tried[t]) give(team[0], t)
+      }
+    }
+    try { hire() } catch (e) { return end(no, e) }
+    if (!id) halt = () => end(yes, null); team[0].postMessage({job, program, id})
   })
   try { return await run() } catch {
     // Keep edits and Undo able to cancel while waiting to bake without a worker.
@@ -408,7 +438,7 @@ async function work(job, program, tell, id) { // gives null if the scene changed
     if (!id) halt = () => { cancelled = true }
     await new Promise(f => setTimeout(f, 50))
     if (!id) halt = null
-    return cancelled ? null : bake(job, program, tell, id)
+    return cancelled ? null : bake(job, program, tell, ({by, share, tries}) => Array.from({length: tries}, (_, t) => self[by].attempt(share, t)), id)
   }
 }
 const rate = err => err < 2.5 ? 'The console comes very close to your scene.' : err < 4 ? 'The console comes close. Compare the two pictures.' : "It's a bit rough. Fewer lamps close together, or fewer different colors in one spot, help."
