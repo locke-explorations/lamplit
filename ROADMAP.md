@@ -71,7 +71,7 @@ Collected for the next time a chip file is built. The file in the download stays
 - Done in the source, not built: reset takes precedence over a simultaneous mark write, mark writes wait past `ph[0]` to avoid a same-address read/write collision on Gowin block RAM (`acr`), the first frames before a finished light picture is swapped in read zero instead of uninitialized PSRAM, and `MULTALU27X18` sets `.C_SEL(1'b1)` explicitly (with `LT_NO_DSP` able to disable the Gowin DSP path).
 - Done in the source, not built: the memory test ends at the first wrong word instead of reading everything. What makes a failed test start again and again in the file in the download is still not found: in simulation the older source ended after one pass too.
 - Done in the source, not built: a write to a cartridge no longer gets a second, unwanted write when HBlank DMA starts at the same moment. [How it was simulated](chip/sim/slot/README.md). The file in the download has no cartridge and isn't affected.
-- Tried once, on one console: a build that takes its game from the cartridge slot (`--with-light-cart`). [It glowed](TESTED.md#has-it-run-from-a-real-cartridge). Next come a full-size game with a save, longer play and a second console. There is no such file here to load.
+- Tried on one console: a build that takes its game from the cartridge slot (`--with-light-cart`). [It glowed](TESTED.md#has-it-run-from-a-real-cartridge) with a small game and with a full one, once each. Next come saving, longer play, an engineer's review and a second console. There is no such file here to load.
 - Every new file gets the full safety check before it goes near a console, and its own checksum.
 
 ## 4. The light in more emulators and other consoles
