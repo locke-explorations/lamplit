@@ -20,9 +20,9 @@ precedence = "closest"
 SPDX-FileCopyrightText = "2026 locke-explorations"
 SPDX-License-Identifier = "MIT"
 
-# Written by the maker, the light editor and the maker's GB Studio export
+# Written by the maker, the light editor, kit/scenes/draw.py and the maker's GB Studio export
 [[annotations]]
-path = ["baked/lanterns/out/scene.inc", "kit/example/gbdk/garden_light.h", "kit/example/rgbds/garden_light.inc", "baked/player/gbstudio/example/plugins/lamplit_lanterns/**"]
+path = ["baked/lanterns/out/scene.inc", "kit/example/gbdk/garden_light.h", "kit/example/rgbds/garden_light.inc", "baked/player/gbstudio/example/plugins/lamplit_lanterns/**", "kit/scenes/campfire/gbdk/campfire_light.h", "kit/scenes/campfire/rgbds/campfire_light.inc", "kit/scenes/fireflies/gbdk/fireflies_light.h", "kit/scenes/fireflies/rgbds/fireflies_light.inc", "kit/scenes/fireworks/gbdk/fireworks_light.h", "kit/scenes/fireworks/rgbds/fireworks_light.inc", "kit/scenes/lanterns/gbdk/lanterns_light.h", "kit/scenes/lanterns/rgbds/lanterns_light.inc", "kit/scenes/sunset/gbdk/sunset_light.h", "kit/scenes/sunset/rgbds/sunset_light.inc", "kit/scenes/sunset/gbdk/sunset_evening.h", "kit/scenes/sunset/rgbds/sunset_evening.inc"]
 precedence = "closest"
 SPDX-FileCopyrightText = "2026 locke-explorations"
 SPDX-License-Identifier = "MIT"

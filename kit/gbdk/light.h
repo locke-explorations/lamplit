@@ -8,7 +8,7 @@
 #include <stdint.h>
 
 // A mark says what one palette color does with light: LIGHT_GLOW(8), LIGHT_BLOCK(10), both added together, or LIGHT_PLAIN.
-#define LIGHT_GLOW(n)  ((n) << 4)  // 1 is faint, 8 a lantern, 12 a street lamp, 15 a flash
+#define LIGHT_GLOW(n)  ((uint8_t)((n) << 4)) // 1 is faint, 8 a lantern, 12 a street lamp, 15 a flash
 #define LIGHT_BLOCK(n) (n)         // 3 is leaves, 10 a wall. Goes up to 14
 #define LIGHT_PLAIN    0x0F        // always shown in its own color: for text and menus
 
@@ -29,8 +29,8 @@ typedef struct {
 #define LIGHT_ON      3    // kept for v1.0 compatibility (same as LIGHT_ON_TWO)
 
 // Which color a mark belongs to, for light_mark(). Add LIGHT_SECOND_MARKS for the second set.
-#define LIGHT_BKG(palette, color)    (0x80 + (palette) * 4 + (color))
-#define LIGHT_SPRITE(palette, color) (0xA0 + (palette) * 4 + (color))
+#define LIGHT_BKG(palette, color)    ((uint8_t)(0x80 + (palette) * 4 + (color)))
+#define LIGHT_SPRITE(palette, color) ((uint8_t)(0xA0 + (palette) * 4 + (color)))
 #define LIGHT_SECOND_MARKS           (-0x40)
 
 uint8_t light_set(const light_table_t *table);             // hand over a whole table, when a scene starts. Returns 1 if the light part is there (format 1)
