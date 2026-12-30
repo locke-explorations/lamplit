@@ -92,14 +92,19 @@ jobs:
         run: node baked/check.js
       - name: The web emulator wrapper and its safety checks
         run: node emulator/web/test_api.js
+      - name: A saved state brings the light back, in the core the pages use
+        run: node emulator/tests/test_saved_state.js
+      - name: Check the SameBoy patch against SPEC.md
+        run: python3 emulator/tests/check_sameboy_patch.py
       - name: The light in C against the chip's exact model, with memory checks
         run: |
           mkdir -p /tmp/light
           gcc -O2 -std=c99 -Wall -Wextra -Werror -fsanitize=address,undefined -fno-sanitize-recover=all -c emulator/core/light.c -o /tmp/light/light.o
-          for t in test_light test_chip; do
+          for t in test_light test_chip test_spec_contract; do
             g++ -O2 -Wall -Wextra -Werror -fsanitize=address,undefined -fno-sanitize-recover=all -Iemulator/core -Ichip/engine emulator/tests/$t.cpp /tmp/light/light.o -lm -o /tmp/light/$t
           done
           /tmp/light/test_light
+          /tmp/light/test_spec_contract
           for run in chip_glow chip_garden; do
             xz -dkc chip/sim/runs/$run.bin.xz > /tmp/light/$run.bin
             /tmp/light/test_chip /tmp/light/$run.bin
