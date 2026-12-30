@@ -29,7 +29,7 @@ One moment, three views. The film shows the built-in demo on one ModRetro Chroma
 **Make a scene or a game for Game Boy Color.** Hang lamps in a picture and get a cartridge file, in your browser, without code. The light is *baked*: lamps switch, dim and flicker and water moves, but the lamps stay where they are. There is a plugin for GB Studio, and code for C and assembly. MIT license, including commercial games.<br>
 **[Open the scene maker](https://locke-explorations.github.io/lamplit/maker.html)** · **[GB Studio starter kit](https://github.com/locke-explorations/lamplit/raw/5681efc331e9d80001a81dafc3a129b7c637f2b5/baked/player/gbstudio/lamplit-gb-studio-starter-1.1.0.zip)** (0.2 MB) · [Scene maker guide](baked/README.md)
 
-**Explore the live light, an experiment for the ModRetro Chromatic and emulators.** Say which colors glow and which block light, and an engine in the console's FPGA does the rest. Everything can move: lamps, walls, shadows, the view. In simulation it finishes 30 light pictures a second. It takes about 300 bytes in your game and almost no processor time. MIT license for the code in your game, GPL-3.0 for the chip.<br>
+**Explore the live light, an experiment for the ModRetro Chromatic and emulators.** Say which colors glow and which block light, and an engine in the console's FPGA does the rest. Everything can move: lamps, walls, shadows, the view. In simulation it finishes 30 light pictures a second. It takes about 300 bytes in your game and almost no processor time. **No cartridge game has shown this light on a real console yet.** One has in simulation. MIT license for the code in your game, GPL-3.0 for the chip.<br>
 **[Open the light editor](https://locke-explorations.github.io/lamplit/kit/editor.html)** · [Live lighting guide](kit/README.md) · [On a Chromatic](chromatic/README.md)
 
 ## Start here
@@ -143,7 +143,7 @@ Its limits: the light has an 80×72 grid for the 160×144 screen, it doesn't bou
 
 | Coverage | On a real console | In emulators or simulation |
 |---|---|---|
-| **Live light** | One Chromatic, with a game built into the chip. The owner observed the glow, shadows and controls | Simulated chip output matched the reference model in the recorded checks. [The emulator can differ when light changes during a frame](emulator/README.md#what-was-checked) |
+| **Live light** | One Chromatic, with a game built into the chip. The owner observed the glow, shadows and controls | Simulated chip output matched the reference model in the recorded checks. So did a game read through [a simulated cartridge slot](chip/sim/slot/README.md). [The emulator can differ when light changes during a frame](emulator/README.md#what-was-checked) |
 | **Baked light** | One unmodified Chromatic with an earlier build of [the plain sunset](baked/sunset/README.md) on a rewritable cartridge | [Scene-by-scene emulator results and known differences](TESTED.md) |
 | **Not tested** | A Game Boy Color made by Nintendo, a second Chromatic, cartridge games with the live light, hours of play | |
 
@@ -167,9 +167,9 @@ The light works and glows on a real console. We'd love your help to make it some
 | If you want to | Go to |
 |---|---|
 | See every scene, with its source | [`scenes/`](scenes/README.md) |
-| Bake light with your own script, or into your game | [`baked/`](baked/README.md) |
+| Bake light with your own script, or into your game | [`baked/`](baked/README.md). It can also make [the time of day and sunlight through leaves](baked/README.md#time-of-day-curves-and-dappled-sunlight) |
 | Put a glowing scene in a GB Studio game | [`baked/player/gbstudio/`](baked/player/gbstudio/README.md) |
-| Add the live light to a game | [`kit/`](kit/README.md). Its [command-line tool](kit/README.md#command-line-tool-lamplitjs) starts a project for you, and there are [six light tables](kit/presets/README.md) to begin with |
+| Add the live light to a game | [`kit/`](kit/README.md). Its [command-line tool](kit/README.md#command-line-tool-lamplitjs) starts a project for you, there are [six light tables](kit/presets/README.md) to begin with, and [an evening](kit/README.md#an-evening-that-passes) can pass while the game runs |
 | Add it to an emulator or another FPGA | [`SPEC.md`](SPEC.md), then [`emulator/`](emulator/README.md) |
 | Read or build the chip part | [`chip/`](chip/README.md) |
 | Use the music, or write some | [`music/`](music/README.md) |
@@ -192,7 +192,7 @@ short ones, so the cost depends on the size of the picture and not on how many l
 [CREDITS.md](CREDITS.md) names everyone else this is built on: ModRetro, the MiSTer Game Boy core's authors, ChromatiX, SameBoy, GBDK, and more.
 
 **Made with AI.** The design, the code, the art, the music and these pages were made with Anthropic's Claude Opus 5.6, directed by [@locke-explorations](https://github.com/locke-explorations).
-OpenAI's GPT-6.3 Astra reviewed the code, the download and these pages, and its findings led to fixes. If you find something wrong, please open an issue.
+OpenAI's GPT-6.3 Astra reviewed the code, the download and these pages, and its findings led to fixes. Some later additions were prepared with OpenAI's Codex and Google's Gemini, and Claude reviewed them before they went in. If you find something wrong, please open an issue.
 
 ## License
 
