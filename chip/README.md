@@ -11,7 +11,7 @@ can drive a pin the wrong way, so please don't load a file you built from this u
 - **Don't write it to permanent memory.** That means no `chromatix.py --flash` and no `chromatix_flash.py flash`. This design has no USB of its own, so you can't count on
   ModRetro's updater to get back.
 - **Don't build without `--with-light-demo`.** That gives an early version that switches on the cartridge's power and drives its pins. It was never checked or run.
-- **Don't load a `--with-light-cart` build.** It switches the cartridge slot on, so a game can come from a cartridge. One such file has run [once, on one console](../TESTED.md#has-it-run-from-a-real-cartridge). Other board versions, other cartridges and longer use are untested, and a wrong pin in the slot can harm the console or the cartridge.
+- **Don't load a `--with-light-cart` build.** It switches the cartridge slot on, so a game can come from a cartridge. One such file has run [on one console, with two games, once each](../TESTED.md#has-it-run-from-a-real-cartridge). Other board versions, other cartridges and longer use are untested, and a wrong pin in the slot can harm the console or the cartridge.
 - **Don't load a file made with unpatched yosys steps, nextpnr or Apicula.** Besides a dark picture, eight cartridge pins and pin L3 can end up driving all the time.
   `pins/all.sh` checks a finished file for that.
 - **Don't expect the other options to work:** `--with-bios`, `--with-debug-bridge`, `--with-utmi-monitor` and Gowin's own tool were never tried with this patch.
