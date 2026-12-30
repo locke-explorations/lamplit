@@ -142,7 +142,7 @@ async function garden(p) {
   }), 'adjacent palette marks overlap');
   // The two-column layout narrows the palette again.
   await p.setViewportSize({ width: 861, height: 740 });
-  await p.locator('#kind input:checked').press('Shift+Tab');
+  await p.locator('#auto').press('Shift+Tab');
   await visible(127);
 
   // On a narrow screen a long code sample needs the arrow keys for scrolling.
@@ -162,7 +162,7 @@ async function largeText(browser, file) {
     reducedMotion: 'reduce', offline: true });
   await p.goto(file);
   await p.locator('#stage.frozen').waitFor();
-  await p.evaluate(() => { document.documentElement.style.webkitTextSizeAdjust = '200%'; });
+  await p.evaluate(() => { document.documentElement.style.webkitTextSizeAdjust = '200%'; for (const id of ['eveningmore', 'files']) document.getElementById(id).open = true; });
   await p.locator('#label').fill('a_long_light_name_for_the_garden');
   const pad = await p.locator('#pad button').evaluateAll(list => list.map(el => +el.dataset.k));
   assert.deepEqual(pad.sort((a, b) => a - b), [1, 2, 4, 8, 16, 32, 64, 128]);

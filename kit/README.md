@@ -24,18 +24,25 @@ one real Chromatic, with a small game built into the chip, and on a real cartrid
 
 Your game has to be marked as a Game Boy Color game: `-Wm-yC` for GBDK's `lcc`, `-C` for `rgbfix`.
 
+## Three ways to start
+
+- **You have a game:** [light it in the editor](#your-first-lamp). Nothing to install.
+- **You want something to build on:** take one of [the five glowing scenes](scenes/README.md) apart.
+- **You want to see how it's done:** read [the garden](example/). The lines marked `>>> LIGHT` are everything the light needs.
+
 ## Your first lamp
 
-1. **Open [the light editor](https://locke-explorations.github.io/lamplit/kit/editor.html), then open your game's `.gbc` file in it.** With reduced motion turned on, choose **Play on** to start. If you start with the keyboard, press **Escape** on that button to send keys to the game. Find a lamp and choose **Freeze the picture**.
-   Everything is dark, because nothing shines yet.
-2. **Click the lamp.** If other things are outlined too, they share its color: choose "Only this object". Then choose "Gives light".
-3. **Click a wall and choose "Blocks light".** Now the walls cast shadows. The wall's other colors come along by themselves.
-4. **Click your text box or status bar, if you have one, and choose "Always plain".** It keeps its own colors, day and night.
+1. **Open [the light editor](https://locke-explorations.github.io/lamplit/kit/editor.html) and drop your game's `.gbc` file on it.** The game stays on your computer. Walk to a scene with a lamp in it.
+   With reduced motion turned on, choose **Play on** to start. If you start with the keyboard, press **Escape** on that button to send keys to the game.
+2. **Choose "Light it for me".** It guesses the lamps, the walls and the text in this picture, and says what it marked. It is only a guess, and **Undo** takes it back.
+3. **Click what it got wrong.** Choose **Freeze the picture**, then click a lamp and choose "Gives light", or a wall and choose "Blocks light", so that it casts a shadow.
+   If other things are outlined too, they share its color: choose "Only this object". A text box or status bar should be "Always plain". It keeps its own colors, day and night.
    If the outline includes other objects, drag a box around the text and choose **Only this area** when available.
    With the keyboard, choose **Select area** while the picture is frozen. Move with the arrow keys. Hold Shift to move eight pixels at a time. Press Enter at each corner. Escape cancels the box. Use the arrow keys to choose a scope when one is offered.
+4. **Should it move?** Under a lamp's brightness, choose Fire, Candle, Pulse, Firefly or Flash.
    **More lamps further on?** Choose **Play on**. If you used the keyboard, press **Escape** before walking. Freeze again and mark the other lamps. One table holds the whole scene.
-5. **Choose GBDK or RGBDS.** With the default name, press **Save my_light.h** for GBDK or **Save my_light.inc** for RGBDS. Move the saved file next to your source files.
-6. **Copy the code there too:** `light.c` and `light.h` for GBDK, `light.asm` and `light.inc` for RGBDS.
+5. **Choose GBDK or RGBDS, then "Download everything for my game".** The `.zip` has your light table, the code it needs and `START-HERE.txt` with the steps for your game. Your game isn't in it.
+6. **Unpack it next to your source files.**
 7. **Add the lines the editor shows you.** It has three boxes, one for each place they go. The first two look like this.
 
    GBDK, in `main.c`:
@@ -97,7 +104,7 @@ Your game has to be marked as a Game Boy Color game: `-Wm-yC` for GBDK's `lcc`, 
    ```
 
 9. **Build, and open the new `.gbc` in the editor.** Under the picture it now says that your game brings its own light table.
-   Press "Without the light" to see that nothing changed there.
+   Press **Unlit** to see that nothing changed there.
 
 **To change the light later,** open your newest build in the editor, change it, and save the table over the old one
 (a browser may call the new file `my_light (1)`, so give it the old name). Keep the lines you have already added to your
@@ -149,7 +156,7 @@ itself ignores that bit. "Only this" in the editor uses it, so a lamp can shine 
   They take the brightness from your table, so there is only one place to change it.
 - **Another room:** save a table for each, under its own name, and call `light_set` or `LightSet` when the room starts. If the picture stays on in between, call it right after VBlank starts, and it is done before the next picture.
 - **Day to night:** draw your colors as they look by day. `255, 255, 255` is full day and `9, 12, 26` a moonlit night. Change it a little each picture to fade.
-- **Night on ordinary consoles:** they show your day colors. If you want night there too, press "Save night colors" in the editor, under "Other files", and load those palettes when `light_found()` says no.
+- **Night on ordinary consoles:** they show your day colors. If you want night there too, press "Save night colors" in the editor, under "Single files and other formats", and load those palettes when `light_found()` says no.
 - **Best moment to change marks:** right after VBlank starts. It works at any time, but halfway down the screen it can show for one picture.
 
 ## Lights that move
@@ -277,14 +284,14 @@ node kit/lamplit.js bundle verify dusk.lamplit --json
 
 Expect `"valid": true` and `"hasTable": false`. Verification checks the file format and contents. Check playback separately. In a local `play.html` with bundle support, choose **Open a game** and select `dusk.lamplit` alone. If your player only accepts games, open the original `.gbc` instead. The two views in **Compare** can look identical because the game already draws its baked lighting.
 
-The editor opens an unchanged game as it runs. Add a mood to preview live lighting over its baked colors. Choose **Without the light** to see the underlying picture.
+The editor opens an unchanged game as it runs. Add a mood to preview live lighting over its baked colors. Choose **Unlit** to see the underlying picture.
 
 ### Move a game between the editor, player and CLI
 
-1. Open `kit/editor.html`. Choose **Open the garden example** or **Open game or marks** and select a finished Game Boy Color ROM.
+1. Open `kit/editor.html`. Choose **Examples** or **Open your game** and select a finished Game Boy Color ROM.
 2. Choose **Freeze the picture** if the game is running. Pick **Dusk**, select a lamp and choose **Gives light**. Select a wall and choose **Blocks light**. Try **Split**. **Undo** reverses an edit. **Pin moment** stores a local game state.
-3. Name the scene `garden_dusk`. Under **Other files**, choose **Save .lamplit bundle** to include the whole game. **Save a .table file** exports lighting only. Share a bundle only if you can share the game.
-4. In `play.html`, choose **Open a game** and select `garden_dusk.lamplit` by itself. Press **Play** if prompted. Choose **Compare**. Open the same file with **Open game or marks** in the editor to keep editing.
+3. Name the scene `garden_dusk`. Under **Single files and other formats**, choose **Save .lamplit bundle** to include the whole game. **Save a .table file** exports lighting only. Share a bundle only if you can share the game.
+4. In `play.html`, choose **Open a game** and select `garden_dusk.lamplit` by itself. Press **Play** if prompted. Choose **Compare**. Open the same file with **Open your game** in the editor to keep editing.
 5. From the project root, run `node kit/lamplit.js bundle verify path/to/garden_dusk.lamplit --json`, replacing the example path with the downloaded file’s path. Use `bundle unpack` for a copy of the original ROM and any external table.
 
 A bundle leaves the ROM unchanged. Undoing every edit returns to the lighting you opened. An external table imported with a bundle stays attached and can override the game’s live-light switches and fades. When a table is present, select **Keep the game’s own lighting and leave out my table** to export just the game without losing the open edits. **Only this area** and similar selections need the editor’s `LIGHT_SECOND` lines in your game source. Rebuild the game before bundling to keep those changes. Pinned moments and Undo stay in the editor. Save or copy the generated C or RGBDS table to clear the unsaved warning. The player’s unlit view runs a separate ordinary console. The editor and CLI use the colors before lighting on the same frame. For an enabled external table the editor and CLI show a settled still. The player carries light forward between frames, so moving lights and shadows can look different. With no external table or edits, the preview uses the frame the game displayed. The CLI PNG has a white divider in Split mode. Compare outside that column.

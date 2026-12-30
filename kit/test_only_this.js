@@ -70,6 +70,7 @@ async function test(name, browser, core) {
     page.on('pageerror', e => { throw e; });
     await page.goto('file://' + path.join(KIT, 'editor.html'));
     await page.waitForFunction(() => window.desk?.state().table);
+    await page.locator('#files summary').click();
     await page.locator(`#kit input[value=${name}]`).check({ force: true });
     const say = await put(page, 'mine.gbc', rom);
     assert(say.startsWith('Frozen for reduced motion'), 'the game did not open: ' + say);
