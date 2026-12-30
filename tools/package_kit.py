@@ -13,9 +13,10 @@ TAG = 'v1.3'
 DATE = (2026, 12, 30, 0, 0, 0)
 NAME = f'lamplit-dev-kit-{VERSION}'
 HUB = 'https://github.com/locke-explorations/lamplit/'
-FILES = ['kit/LICENSE', 'kit/README.md', 'kit/TABLE.md', 'kit/editor.html', 'kit/lamplit.js', 'emulator/core/lightcore.js', 'baked/png.js']
-FOLDERS = ['kit/gbdk', 'kit/rgbds', 'kit/presets', 'kit/example']
-KINDS = {'.asm', '.bat', '.bin', '.c', '.gbc', '.h', '.inc', '.json', '.md', '.png', '.table'}  # and Makefile. Tests and generators stay out
+FILES = ['kit/LICENSE', 'kit/README.md', 'kit/TABLE.md', 'kit/editor.html', 'kit/lamplit.js', 'emulator/core/lightcore.js', 'baked/png.js',
+         'kit/scenes/draw.py', 'kit/scenes/art.py', 'kit/scenes/test_scenes.js']  # the guide there explains all three
+FOLDERS = ['kit/gbdk', 'kit/rgbds', 'kit/scenes', 'kit/presets', 'kit/example']
+KINDS = {'.asm', '.bat', '.bin', '.c', '.gbc', '.h', '.inc', '.json', '.md', '.png', '.table'}  # and Makefile. Other tests and generators stay out
 NOT_IN = {'kit/presets/verify_presets.c'}
 RUNS = {'kit/lamplit.js'}
 top = pathlib.Path(__file__).resolve().parents[1]

@@ -26,6 +26,10 @@ RGBDS (assembly)   copy kit/rgbds/light.asm and light.inc next to your source. T
 kit/README.md has your first lamp in nine steps, day and night, an evening that passes, and menus that stay readable.
 kit/example is a small garden, finished, for both.
 
+LIGHT THAT MOVES: kit/scenes has five small games to play, take apart and build on: a campfire, fireflies, fireworks,
+a lantern street and a sunset. Open kit/scenes/campfire/campfire.gbc in the editor to see one. One call gives a lamp its
+brightness for this moment, as fire, candle, pulse, firefly or flash.
+
 
 A NEW PROJECT, FROM THE COMMAND LINE
 
