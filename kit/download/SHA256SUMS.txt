@@ -1,0 +1,4 @@
+5c50592b8e22af7c4b4543bfdf5e344a778f43f1728887b677daf13c279b81b1  lamplit-dev-kit-2.0.0.zip
+2e7eeca37880459692bae69e2ae3c9d3b180254f579a412eb951130156323f02  lamplit-gb-studio-starter-1.1.0.zip
+b2d12b66d2a5d72f83c40102e820dd582aa65bab5fc5eb37f55c83ab2d80371c  lamplit-cartridges.zip
+aab8031d3a4a9470e3ce007dd554e4762b4c0bbc4903210d9f1bc01efa947caa  lamplit-chromatic.zip

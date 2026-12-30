@@ -64,7 +64,7 @@ If you got stuck, [find the right guide or report a problem](SUPPORT.md) using a
 
   To compare the recordings with the C model and try the planted faults, follow the `light` job in the workflow.
 - **Check failed or cancelled?** Look at the latest run for the branch or pull request. Retrying an older run of the same event can cancel a newer one. If GitHub says no runner picked up the job and no steps ran, ask a maintainer to retry that job in the original run. A separate manual run won't update it. If a test failed, include the first failing step in your report.
-- **Changed a download?** Run `python3 tools/test_packaging.py` with the synthetic examples. For the GB Studio starter, review the [file list](baked/player/gbstudio/starter-files.txt) when an example file changes name or is added or removed. Run `python3 baked/player/gbstudio/pack.py check` to compare with the stored ZIP. The developer kit isn't stored here: `python3 tools/package_kit.py FOLDER` makes it for a release.
+- **Changed a download?** Run `python3 tools/test_packaging.py` with the synthetic examples. For the GB Studio starter, review the [file list](baked/player/gbstudio/starter-files.txt) when an example file changes name or is added or removed. Run `python3 baked/player/gbstudio/pack.py check` to compare with the stored ZIP. The developer kit in `kit/download/` belongs to its release and stays as it is. For the next one, raise the version in `tools/package_kit.py` and run `python3 tools/package_kit.py kit/download`.
 - **Not sure?** Ask in an issue. There are no silly questions here.
 
 ## When a pull request is ready
