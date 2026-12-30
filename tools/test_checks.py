@@ -450,7 +450,12 @@ class BuildGeneratorTests(unittest.TestCase):
         shutil.copyfile(ROOT / 'kit/editor/build.py', editor_dir / 'build.py')
         (self.root / 'kit/example/rgbds/garden.gbc').write_bytes(b'ROMDATA')
         src = editor_dir / 'editor.src.html'
-        src.write_text('<script>/*LIGHTCORE*/</script><script>const G="/*GARDEN*/"</script>\n', encoding='utf-8')
+        src.write_text('<script>/*LIGHTCORE*/</script><script>const G="/*GARDEN*/"</script><script type="application/json">/*KITFILES*/</script>\n', encoding='utf-8')
+        names = ['LICENSE', *(f'gbdk/{n}' for n in ('light.c', 'light.h', 'effects.c', 'effects.h', 'evening.c', 'evening.h', 'evening_sky.c')),
+                 *(f'rgbds/{n}' for n in ('light.asm', 'light.inc', 'effects.asm', 'effects.inc', 'evening.asm'))]
+        for name in names:
+            (self.root / 'kit' / name).parent.mkdir(exist_ok=True)
+            (self.root / 'kit' / name).write_text(f'{name} </script>', encoding='utf-8')
         core = self.root / 'core.js'
         core.write_text('/* contains /*GARDEN*/ safely */ var ok=1;', encoding='utf-8')
         out = self.root / 'kit/editor.html'
@@ -461,6 +466,13 @@ class BuildGeneratorTests(unittest.TestCase):
         self.assertIn('/* contains /*GARDEN*/ safely */', built)
         self.assertIn(base64.b64encode(b'ROMDATA').decode('ascii'), built)
         self.assertEqual(list(out.parent.glob('*.tmp')), [])
+        # A kit file can't end the script element it travels in, and arrives unchanged.
+        packed = built.split('<script type="application/json">')[1].split('</script>')[0]
+        self.assertEqual(json.loads(packed), {name: f'{name} </script>' for name in names})
+        (self.root / 'kit/gbdk/light.c').rename(self.root / 'light.c')
+        self._run_py(editor_dir / 'build.py', str(core), error='Missing kit file')
+        self.assertEqual(out.read_text(encoding='utf-8'), built)
+        (self.root / 'light.c').rename(self.root / 'kit/gbdk/light.c')
 
         # -O must NOT disable </SCRIPT check, and existing editor.html stays intact.
         core.write_text('var x = "</SCRIPT>";', encoding='utf-8')
@@ -472,6 +484,7 @@ class BuildGeneratorTests(unittest.TestCase):
         for bad_tpl, err in (
             ('<script>/*GARDEN*/</script>', '/*LIGHTCORE*/'),
             ('<script>/*LIGHTCORE*/</script>', '/*GARDEN*/'),
+            ('<script>/*LIGHTCORE*//*GARDEN*/</script>', '/*KITFILES*/'),
             ('<script>/*LIGHTCORE*//*LIGHTCORE*//*GARDEN*/</script>', '/*LIGHTCORE*/'),
         ):
             with self.subTest(err=err):

@@ -714,7 +714,6 @@ const tests = {
     const origTable = await page.evaluate(() => [...window.desk.state().table]);
 
     // Open Other files and import 68-byte short .table
-    await page.locator('details summary', { hasText: 'Other files' }).click();
     await page.setInputFiles('#tablefile', shortTablePath);
     await page.waitForFunction(() => document.getElementById('say').textContent.includes('ucity-night.table'), null, { timeout: 3000 });
     const afterShort = await page.evaluate(() => {
@@ -983,6 +982,7 @@ const tests = {
 
     // Re-opening a ROM clears pinned moment and disables #back
     await page.click('#sample');
+    await page.click('#examples [data-scene=garden]');
     const afterReopen = await page.evaluate(() => ({
       backDisabled: document.getElementById('back').disabled,
       pinned: window.desk.state().pinned,
@@ -1011,7 +1011,6 @@ const tests = {
       'invalid selection discarded Dusk');
 
     await pending('second.gbc');
-    await page.locator('details summary', {hasText: 'Other files'}).click();
     const table = Buffer.alloc(68);
     table.set([13, 25, 37, 1], 64);
     await page.setInputFiles('#tablefile', {name: 'new.table', mimeType: 'application/octet-stream', buffer: table});
@@ -1025,7 +1024,6 @@ const tests = {
   },
 
   async 'untouched games keep native switches and fixed overrides can be omitted'(page, assert) {
-    await page.locator('details summary', {hasText: 'Other files'}).click();
     const download = async () => {
       const [f] = await Promise.all([page.waitForEvent('download'), page.click('#savebundle')]);
       return JSON.parse(fs.readFileSync(await f.path(), 'utf8'));
@@ -1069,7 +1067,6 @@ const tests = {
       return fs.readFileSync(await file.path());
     };
 
-    await page.locator('details summary', {hasText: 'Other files'}).click();
     for (const size of [68, 132, 0]) {
       const expected = {...base};
       const raw = Buffer.alloc(size);
@@ -1117,7 +1114,6 @@ const tests = {
     await page.click('#moods button[data-m="92,52,46"]');
     const expectedTable = await page.evaluate(() => [...window.desk.state().table]);
 
-    await page.locator('details summary', { hasText: 'Other files' }).click();
     const [download] = await Promise.all([
       page.waitForEvent('download'),
       page.click('#savebundle'),
@@ -1195,7 +1191,169 @@ const tests = {
     assert((await page.evaluate(() => window.desk.state().romSize)) === bundle.romSize, 'rom-only bundle failed to load');
     return 'export v1 + SHA-256 + tamper/malformed reject + round-trip re-import OK';
   },
+
+  async 'the page starts simple: rare parts closed, and they open'(page, assert) {
+    for (const id of ['more', 'all', 'mix', 'eveningmore', 'files']) {
+      assert(await page.evaluate(id => !document.getElementById(id).open, id), id + ' starts open');
+      await page.click(`#${id} > summary`);
+      assert(await page.evaluate(id => document.getElementById(id).open, id), id + ' does not open');
+    }
+    for (const id of ['pin', 'grid', 'r', 'evening', 'copy']) assert(await page.isVisible('#' + id), id + ' is not visible in its opened part');
+    const blue = () => page.evaluate(() => [...document.querySelectorAll('.main')].map(e => e.id).join());
+    assert(await blue() == 'openGame', 'the first thing to do is ' + await blue());
+    await page.setInputFiles('#rom', path.join(__dirname, '../example/rgbds/garden.gbc'));
+    await page.waitForFunction(() => document.querySelector('.main').id == 'auto');
+    await page.click('#auto');
+    assert(await blue() == 'zip', 'after lighting it the next thing is ' + await blue());
+    return 'one blue button at a time: open, light, download';
+  },
+
+  async 'Light it for me: a lamp, walls and text in the garden, one Undo'(page, assert) {
+    await page.click('#freeze');
+    const before = await page.evaluate(() => [...window.desk.state().table]);
+    await page.click('#auto');
+    const at = (set, row, color) => page.evaluate(i => window.desk.state().table[i], (set ? 0 : 64) + row * 4 + color);
+    assert(await at(1, 2, 1) >> 4 > 0, 'the lamp gives no light');
+    assert(await at(0, 2, 2) === 10 && await at(0, 2, 1) === 10, 'the walls let light through');
+    const tree = await at(0, 3, 2);
+    assert(tree > 0 && tree < 10, 'the trees should block a little');
+    assert(await at(1, 7, 1) === 15, 'the text is not plain');
+    for (const c of [1, 2, 3]) assert(await at(0, 6, c) === 0 && await at(0, 0, c) === 0, 'the pond or the grass got a mark');
+    assert((await page.textContent('#guess')).includes('first guess'), 'it does not say that this is a guess');
+    const rows = await page.locator('#found li').allTextContents();
+    assert(rows.join() === 'Gives light,Blocks light,Always plain', 'the list says ' + rows);
+    await page.locator('#found li').first().locator('button').first().click();
+    assert(await page.isVisible('#one') && await page.isChecked('#kind [value=glow]'), 'a color in the list does not open its marks');
+    await page.locator('#kind input[value=none]').check({ force: true });
+    await page.click('#undo'); await page.click('#undo');
+    assert(JSON.stringify(await page.evaluate(() => [...window.desk.state().table])) === JSON.stringify(before), 'Undo left something behind');
+    assert(await page.isHidden('#found') && !(await page.evaluate(() => window.desk.state().dirty)), 'the list stayed after Undo');
+    return 'lamp, walls, trees and text found';
+  },
+
+  async 'a light that moves: preview, holding still, steps for both toolkits, Undo'(page, assert) {
+    await page.click('#freeze');
+    await clickStage(page, 79, 62);
+    assert(await page.isVisible('#movesrow'), 'no movement for the lamp');
+    const shown = () => page.evaluate(() => ({ now: window.desk.state().shownTable.slice(0, 64).join(), pic: [...document.getElementById('pic').getContext('2d').getImageData(0, 0, 160, 144).data].reduce((a, b) => a + b, 0) }));
+    await page.locator('#moves input[value="4"]').check({ force: true });
+    const seen = new Set(), pictures = new Set();
+    for (let i = 0; i < 12; i++) { const s = await shown(); seen.add(s.now); pictures.add(s.pic); await page.waitForTimeout(180); }
+    assert(seen.size > 4 && pictures.size > 3, `a frozen firefly hardly moves: ${seen.size} tables, ${pictures.size} pictures`);
+    await page.click('#motion');
+    const a = await shown(); await page.waitForTimeout(400);
+    assert(a.pic === (await shown()).pic, 'Hold it still does not');
+    const how = () => page.evaluate(() => window.desk.state().how);
+    const c = await how();
+    for (const line of ['#include "effects.h"', 'light_clock++;', 'light_wave(LIGHT_FIREFLY, light_clock, my_light.second[2][1])', 'main.c light.c effects.c']) assert(c.includes(line), 'GBDK steps lack ' + line);
+    await page.locator('#kit input[value=rgbds]').check({ force: true });
+    const asm = await how();
+    for (const line of ['INCLUDE "effects.inc"', 'ld   a, [my_light + 2*4 + 1]', 'ld   b, LIGHT_FIREFLY', 'call LightWave', 'rgbasm -o effects.o effects.asm']) assert(asm.includes(line), 'RGBDS steps lack ' + line);
+    assert(await page.evaluate(() => window.desk.state().dirty), 'a movement counts as saved');
+    await page.click('#undo');
+    assert(!(await how()).includes('effects') && !(await page.evaluate(() => window.desk.state().dirty)), 'Undo left the movement');
+    return `${seen.size} brightnesses in two seconds`;
+  },
+
+  async 'Download everything: a sound .zip with the kit code this light needs'(page, assert) {
+    const { execFileSync } = require('child_process');
+    const got = {};
+    for (const kit of ['gbdk', 'rgbds']) for (const extra of [false, true]) {
+      await page.evaluate(() => { if (!document.getElementById('undo').disabled) document.getElementById('undo').click(); });
+      await page.locator(`#kit input[value=${kit}]`).check({ force: true });
+      await page.fill('#label', 'garden_light');
+      if (extra) {
+        if (!(await page.evaluate(() => document.getElementById('stage').classList.contains('frozen')))) await page.click('#freeze');
+        await clickStage(page, 79, 62);
+        await page.locator('#moves input[value="1"]').check({ force: true });
+        await page.locator('#evening input[value=flat]').check({ force: true });
+      }
+      const [d] = await Promise.all([page.waitForEvent('download'), page.click('#zip')]);
+      assert(d.suggestedFilename() === 'garden_light.zip', d.suggestedFilename());
+      const file = await d.path();
+      const read = JSON.parse(execFileSync('python3', ['-I', '-c', 'import json,sys,zipfile\nz=zipfile.ZipFile(sys.argv[1]); assert z.testzip() is None\nprint(json.dumps({n:z.read(n).decode() for n in z.namelist()}))', file], { encoding: 'utf8' }));
+      const names = Object.keys(read).map(n => n.replace('garden_light/', '')).sort(), e = kit == 'gbdk' ? '.h' : '.inc';
+      const want = ['LICENSE.txt', 'START-HERE.txt', 'garden_light' + e, ...kit == 'gbdk' ? ['light.c', 'light.h'] : ['light.asm', 'light.inc'],
+        ...extra ? ['garden_light_evening' + e, ...kit == 'gbdk' ? ['effects.c', 'effects.h', 'evening.c', 'evening.h'] : ['effects.asm', 'effects.inc', 'evening.asm']] : []].sort();
+      assert(names.join() === want.join(), `${kit}${extra ? ' with extras' : ''} holds ${names}`);
+      for (const n of names) if (/^(light|effects|evening)\./.test(n)) assert(read['garden_light/' + n] === fs.readFileSync(path.join(__dirname, '..', kit, n), 'utf8'), n + ' differs from the kit');
+      const start = read['garden_light/START-HERE.txt'];
+      assert(start.includes(kit == 'gbdk' ? 'light_set(&garden_light);' : 'call LightSet') && start.includes('garden_light' + e), 'START-HERE lacks a step');
+      if (extra) assert(/light_wave\(LIGHT_FIRE|ld   b, LIGHT_FIRE/.test(start), 'START-HERE lacks the moving light');
+      assert(!(await page.evaluate(() => window.desk.state().dirty)), 'still warns after the download');
+      got[kit + extra] = names.length;
+      if (extra) await page.locator('#evening input[value=off]').check({ force: true });
+    }
+    return JSON.stringify(got);
+  },
+
+  async 'examples by address, and what a page from disk says'(page, assert) {
+    await page.click('#sample'); await page.click('#examples [data-scene=campfire]');
+    await page.waitForFunction(() => document.getElementById('say').textContent.includes('scenes/campfire/campfire.gbc'));
+    assert(await page.isHidden('#examples'), 'the list stays open');
+    const { server, base, asked } = await serve();
+    try {
+      await page.context().unroute(/^https?:/);
+      await page.goto(base + '/kit/editor.html#scene=campfire');
+      await page.waitForFunction(() => document.getElementById('label') && window.desk?.state().romSize === 32768 && location.hash === '#scene=campfire');
+      await page.waitForTimeout(300);
+      assert(asked.includes('/kit/scenes/campfire/campfire.gbc'), 'it did not ask for the scene');
+      await page.evaluate(() => { location.hash = '#scene=nothing-here'; });
+      await page.waitForFunction(() => document.getElementById('say').textContent.includes('nothing here'));
+      const n = asked.length;
+      for (const bad of ['../../secret', '//example.com/x', 'A%2f..', 'x.y']) await page.evaluate(h => { location.hash = '#scene=' + h; }, bad);
+      await page.waitForTimeout(200);
+      assert(asked.length === n, 'it asked for ' + asked.slice(n));
+      assert(!asked.some(u => u.includes('/dev/')), 'it looked for lamplit.js dev without being asked');
+    } finally { server.close(); }
+    return 'campfire opens, bad names are never asked for';
+  },
+
+  async 'lamplit.js dev: a new build opens with your marks, and the light goes into the project'(page, assert) {
+    const { server, base, asked, dev } = await serve();
+    try {
+      await page.context().unroute(/^https?:/);
+      await page.goto(base + '/kit/editor.html#dev');
+      await page.waitForFunction(() => document.getElementById('project') && !document.getElementById('project').hidden && window.desk.state().romSize);
+      assert(await page.isChecked('#kit input[value=rgbds]') && await page.inputValue('#label') === 'garden_light', 'the project\u2019s toolkit or name is not used');
+      await page.click('#moods button[data-m="92,52,46"]');
+      await page.click('#project');
+      await page.waitForFunction(() => document.getElementById('saved').textContent.startsWith('Saved into your project'));
+      assert(dev.saved.length === 1 && dev.saved[0].token === 'secret' && dev.saved[0].body.includes('db 92, 52, 46'), 'the table did not arrive');
+      assert(!(await page.evaluate(() => window.desk.state().dirty)), 'still unsaved');
+      await page.click('#moods button[data-m="255,255,255"]');
+      dev.fail();
+      await page.waitForFunction(() => document.getElementById('buildtext').textContent.includes('oops'), null, { timeout: 8000 });
+      assert(await page.isVisible('#build'), 'a failed build is not shown');
+      dev.rom = fs.readFileSync(path.join(__dirname, '../example/gbdk/garden.gbc')); dev.change();
+      await page.waitForFunction(() => document.getElementById('say').textContent.includes('new build'), null, { timeout: 8000 });
+      const s = await page.evaluate(() => ({ table: [...window.desk.state().table], dirty: window.desk.state().dirty }));
+      assert(s.table.slice(128, 131).join() === '255,255,255' && s.dirty, 'the unsaved change got lost with the new build');
+      assert(await page.isHidden('#unsaved'), 'a rebuild asks a question');
+      assert(await page.isHidden('#build'), 'the old build error stayed');
+    } finally { dev.end(); server.close(); }
+    return 'reload keeps edits, the token is sent';
+  },
 };
+
+/* a small web server: the kit folder, a stand-in scene, and what lamplit.js dev answers */
+function serve() {
+  const http = require('http'), asked = [], garden = path.join(__dirname, '../example/rgbds/garden.gbc'), listeners = [];
+  const dev = { saved: [], rom: fs.readFileSync(garden), fail: () => listeners.forEach(r => r.write('event: build-failed\ndata: {"text":"main.asm(3): oops"}\n\n')), change: () => listeners.forEach(r => r.write('event: changed\ndata: {}\n\n')), end: () => listeners.forEach(r => r.end()) };
+  const server = http.createServer((q, r) => {
+    asked.push(q.url);
+    const send = (body, type = 'application/octet-stream') => { r.writeHead(200, { 'Content-Type': type }); r.end(body); };
+    if (q.url === '/kit/editor.html') send(fs.readFileSync(pagePath), 'text/html');
+    else if (q.url === '/kit/scenes/campfire/campfire.gbc') send(fs.readFileSync(garden));
+    else if (q.url === '/kit/dev/info') send(JSON.stringify({ name: 'garden', game: 'garden.gbc', kit: 'rgbds', light: 'garden_light', token: 'secret' }), 'application/json');
+    else if (q.url === '/kit/dev/game.gbc') send(dev.rom);
+    else if (q.url === '/kit/dev/events') { r.writeHead(200, { 'Content-Type': 'text/event-stream' }); r.write(':\n\n'); listeners.push(r); }
+    else if (q.url === '/kit/dev/table' && q.method === 'POST') { let body = ''; q.on('data', d => { body += d; }); q.on('end', () => { dev.saved.push({ token: q.headers['x-lamplit-token'], body }); send('ok'); }); }
+    else { r.writeHead(404); r.end(); }
+  });
+  return new Promise(done => server.listen(0, '127.0.0.1', () => done({ server, asked, dev, base: 'http://127.0.0.1:' + server.address().port })));
+}
+tests['the page starts simple: rare parts closed, and they open'].closed = true;
 
 (async () => {
   const browser = await chromium.launch({ args: ['--no-sandbox'] });
@@ -1214,6 +1372,8 @@ const tests = {
         if (!window.desk) return false;
         try { return !!window.desk.state().table; } catch { return false; }
       }, null, { timeout: 15000 });
+      // The rarely used parts start closed. Their own test looks at that, the others work inside them.
+      if (!fn.closed) await page.evaluate(() => document.querySelectorAll('main details:not(#all)').forEach(d => { d.open = true; }));
       // Wait for at least one rendered frame
       await page.waitForFunction(() => {
         const d = document.getElementById('pic').getContext('2d').getImageData(0, 0, 160, 144).data;

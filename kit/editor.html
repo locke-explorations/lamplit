@@ -18,151 +18,186 @@ html main{display:block}
 main noscript a{color:var(--ink)}
 </style></noscript>
 <style>
-:root{color-scheme:dark;--ground:#14302a;--panel:#1d4038;--line:#3d6b5e;--ink:#fff6df;--soft:#c3d6c6;--hat:#ff8266;--hatink:#2a0d06}
+/* Colors, type and spacing for the whole page. Change them here. */
+:root{color-scheme:light;
+  --paper:#fff;--ink:#26272b;--gray:#686a70;--line:#8c8e94;--hair:#dcdde0;--blue:#1d43d8;--bluer:#1636b4;--glass:#1f2024;--code:#f6f6f7;
+  --font:"Helvetica Neue",Helvetica,Arial,sans-serif;--mono:ui-monospace,Menlo,Consolas,monospace;
+  --small:.9375rem;--side:clamp(1.25rem,5vw,6rem);--gap:clamp(2rem,5vw,5.5rem);--round:.375rem}
 *{box-sizing:border-box;min-width:0}
-html,body{height:100%}
-body{margin:0;background:var(--ground);color:var(--ink);font:16px/1.5 "Avenir Next",Avenir,"Segoe UI",Nunito,system-ui,sans-serif;overflow-x:clip}
-h1{font-size:30px;line-height:1.05;margin:0;font-weight:700}
-h2{font-size:19px;line-height:1.2;margin:0 0 8px;font-weight:700}
-p{margin:0 0 10px;max-width:60ch}
-header{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center;padding:16px clamp(16px,3vw,40px) 14px}
-header h1{margin-right:auto}
-main{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(320px,1fr);gap:24px;padding:0 clamp(16px,3vw,40px) 40px;max-width:1320px;margin:auto}
-#stage{position:relative;width:100%;aspect-ratio:160/144;background:#000;border-radius:6px;overflow:hidden;touch-action:manipulation}
+html{background:var(--paper);color:var(--ink);font:400 1.0625rem/1.5 var(--font);height:100%}
+body{margin:0;min-height:100%;overflow-x:clip}
+h1{font-size:2.25rem;line-height:1.14;font-weight:500;letter-spacing:-.022em;margin:0 0 .75rem;text-wrap:balance;overflow-wrap:anywhere}
+h2{font-size:1.25rem;line-height:1.3;font-weight:500;letter-spacing:-.01em;margin:0 0 .5rem}
+p{margin:0 0 .75rem;max-width:34rem}
+a{color:var(--blue);text-underline-offset:.2em}
+header{display:flex;flex-wrap:wrap;gap:.5rem .75rem;align-items:center;padding:1.25rem var(--side)}
+header>a{margin-right:auto;color:var(--ink);text-decoration:none;font-weight:500;min-height:2.75rem;display:inline-flex;align-items:center}
+#examples{flex-basis:100%;display:flex;flex-wrap:wrap;gap:0 1.25rem;justify-content:flex-end;border-top:1px solid var(--hair);padding-top:.25rem}
+#examples button{border:0;padding:0 .1rem;color:var(--blue);font-weight:400;min-width:44px}
+#examples button:hover{color:var(--ink);text-decoration:underline}
+main{display:grid;grid-template-columns:minmax(0,6fr) minmax(0,5fr);gap:var(--gap);padding:.5rem var(--side) 5rem;max-width:100rem;margin:auto;align-items:start}
+@media(min-width:861px) and (min-height:760px){#hero:not(:has(details[open])){position:sticky;top:1rem}}
+#stage{position:relative;width:100%;max-width:calc((100vh - 11rem)*160/144);min-width:min(100%,20rem);aspect-ratio:160/144;background:#000;overflow:clip;touch-action:manipulation}
 #stage canvas{position:absolute;inset:0;width:100%;height:100%;image-rendering:pixelated}
 #marks{pointer-events:none}
-#stage[aria-describedby]{border-radius:0;overflow:clip}
+#dropHere{display:none}
+.drop #dropHere{position:absolute;inset:0;margin:0;max-width:none;z-index:3;display:flex;align-items:center;justify-content:center;background:#fffffff2;border:3px solid var(--blue);font-size:1.5rem;font-weight:500;text-align:center;padding:1rem;pointer-events:none}
 #cursor{position:absolute;pointer-events:none;transform:translate(-50%,-50%);width:18px;height:18px;border:2px solid white;outline:2px solid black;border-radius:50%;forced-color-adjust:none}
 #cursor::after{content:"";position:absolute;inset:5px;background:white;outline:1px solid black;border-radius:50%}
-#position:empty,#copyNote:empty{margin:0}
+#position:empty,#copyNote:empty,#saved:empty,#guess:empty,#say:empty,#whose:empty{margin:0}
 @media(max-height:520px){
-  #position{position:sticky;bottom:0;background:var(--ground);pointer-events:none}
+  #position{position:sticky;bottom:0;background:var(--paper);pointer-events:none}
   #cursor{scroll-margin-bottom:4em}
 }
 #stage.frozen{cursor:crosshair;touch-action:none}
 #splitHandle{position:absolute;top:0;bottom:0;width:24px;margin-left:-12px;cursor:ew-resize;touch-action:none;z-index:2;display:flex;align-items:center;justify-content:center;forced-color-adjust:none}
-#splitHandle::before{content:"";position:absolute;top:0;bottom:0;left:50%;width:2px;margin-left:-1px;background:#fff;box-shadow:0 0 0 1px #000}
-#splitHandle::after{content:"";width:18px;height:18px;border-radius:50%;background:var(--ink);border:2px solid #000;box-shadow:0 1px 4px #0008;z-index:1}
-#splitHandle:focus-visible{outline:3px solid var(--hat);outline-offset:-2px;border-radius:4px}
-.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
-.under{margin-top:12px;justify-content:space-between}
-.moment{margin-top:8px}
-.moment button{min-height:36px;padding:4px 12px;font-size:15px}
-button,.file{min-height:44px;padding:8px 16px;border:1px solid var(--line);border-radius:6px;background:var(--panel);color:var(--ink);font:inherit;font-weight:600;cursor:pointer;display:inline-flex;align-items:center}
+#splitHandle::before{content:"";position:absolute;top:0;bottom:0;left:50%;width:2px;margin-left:-1px;background:#fff;outline:1px solid #000}
+#splitHandle::after{content:"";width:20px;height:20px;border-radius:50%;background:var(--blue);border:2px solid #fff;outline:1px solid #000;z-index:1}
+#splitHandle:focus-visible{outline:3px solid var(--blue);outline-offset:-2px}
+.row{display:flex;flex-wrap:wrap;gap:.5rem;align-items:center}
+.under{margin-top:.75rem;justify-content:space-between}
+button,.file{min-height:2.75rem;padding:.4rem 1.1rem;border:1px solid var(--line);border-radius:var(--round);background:var(--paper);color:var(--ink);font:inherit;font-weight:500;cursor:pointer}
+button,.file{display:inline-flex;align-items:center;justify-content:center;text-align:center}
 button:hover,.file:hover{border-color:var(--ink)}
-button.main,.file.main{background:var(--hat);border-color:var(--hat);color:var(--hatink)}
-button:disabled{opacity:.45;cursor:default}
-#undo[aria-disabled=true]{color:var(--soft);cursor:default}
-:focus-visible,.file:focus-within{outline:3px solid var(--ink);outline-offset:2px}
+.main{background:var(--blue);border-color:var(--blue);color:#fff}
+button.main:hover,.file.main:hover{background:var(--bluer);border-color:var(--bluer)}
+button:disabled,#undo[aria-disabled=true]{color:var(--gray);border-color:var(--hair);cursor:default;background:var(--paper)}
+:focus-visible,.file:focus-within{outline:3px solid var(--blue);outline-offset:3px}
 .file input{position:absolute;opacity:0;width:1px;height:1px}
-.pick{display:inline-flex;border:1px solid var(--line);border-radius:6px;overflow:hidden}
-.pick label{position:relative;min-height:44px;padding:8px 14px;display:flex;align-items:center;cursor:pointer;font-weight:600;text-align:center}
-.pick label+label{border-left:1px solid var(--line)}
+.pick{display:inline-flex;border:1px solid var(--line);border-radius:var(--round);overflow:hidden}
+.pick label{position:relative;min-height:2.75rem;padding:.4rem .9rem;display:flex;align-items:center;justify-content:center;cursor:pointer;text-align:center}
+.pick label+label{border-left:1px solid var(--hair)}
 /* Keep native selection and focus wherever :has() is unavailable. */
 @supports selector(label:has(:checked)){.pick input{position:absolute;opacity:0}}
-.pick label:has(:checked){background:var(--ink);color:var(--ground)}
-.pick label:has(:focus-visible){outline:3px solid currentColor;outline-offset:-3px}
-#which{display:grid;grid-template-columns:1fr 1fr;width:100%;margin-bottom:8px}#which label{justify-content:center}#split{margin-bottom:12px}#split p{margin:0}
-.tick{display:flex;gap:10px;align-items:center;min-height:44px;cursor:pointer}.tick input{width:20px;height:20px;accent-color:var(--hat);flex:none;margin:0}
+.pick label:has(:checked){background:var(--ink);color:var(--paper)}
+.pick label:has(:focus-visible){outline:3px solid var(--blue);outline-offset:-3px}
+.pick label:has(:checked):has(:focus-visible){outline-color:#fff}
+#which,#kind,#moves{display:grid;grid-template-columns:1fr 1fr;width:100%;margin-bottom:.5rem}
+#kind label:nth-child(3){border-left:0}#kind label:nth-child(n+3),#moves label:nth-child(n+4){border-top:1px solid var(--hair)}
+#moves{grid-template-columns:1fr 1fr 1fr}#moves label:nth-child(4){border-left:0}
+#split{margin-bottom:.75rem}#split p{margin:0}
+.tick{display:flex;gap:.6rem;align-items:center;min-height:2.75rem;cursor:pointer}.tick input,#gameLight{width:20px;height:20px;accent-color:var(--blue);flex:none;margin:0}
+#gameLightChoice{display:flex;gap:.6rem;align-items:center;min-height:2.75rem;margin-bottom:.5rem}
 #copy[aria-disabled=true],#boxes button[aria-disabled=true]{cursor:progress}
-#boxes h3{font-size:16px;margin:0;font-weight:600}#boxes .head{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:14px}#boxes button{min-height:36px;padding:4px 12px;font-size:15px;flex:none}
-#kind{display:grid;grid-template-columns:1fr 1fr;width:100%}
-#kind label{justify-content:center}#kind label:nth-child(3){border-left:0}#kind label:nth-child(n+3){border-top:1px solid var(--line)}
-section{border-top:1px solid var(--line);padding:18px 0}
+#boxes h3{font-size:1rem;margin:0;font-weight:500}#boxes .head{display:flex;justify-content:space-between;align-items:center;gap:.6rem;margin-top:1.25rem}#boxes button{padding:.3rem .8rem;font-size:var(--small);flex:none}
+section{border-top:1px solid var(--hair);padding:1.75rem 0}
 aside section:first-child{border-top:0;padding-top:0}
-.who{display:flex;gap:12px;align-items:center;margin-bottom:12px}
-.who i{width:44px;height:44px;border-radius:6px;border:2px solid var(--ink);flex:none}
-.who b{display:block;line-height:1.25}
-.who span{color:var(--soft);font-size:15px}
-.slide{display:grid;grid-template-columns:7.2em 1fr 2em;gap:10px;align-items:center;min-height:44px}
+.who{display:flex;gap:.75rem;align-items:center;margin-bottom:.75rem}
+.who i{width:44px;height:44px;border:1px solid var(--line);flex:none;forced-color-adjust:none}
+.who b{display:block;line-height:1.25;font-weight:500}
+.who span{color:var(--gray);font-size:var(--small)}
+.slide{display:grid;grid-template-columns:6.5em 1fr 2em;gap:.6rem;align-items:center;min-height:2.75rem}
 .slide output{text-align:right;font-variant-numeric:tabular-nums}
-input[type=range]{width:100%;accent-color:var(--hat);height:32px;margin:0}
-input[type=text]{min-height:44px;font:inherit;color:var(--ink);background:var(--ground);border:1px solid var(--line);border-radius:6px;padding:8px 12px;width:100%}
-.note{background:var(--panel);border-radius:6px;padding:12px 14px;margin-top:12px}
+input[type=range]{width:100%;accent-color:var(--blue);height:2rem;margin:0}
+input[type=text]{min-height:2.75rem;font:inherit;color:var(--ink);background:var(--paper);border:1px solid var(--line);border-radius:var(--round);padding:.4rem .8rem;width:100%}
+.note{border-left:3px solid var(--ink);padding:.1rem 0 .1rem 1rem;margin:1rem 0}
 .note p:last-child{margin:0}
-.note .row{margin-top:8px}
-pre{overflow-x:auto;background:#0d221d;border-radius:6px;padding:12px 14px;font:13.5px/1.5 ui-monospace,Menlo,Consolas,monospace;margin:8px 0;tab-size:4}
-.soft{color:var(--soft)}
-#grid{display:grid;grid-template-columns:max-content repeat(8,minmax(max-content,1fr));overflow-x:auto;padding:5px;scroll-padding-inline:5px;gap:3px;font-size:14px;align-items:center}
-#grid b{grid-column:span 4;font-weight:600;padding-left:4px}
-#grid button{min-width:max(44px,2.2em);min-height:30px;padding:0 4px;scroll-margin-block:6px;border-radius:3px;justify-content:center;font-size:13px;border:1px solid #0004;font-weight:700}
+.note .row{margin-top:.5rem}
+.note b{font-weight:600}
+pre{overflow-x:auto;background:var(--code);padding:.75rem .9rem;font:.8125rem/1.6 var(--mono);margin:.5rem 0;tab-size:4}
+.soft{color:var(--gray);font-size:var(--small)}
+#found{list-style:none;margin:.75rem 0 0;padding:0}
+#found li{display:grid;grid-template-columns:7.5em 1fr;gap:.5rem;align-items:center;border-top:1px solid var(--hair);padding:.4rem 0}
+#found li:last-child{border-bottom:1px solid var(--hair)}
+#found .row{gap:.4rem}
+#found button{width:44px;padding:0;border-radius:0;forced-color-adjust:none}
+#grid{display:grid;grid-template-columns:max-content repeat(8,minmax(max-content,1fr));overflow-x:auto;padding:6px;scroll-padding-inline:6px;gap:3px;font-size:.8125rem;align-items:center}
+#grid b{grid-column:span 4;font-weight:500;padding-left:4px}
+#grid button{min-width:max(44px,2.2em);min-height:30px;padding:0 4px;scroll-margin-block:6px;border-radius:0;font-size:.8125rem;border:1px solid #0004;forced-color-adjust:none}
 #grid button:focus-visible{position:relative}
 #grid button:focus-visible::after{content:"";position:absolute;inset:1px;border:2px dashed currentColor;pointer-events:none}
-#grid button.on{outline:3px solid var(--ink);outline-offset:0;z-index:1}
+#grid button.on{outline:3px solid var(--blue);outline-offset:0;z-index:1}
 #pad{display:none}
-#say{min-height:1.5em;color:var(--soft)}
-#say,#unsavedname,#save,#saved{overflow-wrap:anywhere}
-summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:600}
-summary::before{content:"+";width:1.2em}details[open]>summary::before{content:"\2212"}
-.drop #stage{outline:4px dashed var(--hat)}
-@media(max-width:860px){main{grid-template-columns:minmax(0,1fr)}}
-@media(pointer:coarse){#pad{display:grid;grid-template-columns:repeat(3,48px) minmax(0,1fr) repeat(2,minmax(56px,max-content));gap:4px;margin-top:12px;touch-action:none;user-select:none}#pad button{padding:0;justify-content:center;-webkit-user-select:none}}
+#say,#unsavedname,#save,#saved,#whose{overflow-wrap:anywhere}
+#say{margin-top:.75rem}
+details{border-top:1px solid var(--hair)}
+details:last-of-type{border-bottom:1px solid var(--hair)}
+details[open]{padding-bottom:1rem}
+summary{cursor:pointer;min-height:2.75rem;display:flex;align-items:center;color:var(--blue);list-style:none}
+summary::-webkit-details-marker{display:none}
+summary::before{content:"+";width:1.2em;flex:none}details[open]>summary::before{content:"\2212"}
+#take{margin-top:1rem}
+#take .main,#take #zip{width:100%}
+@media(max-width:860px){
+  main{grid-template-columns:minmax(0,1fr);gap:1.5rem;padding-top:0}
+  #stage{max-width:none}
+  h1{font-size:1.75rem}
+  header{padding-block:.75rem}
+  #examples{justify-content:flex-start}
+}
+@media(pointer:coarse){#areaHelp{display:none}#pad{display:grid;grid-template-columns:repeat(3,48px) minmax(0,1fr) repeat(2,minmax(56px,max-content));gap:4px;margin-top:12px;touch-action:none;user-select:none}#pad button{padding:0;min-width:44px;-webkit-user-select:none}}
 [hidden]{display:none!important}
+@media(max-width:480px){#openGame{width:100%}}
 @media(max-width:420px){
   #which,#kind{grid-template-columns:1fr}
-  #which label+label,#kind label+label{border-left:0;border-top:1px solid var(--line)}
+  #which label+label,#kind label+label{border-left:0;border-top:1px solid var(--hair)}
   .slide{grid-template-columns:minmax(0,1fr) max-content}
   .slide label{grid-column:1/-1}
-  .slide input[type=range]{width:100%;min-width:0}
 }
 aside{container-type:inline-size}
 @container(max-width:18em){
   .slide{grid-template-columns:minmax(0,1fr) max-content}
   .slide label{grid-column:1/-1}
+  #moves{grid-template-columns:1fr}
+  #moves label+label{border-left:0;border-top:1px solid var(--hair)}
+  #found li{grid-template-columns:1fr}
 }
 @container(max-width:480px){
   #evening{display:grid}
-  #evening label{justify-content:center}
-  #evening label+label{border-left:0;border-top:1px solid var(--line)}
+  #evening label+label{border-left:0;border-top:1px solid var(--hair)}
 }
 @container(max-width:22em){
   #kit{display:grid}
-  #kit label{justify-content:center}
-  #kit label+label{border-left:0;border-top:1px solid var(--line)}
+  #kit label+label{border-left:0;border-top:1px solid var(--hair)}
 }
 @media(pointer:coarse) and (max-width:350px){
   /* Use half of the side padding so Select and Start can grow with the text. */
-  #pad{margin-inline:-8px;grid-template-columns:repeat(3,44px) minmax(0,1fr) minmax(52px,max-content) minmax(56px,max-content)}
+  #pad{margin-inline:-10px;grid-template-columns:repeat(3,44px) minmax(0,1fr) minmax(52px,max-content) minmax(56px,max-content)}
 }
 @media(forced-colors:active){
   button[aria-pressed=true],.pick label:has(:checked){text-decoration:underline 2px;text-underline-offset:.16em}
+  .main{border:3px solid ButtonText}
 }
 </style></head><body>
 <header>
-  <h1>Lamplit: light your game</h1>
+  <a href="https://locke-explorations.github.io/lamplit/">Lamplit</a>
   <button id="undo" disabled>Undo</button>
-  <button id="sample">Open the garden example</button>
-  <label class="file main">Open game or marks<input type="file" id="rom" accept=".gbc,.gb,.cgb,.lamplit,.h,.inc"></label>
+  <button id="sample" aria-expanded="false" aria-controls="examples">Examples</button>
+  <label class="file" id="openGame">Open your game<input type="file" id="rom" accept=".gbc,.gb,.cgb,.lamplit,.table,.h,.inc"></label>
+  <div id="examples" role="group" aria-label="Examples" hidden><button data-scene="garden">Garden</button><button data-scene="campfire">Campfire</button><button data-scene="fireflies">Fireflies</button><button data-scene="fireworks">Fireworks</button><button data-scene="lanterns">Lantern street</button><button data-scene="sunset">Sunset water</button></div>
 </header>
 <main>
   <noscript>The light editor needs JavaScript. You can still <a href="https://github.com/locke-explorations/lamplit/blob/main/kit/README.md">read the editor guide</a>.</noscript>
-  <div>
-    <div id="stage" role="group" aria-label="Game screen" tabindex="-1"><canvas id="pic" width="160" height="144" aria-label="The game"></canvas><canvas id="marks" aria-hidden="true" width="960" height="864"></canvas><span id="cursor" hidden aria-hidden="true"></span><div id="splitHandle" role="slider" tabindex="0" aria-label="Compare plain and lit" aria-valuemin="0" aria-valuemax="160" aria-valuenow="80" hidden></div></div>
+  <div id="hero">
+    <div id="stage" role="group" aria-label="Game screen" tabindex="-1"><canvas id="pic" width="160" height="144" aria-label="The game"></canvas><canvas id="marks" aria-hidden="true" width="960" height="864"></canvas><span id="cursor" hidden aria-hidden="true"></span><div id="splitHandle" role="slider" tabindex="0" aria-label="Compare plain and lit" aria-valuemin="0" aria-valuemax="160" aria-valuenow="80" hidden></div><p id="dropHere">Drop it to open it</p></div>
     <p id="position" role="status" aria-atomic="true"></p>
     <div class="row under">
-      <button id="freeze" class="main">Freeze the picture</button>
+      <button id="freeze">Freeze the picture</button>
       <button id="area" hidden aria-describedby="areaHelp">Select area</button>
       <div class="pick" id="view" role="radiogroup" aria-label="Show">
-        <label><input type="radio" name="view" value="lit" checked>With the light</label>
-        <label><input type="radio" name="view" value="plain">Without the light</label>
+        <label><input type="radio" name="view" value="lit" checked>Lit</label>
+        <label><input type="radio" name="view" value="plain">Unlit</label>
         <label><input type="radio" name="view" value="split">Split</label>
       </div>
     </div>
-    <div class="row moment">
-      <button id="pin" disabled>Pin moment</button>
-      <button id="back" disabled>Back to moment</button>
-    </div>
-    <p id="areaHelp" hidden>Choose Select area. Arrows move one pixel, or eight with Shift. Enter or Space sets each corner. Escape cancels.</p>
+    <p id="areaHelp" class="soft" style="margin-top:.75rem" hidden>Choose Select area. Arrows move one pixel, or eight with Shift. Enter or Space sets each corner. Escape cancels.</p>
     <div id="pad">
       <span></span><button data-k="4" aria-label="Up">&#9650;</button><span></span><span></span><span></span><span></span>
       <button data-k="2" aria-label="Left">&#9664;</button><span></span><button data-k="1" aria-label="Right">&#9654;</button><span></span><button data-k="32">B</button><button data-k="16">A</button>
       <span></span><button data-k="8" aria-label="Down">&#9660;</button><span></span><span></span><button data-k="64" aria-label="Select">Sel</button><button data-k="128" aria-label="Start">Start</button>
     </div>
-    <p id="keys" class="soft" style="margin-top:10px">Using a keyboard? Escape on a button, choice or slider sends keys back to the game. Arrow keys walk. X is A, Z is B, Enter is Start. Tap Shift for Select or hold Backspace to keep it down. Space freezes the picture.</p>
     <p id="say" role="status"></p>
-    <p id="whose" class="soft"></p>
+    <div class="note" id="build" role="alert" hidden><p><b>Your last build stopped.</b> Fix it and save. The game here is the one before.</p><pre id="buildtext" tabindex="0" aria-label="What the build said"></pre></div>
     <div class="note" id="unsaved" role="group" aria-labelledby="unsavedPrompt" tabindex="-1" hidden><p id="unsavedPrompt"><b id="unsavedname"></b> is ready to open, but you have marks you haven’t saved.</p>
-      <div class="row"><button id="keepmarks" class="main">Open it and keep my marks</button><button id="dropmarks">Open it without them</button><button id="stay">Don’t open it</button></div></div>
+      <div class="row"><button id="keepmarks">Open it and keep my marks</button><button id="dropmarks">Open it without them</button><button id="stay">Don’t open it</button></div></div>
+    <p id="whose" class="soft" style="margin-top:.75rem"></p>
+    <details id="more"><summary>Keys, and coming back to a moment</summary>
+      <p id="keys" class="soft">Arrow keys walk. X is A, Z is B, Enter is Start. Tap Shift for Select or hold Backspace to keep it down. Space freezes the picture. On a button, choice or slider, Escape sends keys back to the game.</p>
+      <div class="row moment">
+        <button id="pin" disabled>Pin moment</button>
+        <button id="back" disabled>Back to moment</button>
+      </div>
+    </details>
     <details id="all"><summary>Every color in the game</summary>
       <p class="soft">G gives light, B blocks light, P is plain. The second set is for tiles and sprites with bit 4 set in their attribute byte.</p>
       <p class="soft">Scroll sideways to see more colors. Tab and Shift+Tab move between colors. Press Enter to edit one.</p>
@@ -170,7 +205,13 @@ aside{container-type:inline-size}
     </details>
   </div>
   <aside>
-    <section id="hello"><h2>Click what should glow</h2><p>Play to a scene, freeze it, then click a lamp, a wall or a text box in the picture. For several tiles at once, drag a box around them.</p></section>
+    <section id="start"><h1>Light your game</h1>
+      <p id="lead">Drop your <b style="font-weight:500">.gbc</b> file anywhere on this page. It stays on your computer.</p>
+      <button id="auto">Light it for me</button>
+      <p id="guess" role="status" class="soft" style="margin-top:.75rem"></p>
+      <ul id="found" aria-label="What the guess marked" hidden></ul>
+    </section>
+    <section id="hello"><h2>Click what should glow</h2><p>Click a lamp, a wall or a text box in the picture. For several tiles at once, drag a box around them.</p></section>
     <section id="one" hidden>
       <div class="who"><i id="swatch"></i><div><b id="name"></b><span id="count"></span></div></div>
       <div id="split"><div class="pick" id="which" role="radiogroup" aria-label="What to change">
@@ -187,39 +228,48 @@ aside{container-type:inline-size}
       <div class="slide" id="blockrow"><label for="block">Blocks</label><input type="range" id="block" min="0" max="14"><output id="blockout"></output></div>
       <label class="tick" id="tickrow"><input type="checkbox" id="tick"><span id="ticksay"></span></label>
       <p id="kindnote" class="soft"></p>
+      <div id="movesrow">
+        <p id="moveslabel" style="margin:.75rem 0 .4rem">Moves like</p>
+        <div class="pick" id="moves" role="radiogroup" aria-labelledby="moveslabel"><label><input type="radio" name="moves" value="0" checked>Steady</label><label><input type="radio" name="moves" value="1">Fire</label><label><input type="radio" name="moves" value="2">Candle</label><label><input type="radio" name="moves" value="3">Pulse</label><label><input type="radio" name="moves" value="4">Firefly</label><label><input type="radio" name="moves" value="5">Flash</label></div>
+        <p id="movesnote" class="soft" hidden></p>
+        <button id="motion" hidden>Show it moving</button>
+      </div>
     </section>
     <section>
       <h2>Light that is everywhere</h2>
-      <div class="row" id="moods" style="margin-bottom:8px"><button data-m="255,255,255">Day</button><button data-m="92,52,46">Dusk</button><button data-m="9,12,26">Night</button><button data-m="0,0,0">Pitch dark</button></div>
-      <div class="slide"><label for="r">Red</label><input type="range" id="r" min="0" max="255"><output></output></div>
-      <div class="slide"><label for="g">Green</label><input type="range" id="g" min="0" max="255"><output></output></div>
-      <div class="slide"><label for="b">Blue</label><input type="range" id="b" min="0" max="255"><output></output></div>
+      <div class="row" id="moods" style="margin-bottom:.75rem"><button data-m="255,255,255">Day</button><button data-m="92,52,46">Dusk</button><button data-m="9,12,26">Night</button><button data-m="0,0,0">Pitch dark</button></div>
+      <details id="mix"><summary>Mix your own</summary>
+        <div class="slide"><label for="r">Red</label><input type="range" id="r" min="0" max="255"><output></output></div>
+        <div class="slide"><label for="g">Green</label><input type="range" id="g" min="0" max="255"><output></output></div>
+        <div class="slide"><label for="b">Blue</label><input type="range" id="b" min="0" max="255"><output></output></div>
+      </details>
+      <details id="eveningmore"><summary>Let evening fall while the game runs</summary>
+        <p class="soft">The light moves from day through sunset to night. Draw your colors as they look by day.</p>
+        <div class="pick" id="evening" role="radiogroup" aria-label="Evening"><label><input type="radio" name="evening" value="off" checked>Off</label><label><input type="radio" name="evening" value="flat">Seen from above</label><label><input type="radio" name="evening" value="sky">Sky above a horizon</label></div>
+        <div id="eveningset" style="margin-top:.75rem" hidden>
+          <div class="slide"><label for="hour">Hour</label><input type="range" id="hour" min="0" max="31" value="13"><output>13</output></div>
+          <div class="slide" id="horizonrow"><label for="horizon">Horizon line</label><input type="range" id="horizon" min="16" max="136" step="8" value="80"><output>80</output></div>
+          <p id="eveningNote" class="soft" role="status"></p>
+          <button id="saveevening">Save the evening</button>
+        </div>
+      </details>
     </section>
-    <section>
-      <h2>Evening</h2>
-      <p class="soft">Let the light move from day through sunset to night while your game runs. Draw your colors as they look by day.</p>
-      <div class="pick" id="evening" role="radiogroup" aria-label="Evening"><label><input type="radio" name="evening" value="off" checked>Off</label><label><input type="radio" name="evening" value="flat">Seen from above</label><label><input type="radio" name="evening" value="sky">Sky above a horizon</label></div>
-      <div id="eveningset" style="margin-top:12px" hidden>
-        <div class="slide"><label for="hour">Hour</label><input type="range" id="hour" min="0" max="31" value="13"><output>13</output></div>
-        <div class="slide" id="horizonrow"><label for="horizon">Horizon line</label><input type="range" id="horizon" min="16" max="136" step="8" value="80"><output>80</output></div>
-        <p id="eveningNote" class="soft" role="status"></p>
-        <button id="saveevening">Save the evening</button>
-      </div>
-    </section>
-    <section>
+    <section id="take">
       <h2>Put it in your game</h2>
-      <div class="row" style="margin-bottom:10px">
+      <div class="row" style="margin-bottom:.75rem">
         <div class="pick" id="kit" role="radiogroup" aria-label="Your toolkit"><label><input type="radio" name="kit" value="gbdk" checked>GBDK (C)</label><label><input type="radio" name="kit" value="rgbds">RGBDS (assembly)</label></div>
       </div>
-      <label for="label">Name of this scene's light</label>
-      <input type="text" id="label" value="my_light" spellcheck="false" autocomplete="off">
-      <div class="row" style="margin-top:10px"><button id="save" class="main">Save the light table</button><button id="copy">Copy table</button></div>
+      <label for="label">Name of this scene’s light</label>
+      <input type="text" id="label" value="my_light" spellcheck="false" autocomplete="off" style="margin:.25rem 0 1rem">
+      <button id="project" class="main" hidden style="margin-bottom:.5rem">Save into my project</button>
+      <button id="zip">Download everything for my game</button>
+      <p class="soft" id="zipNote" style="margin-top:.75rem">One .zip with your light, the kit’s code and the steps. Your game isn’t in it.</p>
       <p class="note" id="placeNote" role="status" hidden></p>
-      <p class="soft" id="splitNote" role="status" hidden>Save the .h or .inc to reopen “Only this” marks with this game. To use them in play, apply the lines in step 2 and rebuild. A .table or .lamplit alone leaves out the placements.</p>
-      <p id="saved" class="soft" role="status" style="margin-top:8px"></p>
-      <p id="copyNote" class="soft" role="status" aria-atomic="true"></p>
-      <div id="boxes"></div>
-      <details><summary>Other files</summary>
+      <p class="note" id="splitNote" role="status" hidden>Save the .h or .inc to reopen “Only this” marks with this game. To use them in play, apply the lines in step 2 and rebuild. A .table or .lamplit alone leaves out the placements.</p>
+      <p id="saved" class="soft" role="status"></p>
+      <details id="linesmore" open><summary>The lines to add to your code</summary><div id="boxes"></div></details>
+      <details id="files"><summary>Single files and other formats</summary>
+        <div class="row" style="margin-bottom:.75rem"><button id="save">Save the light table</button><button id="copy">Copy table</button></div>
         <p class="soft">A .table file contains lighting only. A .lamplit bundle includes the whole game. Share it only if you can share the game. Night colors are for ordinary consoles. A pinned moment stays in this editor.</p>
         <p class="soft" id="bundleNote" role="status"></p>
         <label id="gameLightChoice" hidden><input type="checkbox" id="gameLight" aria-describedby="bundleNote"> Keep the game’s own lighting and leave out my table</label>
@@ -230,7 +280,9 @@ aside{container-type:inline-size}
           <label class="file">Open a .table<input type="file" id="tablefile" accept=".table,.lamplit"></label>
         </div>
       </details>
+      <p id="copyNote" class="soft" role="status" aria-atomic="true"></p>
     </section>
+    <p class="soft">What you see here is a simulation. The light needs a console with the light part. On an ordinary Game Boy Color the game is meant to look as it always did.</p>
   </aside>
 </main>
 <script>/* SameBoy 1.0.5 by Lior Halphon with the light part, compiled to WebAssembly.
@@ -399,6 +451,7 @@ function createLightCore() {
 if (typeof module != 'undefined') module.exports = createLightCore
 </script>
 <script>const GARDEN='AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAPU+AeCK8dkPDw8PDw8PDwCAUAAPDw8PDw8PDw8PDw8PDw8PDw8PDw8PDw8PDw8PDw8PDw8PDw8PDw8PDw8PDw8PDw8PDw8PAAAAAAAAAAAACQoKAAYFBAABAQEAAQEBAAAAAgAAAAAAAwIDAIBgAABgQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAkMGgMAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADDBAXO7WZmzA0ACwNzAIMADAANAAgRH4iJAA7czG7m3d3Zmbu7Z2NuDuzM3dyZn7u5Mz5HQVJERU4AAAAAAAAAAADAAAAAAAAAAAAAdmkDzXgByMU+QAYhGAnNeAHIxT6ABhHgeA55KuIq4iriKuIFIPXBPgG3yfB4/kwgCPB5/gEgArfJr8n1zXgBKAZ44Hh54HnxyfXNeAEoDT7A4Hh44Hl54Hl64HnxyT4AGAI+A/XNeAEoCD7D4Hjx4HnJ8ckAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABAQEBAQEBAQEBAQEBAQEBAQEBAQEAAAAAAAAAAAAAAAAAAAAAAAABAQABAQAAAAABAQAAAAAAAAEBAAEBAAEBAAAAAAEBAAAAAAAAAQEAAQEAAAAAAAAAAAAAAAAAAAAAAAABAQAAAQEBAQAAAAAAAAEBAQEAAAEBAAAAAAAAAAAAAAAAAAAAAAAAAQEAAAAAAAAAAAEBAAAAAAAAAAABAQAAAAAAAAAAAQEAAAAAAAAAAAEBAAABAQAAAAAAAAAAAAAAAQEBAQEAAAEBAAAAAAAAAAAAAAABAQEBAQAAAAAAAQAAAAAAAAEAAAEBAQEBAAEBAAABAAAAAAAAAQAAAQEAAQEAAQEAAAEAAAAAAAABAAABAQABAQAAAAAAAAAAAAAAAAAAAAAAAAEBAQEBAQEBAQEAAAEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQECAgMDBAQFBQYGBwcICAkJCgoLCwwMDQ0NDg4PDw8QEBERERESEhITExMTFBQUFBQVFRUVFRUVFRUVFRUWFRUVFRUVFRUVFRUVFBQUFBQTExMTEhISERERERAQDw8PDg4NDQ0MDAsLCgoJCQgIBwcGBgUFBAQDAwICAQEAAP/+/v39/Pz7+/r6+fn4+Pf39vb19fT08/Py8vLx8fDw8O/v7u7u7u3t7ezs7Ozr6+vr6+rq6urq6urq6urq6urq6urq6urq6urq6urr6+vr6+zs7Ozt7e3u7u7u7+/w8PDx8fLy8vPz9PT19fb29/f4+Pn5+vr7+/z8/f3+/v8I/wgA8zEA4PBE/pAg+q/gQOBD4ELgi+CT4JLgjeCQIQDABqAiBSD8POCRPlTgjj5s4I8RAwshAIAB4ATNWQcR4w8hAI8BoADNWQcRMwjNYgc+AeBPEZsJzWIHIemYy+Ysy+YhCZnL5izL5iEAmgZAy+YjBSD6r+BPIUcAzVAB4JTN9QUReQchgP8BCgDNWQc+l+BAPgHg/6/gD/t28IqnKPqv4IrNgP/NHgYhjf80zV0Gzb0FzYgGzfgGGN/wjMtHKCPwke4B4JEOACgE+lAATwZJzYgBDgDwkacoBPpRAE8GSs2IAfCMy0/I8JLuAeCS8JSnwCGDB/CUR/CSsCADIdsHPoDgaOBqAWlAzRIGAWsY8EHmAiD6KuIFIPXJ8I3mAcDwk0fLP8s/yz88T/CSp3goB4EwCD7/GASRMAGv4JNfBgnNWAYGDGfNWAZPBhrNWAZXRMOWAXu40HjJPiDNegbLN0c+EM16BrBH8IsvoOCMeOCLPjDgAMngAPAA8ADwAPAAL+YPyfCN5gHA8ItH8I5X8I9fy3goBByv4JDLcCgFHT4B4JDNvAbLYCgFFD4C4JDLaCgFFT4D4JB61gPN2gYgD3rGA83aBiAHeuCOe+CPyfCOV/CPX8nVyz/LP8s/V3s95vhvJgBKVF0pyzsZFgJZGX7Rp8khAMDwjk/wj0fF8JARAAWDXxqBT3jGAkcW9h4BzVAHwfCQHgD+AyADPR4gh8bwV3nGBE/NUAfwjV8WBBrGVE97h8ZAXxrLL8ZQRxb4HgLNUAcBHo4W9h4ReCJ5InoieyLJGiITC3ixIPjJIQCYBhIOFBoiEw0g+sUBDAAJwQUg78k+wOBGPig9IP3JKiaHIa4qVDMqJq8xlkYaUyomv1sVNqccKiYDGcUhqyYqJv0k/yKFHSomjXXcfoUdKiZkUUhqlUqDJP933yIMZgAAhxS+PjghAABfM/8VpxwAAPRjCVunHOMYohQFGUcd4xilHActSTHjGIs5xyBCEOMYYRDCFAQZ4xhqGCsVohDjGKRIKk2iEOMYgTDjQActgyT/d98iDGYAAEIMCiWIFAAAXzP/FUIQAAD0YwlbQhAAAAAAAAAAAAAAAAAAAAAAAAAAAAECAwQDAwMFBQQCBQMDBgUCAwMBAQUHCAMDBAUJCgMDCwQDBAkIAwEBBQwNBQMGBg4PBQIDAwUDDBALAQECBAMLAwUCBAIDBQMGAwMFAwQBAQUDAAAAAAsLBQsFAwAAAAADCwEBAgMREhMFAwQCBAIDAhMUFQUDAQEDCwUCAwIFCxYXAwYDBQsDAwIBAQQCGBkaGxoZHB0ZHhkaHhkLBAEBBQQJHwUDCwUgGQMLBQsFISIjAQEDBSQNBgsDBRgZCwMDBAIlJicBAQMFCwMDAQUCHhkDBQEEBSgpKgEBAysIAgQBLAMtGQYuAQUDCQoFAQEFJA0FAwEsBRgZBRMBBQsvMAQBAQULBQUDAgMDIBkFBQsDAwsLBAEAAAAAAAAAAAALBAAAAAAAAAAAADExMTIzNDU2MTc4OTo7PD0+PzExAwMDQEFCQ0QDRUZHSElKS0xNAwMCAgICAgICAgICAgICAgICAgICAgIAAAAAAAAAAAAAAAAAAAAAAAACAgADAwAAAAADAwAAAAAAAAMDAAICAAMDAAAAAAMDAAAAAAAAAwMAAgIAAAAAAAAAAAAAAAAAAAAAAAACAgAAAgICAgAAAAAAAAICAgIAAAICAAAEBAQAAAAAAAAAAAUFBQAAAgIAAAAAAAAAAAICAAAAAAAAAAACAgAAAQEBAQEBAgIBAQEBAQEAAAICAAADAwAAAAABAQAAAAAABgYGAgIAAAMDAAAAAAEBAAAAAAAGBgYCAgAAAAAAAgAAAQEAAAIAAAYGBgICAAMDAAACBQABAQAEAgAAAwMAAgIAAwMAAAIFAAEBAAQCAAADAwACAgAAAAAAAAAAAQEAAAAAAAAAAAICAgICAgICAgIAAAICAgICAgICAgcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwf/AP8A/gH/AAD/EP8B////f4F/gX+BfYN/gX+Bf4F/gQAAAAAAAABAYAIDAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAgMAAAAAAAAAAAYHAAAAABAYAAAAAAIDBAYAAAAAAAAAAAAAAgcEAAAAGBwAAAAAEBjBwcfDj8YfyJ9Bvkj3AAAAICA4CDwYPhw/Dj8Ef4AAAMHBx8OPxh/In0G+SPcAAAAgIDgIPBg+nP8OPwR/gAAAAAAQmMAAEBgAAAAAAAxzjhHOUY8Ax8ABxgdAAAAgX4T7JpkfoD8AOAAgAAAADHOOEc5RjwDHwAfAAEAAACBfhPsmmR+gPwA+ACAAAAAgX4T7JpkfoD8AuMAgAAAABAILhAVAlJQamIVCR4CJiYQACoQFQJSUGpiFwkKAiYmQACkQEoEZGApKJoZSYiYGBAAKhAVAlJQamIVCQoCJiZAAKRASgRkaC04mhlJiJgYAwMEBw8IHxAfEB8QHxAPCMDAIODwEPgI+Aj4CPgI8BD4+PH8w/yG+BxgEwNOD5gfPz98f/j/8P/h/sP8B3g+AD9/fH/4//D/4f7D/Ad4PgD4+PH8w/yG+BxiEwNOD5gfBAcDAwEBAQEDAwQHBwcAACDgwMCAgICAwMAg4ODgAAD4+PH8w/yH+BxgcwNOD5gfAAgMgIDgIPBg+HD8OPwR/vj48fzD/Ib4HGAbA04PmB8AAAAAAQEHBw8PBwYzMD84AAA+Pr6+vr7PsX+A/wD/AAAAAACAgODg8PD4ePQ0/BwxzjhHOUY8Ax8AB2BxAAAAf3B/cH9wDwB/cHd4f3B/cP8A/wD3CI9wf4D/AP8A/wDeLj7O/g7+DvAA/g7+Dt4uPzgvLB8eDw8HBwEBAAAAAP8A9wiPcP+BfX19fXx8AAA83MwM4GDw8ODggIAAAAAAAAADBwdfTj8YfyJ9Bvkj3BBAahAVAlJYbnIVCQoCJib4+PH8w/yG+BxgEwteD5gfQACkQEoEZ2ApaPoZSYiYGDHOOEc5RnwDH0BnAAEAAACBfhPsmmR+gPwA4BicAAAA//8AAAAAAAAAAAAAAAAAAP//AAAAAAAAAAAAAQABAAL//wAAAAAAAAAAAoACgAJA//8AAAAAAAAAAAwADAASAP//AAAAAAAAAACLAIsA2gD//wAAAAAAAAAAgACAAEAA//8AAAAAAAAAAAADAAMAA///AAAAAAAAAAADgAOAAoD//wAAAAAAAAAAjACMAFIA//8AAAAAAAAAAKAAoAChAP//AAAAAAAAAADOAM4AKQD//wAAAAAAAAAACQAJAA0A//8AAAAAAAAAAHMAcwAkAP//AAAAAAAAAAClAKUAPAD//wAAAAAAAAAAwADAAIAAAAIAAwADAAIAAgAAAAAAAAJAAsACwANAA0AAAAAAAAASAB4AHgDSANIAAAAAAAAA2gCrAKsAigCKAAAAAAAAAEAAgACAAAAAAAAAAAAAAAAAAwACAAIAAwADAAAAAAAAAoACQAJAA4ADgAAAAAAAAFIAXgBeAJIAkgAAAAAAAAChAEEAQQBAAEAAAAAAAAAAKQAuAC4AyQDJAAAAAAAAAA0ACwALAAkACQAAAAAAAAAkACUAJQBzAHMAAAAAAAAAPACkAKQApACkAAAAAAAAAIAAgACAAIAAgAAAAAAAAAAAAAAAPDx+fv//QjxaJEI8JBh+PP9+vX5+PH48ZgBCAAAAAAA8PH5+//9+AH4AfgA8AH48/369fn48fjxmAEIAAAAAADw8fn7//3AOdApgHiAcPBh+PHo8fjx+PCwAJAAAAAAAAAAAAAAAEBA4OHxEbFR8RHx8AAAAAAAAAAAAAAAAAAAAAAAAAABEAKpERDgoEBAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////8='</script>
+<script type="application/json" id="kitfiles">{"LICENSE": "MIT License\n\nCopyright (c) 2026 locke-explorations\n\nPermission is hereby granted, free of charge, to any person obtaining a copy\nof this software and associated documentation files (the \"Software\"), to deal\nin the Software without restriction, including without limitation the rights\nto use, copy, modify, merge, publish, distribute, sublicense, and/or sell\ncopies of the Software, and to permit persons to whom the Software is\nfurnished to do so, subject to the following conditions:\n\nThe above copyright notice and this permission notice shall be included in all\ncopies or substantial portions of the Software.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\nIMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\nFITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\nAUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\nLIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\nOUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\nSOFTWARE.\n", "gbdk/light.c": "// light.c: the light part for GBDK.\n// SPDX-License-Identifier: MIT\n#include \"light.h\"\n\n#define ADDR (*(volatile uint8_t *)0xFF78) // address in the light table. Reads 0x4C when the light part is there\n#define DATA (*(volatile uint8_t *)0xFF79) // writes one byte and moves to the next address; reads 0x01 for format 1\n\nuint8_t light_found(void) {\n    if (ADDR != 0x4C) return 0;\n    return DATA == 0x01;\n}\n\n// 4 bytes a turn, so that a whole table fits into one VBlank at normal speed\nstatic void copy(const uint8_t *p, uint8_t fours) {\n    do {\n        DATA = *p++;\n        DATA = *p++;\n        DATA = *p++;\n        DATA = *p++;\n    } while (--fours);\n}\n\nuint8_t light_set(const light_table_t *table) {\n    if (!light_found()) return 0;\n    ADDR = 0x40;\n    copy((const uint8_t *)table, sizeof(light_table_t) / 4);\n    return 1;\n}\n\nuint8_t light_set_one(const uint8_t *table68) {\n    if (!light_found()) return 0;\n    ADDR = 0x80;\n    copy(table68, 68 / 4);\n    return 1;\n}\n\nvoid light_mark(uint8_t which, uint8_t mark) {\n    if (!light_found()) return;\n    ADDR = which;\n    DATA = mark;\n}\n\nvoid light_ambient(uint8_t red, uint8_t green, uint8_t blue) {\n    if (!light_found()) return;\n    ADDR = 0xC0;\n    DATA = red;\n    DATA = green;\n    DATA = blue;\n}\n\nvoid light_control(uint8_t control) {\n    if (!light_found()) return;\n    ADDR = 0xC3;\n    DATA = control;\n}\n\nvoid light_off(void) {\n    light_control(LIGHT_OFF_ONE);\n}\n\nvoid light_on(void) {\n    light_control(LIGHT_ON);\n}\n", "gbdk/light.h": "// light.h: the light part for GBDK. Add light.c to your project and include this.\n// On a console without the light part every function here is harmless.\n// Once your game runs, call them only from your main loop or only from an interrupt handler, never from both:\n// a call from one would land in the middle of a call from the other.\n// SPDX-License-Identifier: MIT\n#ifndef LIGHT_H\n#define LIGHT_H\n#include \u003cstdint.h>\n\n// A mark says what one palette color does with light: LIGHT_GLOW(8), LIGHT_BLOCK(10), both added together, or LIGHT_PLAIN.\n#define LIGHT_GLOW(n)  ((uint8_t)((n) \u003c\u003c 4)) // 1 is faint, 8 a lantern, 12 a street lamp, 15 a flash\n#define LIGHT_BLOCK(n) (n)         // 3 is leaves, 10 a wall. Goes up to 14\n#define LIGHT_PLAIN    0x0F        // always shown in its own color: for text and menus\n\n// Tiles and sprites with this bit set in their attribute byte use the second set of marks.\n// An ordinary Game Boy Color ignores the bit.\n#define LIGHT_SECOND   0x10\n\ntypedef struct {\n    uint8_t second[16][4]; // marks for tiles and sprites with LIGHT_SECOND set\n    uint8_t first[16][4];  // marks for everything else: background palettes 0 to 7, then sprite palettes 0 to 7\n    uint8_t ambient[3];    // light that is everywhere: red, green, blue. 255, 255, 255 is full day\n    uint8_t control;       // LIGHT_ON_TWO (LIGHT_ON) for two-set scenes, LIGHT_ON_ONE for one-set scenes\n} light_table_t;\n#define LIGHT_OFF_ONE 0    // light off, first set only\n#define LIGHT_ON_ONE  1    // light on, first set only\n#define LIGHT_OFF_TWO 2    // light off, keep second set enabled (pause a two-set scene without clearing bit 1)\n#define LIGHT_ON_TWO  3    // light on, second set enabled\n#define LIGHT_ON      3    // kept for v1.0 compatibility (same as LIGHT_ON_TWO)\n\n// Which color a mark belongs to, for light_mark(). Add LIGHT_SECOND_MARKS for the second set.\n#define LIGHT_BKG(palette, color)    ((uint8_t)(0x80 + (palette) * 4 + (color)))\n#define LIGHT_SPRITE(palette, color) ((uint8_t)(0xA0 + (palette) * 4 + (color)))\n#define LIGHT_SECOND_MARKS           (-0x40)\n\nuint8_t light_set(const light_table_t *table);             // hand over a whole table, when a scene starts. Returns 1 if the light part is there (format 1)\nuint8_t light_set_one(const uint8_t *table68);             // the same for a 68-byte table with one set of marks\nuint8_t light_found(void);                                 // 1 if $FF78 == $4C and $FF79 == $01 (format 1), 0 otherwise\nvoid light_mark(uint8_t which, uint8_t mark);              // change one mark: light_mark(LIGHT_SPRITE(1, 1), LIGHT_GLOW(9))\nvoid light_ambient(uint8_t red, uint8_t green, uint8_t blue);\nvoid light_control(uint8_t control);                       // write $C3: LIGHT_OFF_ONE, LIGHT_ON_ONE, LIGHT_OFF_TWO, or LIGHT_ON_TWO\nvoid light_off(void);                                      // writes $00 (clears bit 1; for two-set pause use light_control(LIGHT_OFF_TWO))\nvoid light_on(void);                                       // writes LIGHT_ON ($03; for one-set scenes use light_control(LIGHT_ON_ONE))\n#endif\n", "gbdk/effects.c": "// effects.c: see effects.h. SPDX-License-Identifier: MIT\n#include \"effects.h\"\n\n// How much brighter or darker than usual, in steps of brightness (two steps up is twice as bright), every 4 pictures.\nstatic const int8_t waves[5][64] = {\n  { // LIGHT_FIRE\n      0,   0,  -1,  -1,  -2,  -2,   0,   0,   1,   1,   0,   0,  -2,  -1,   0,   0,\n     -2,  -3,  -3,  -3,  -2,  -1,   0,  -1,  -1,   0,  -1,   1,   1,   1,   0,  -1,\n     -2,  -1,   0,   0,  -1,  -2,  -2,   0,  -1,  -1,   0,  -2,  -2,   0,  -3,  -2,\n     -2,  -2,  -1,  -1,  -3,  -1,   0,   1,   1,   1,   0,  -2,  -1,  -1,  -2,   0,\n  },\n  { // LIGHT_CANDLE\n      0,   0,   0,   0,   0,   0,   0,   0,   0,  -1,  -1,   0,   0,   0,   0,   0,\n      0,  -1,  -2,  -1,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,  -1,   0,\n      0,   0,   0,   0,   0,   0,   0,   0,   0,  -1,  -1,  -2,  -3,  -1,   0,   0,\n      0,   0,   0,   0,   0,   0,   0,   0,  -1,  -1,   0,   0,   0,   0,   0,   0,\n  },\n  { // LIGHT_PULSE\n      0,   0,   0,   0,   0,   0,   0,   0,  -1,  -1,  -1,  -1,  -1,  -1,  -2,  -2,\n     -2,  -2,  -2,  -3,  -3,  -3,  -3,  -3,  -3,  -4,  -4,  -4,  -4,  -4,  -4,  -4,\n     -4,  -4,  -4,  -4,  -4,  -4,  -4,  -4,  -3,  -3,  -3,  -3,  -3,  -3,  -2,  -2,\n     -2,  -2,  -2,  -1,  -1,  -1,  -1,  -1,  -1,   0,   0,   0,   0,   0,   0,   0,\n  },\n  { // LIGHT_FIREFLY\n    -15, -15, -15, -15, -15, -15,  -9,  -6,  -4,  -2,  -1,   0,   0,   0,   0,  -1,\n     -2,  -3,  -4,  -5,  -6,  -7,  -8,  -9, -11, -13, -15, -15, -15, -15, -15, -15,\n    -15, -15, -15, -15, -15, -15,  -8,  -5,  -3,  -2,  -2,  -3,  -4,  -5,  -6,  -7,\n     -8,  -9, -11, -13, -15, -15, -15, -15, -15, -15, -15, -15, -15, -15, -15, -15,\n  },\n  { // LIGHT_FLASH\n      2,   3,   2,   1,   0,  -1,  -1,  -2,  -2,  -3,  -3,  -4,  -4,  -5,  -5,  -6,\n     -6,  -7,  -7,  -8,  -8,  -9,  -9, -10, -10, -11, -11, -12, -12, -13, -14, -15,\n    -15, -15, -15, -15, -15, -15, -15, -15, -15, -15, -15, -15, -15, -15, -15, -15,\n    -15, -15, -15, -15, -15, -15, -15, -15, -15, -15, -15, -15, -15, -15, -15, -15,\n  }\n};\n\nuint8_t light_wave(uint8_t wave, uint8_t clock, uint8_t mark) {\n    int8_t glow = mark >> 4;\n    if (!glow || wave > 4) return mark;\n    glow += waves[wave][clock >> 2];\n    if (glow \u003c 0) glow = 0;\n    if (glow > 15) glow = 15;\n    mark = (mark & 0x0F) | ((uint8_t)glow \u003c\u003c 4);\n    return mark == 0x0F ? 0x0E : mark; // no light left and blocking 15 would read as \"always plain\"\n}\n", "gbdk/effects.h": "// effects.h: lights that move. Add effects.c to your build and include this after light.h.\n// Once per picture, right after vsync(), give a lamp its mark for this moment:\n//\n//     light_mark(LIGHT_BKG(2, 1), light_wave(LIGHT_FIRE, clock, LIGHT_GLOW(11)));\n//\n// clock is a uint8_t of your own that goes up by one every picture. Two lamps with the same clock move together.\n// Give each a clock of its own, such as clock + 90, and they don't.\n// SPDX-License-Identifier: MIT\n#ifndef EFFECTS_H\n#define EFFECTS_H\n#include \u003cstdint.h>\n\n#define LIGHT_FIRE    0 // a campfire or a torch: restless\n#define LIGHT_CANDLE  1 // steady, with a small dip now and then\n#define LIGHT_PULSE   2 // breathes slowly: magic, a machine, a lighthouse far away\n#define LIGHT_FIREFLY 3 // glows twice, and is dark in between\n#define LIGHT_FLASH   4 // a burst that dies away: fireworks, sparks. Dark from step 31 on\n\n// The mark a lamp has at this moment. mark is the lamp at its usual brightness. What it blocks stays the same, and\n// LIGHT_PLAIN and marks that give no light come back unchanged. A wave is 256 pictures long, a little over 4 seconds,\n// and then starts again. It works the same on every console: only light_mark needs the light part.\nuint8_t light_wave(uint8_t wave, uint8_t clock, uint8_t mark);\n#endif\n", "gbdk/evening.c": "// evening.c: see evening.h. SPDX-License-Identifier: MIT\n#include \"light.h\"\n#include \"evening.h\"\nstatic const uint8_t *evening_table, *evening_target;\nstatic uint8_t evening_now[3];\nvoid evening_hour(uint8_t hour) {\n    hour &= 31;\n    if (evening_table) evening_target = evening_table + 1 + hour + hour + hour;\n}\nvoid evening_start(const uint8_t *table, uint8_t hour) {\n    uint8_t i;\n    evening_table = 0;\n    if (table[0] != 1 || !light_found()) return; // \"Sky above a horizon\" needs evening_sky.c, or no light part\n    evening_table = table;\n    evening_hour(hour);\n    for (i = 0; i != 3; i++) evening_now[i] = evening_target[i];\n}\nvoid evening_frame(void) {\n    uint8_t i;\n    if (!evening_table) return;\n    light_ambient(evening_now[0], evening_now[1], evening_now[2]);\n    for (i = 0; i != 3; i++) {\n        if (evening_now[i] \u003c evening_target[i]) evening_now[i]++;\n        else if (evening_now[i] > evening_target[i]) evening_now[i]--;\n    }\n}\nvoid evening_stop(void) { evening_table = 0; }\n", "gbdk/evening.h": "// evening.h: the light of a whole evening, from day through a pink sky to night, for GBDK.\n// The table comes from the light editor (\"Evening\"). Compile one of these with your game, next to light.c:\n//   evening.c      \"Seen from above\": one light for the whole screen. No interrupt\n//   evening_sky.c  \"Sky above a horizon\": also changes the light every 8 lines. Plays both kinds of table\n// Rules for evening_sky.c:\n//   The STAT interrupt belongs to the sky. No add_LCD(), and no other handler for VECTOR_STAT.\n//   If there are two, the build only warns: \"Multiple write of 3 bytes at 0x48\".\n//   Call light_mark, light_set and light_ambient only right after vsync() or with interrupts off: a line change in the\n//   middle of one would send its bytes to the wrong place.\n//   Call evening_frame() in every picture. In a picture without it, the last band's light covers the whole screen.\n// SPDX-License-Identifier: MIT\n#ifndef EVENING_H\n#define EVENING_H\n#include \u003cstdint.h>\n// When a scene starts, after light_set. hour: 0 (day) to 31 (night). The table has to be readable here and in\n// evening_frame: bank 0, or its bank switched in\nvoid evening_start(const uint8_t *table, uint8_t hour);\n// Whenever your game's clock moves. The light glides there by itself\nvoid evening_hour(uint8_t hour);\n// Once per picture, right after vsync()\nvoid evening_frame(void);\n// When the scene ends. The light stays as it is\nvoid evening_stop(void);\n#endif\n", "gbdk/evening_sky.c": "// evening_sky.c: \"Sky above a horizon\" for GBDK: a light of its own for every 8 lines. See evening.h.\n// Compile it in place of evening.c, next to light.c, in bank 0. It has the same functions and also plays\n// a \"Seen from above\" table, so a game can have both kinds of scene.\n// The STAT interrupt belongs to the sky: this file puts its own handler at $48. Don't use add_LCD() or another\n// ISR_VECTOR(VECTOR_STAT, ...), and keep LCD_IFLAG if you call set_interrupts() while a sky is on.\n// SPDX-License-Identifier: MIT\n#include \u003cgb/gb.h>\n#include \u003cgb/isr.h>\n#include \"light.h\"\n#include \"evening.h\"\n\n#define SKY_BYTES 54 // 18 bands of 8 lines, red green blue\n#define SKY_PART  18 // a third of them glides in every picture\n\nstatic const uint8_t *evening_table, *evening_target;\nstatic const uint8_t *evening_at;      // the light of the next band\nstatic uint8_t evening_now[SKY_BYTES]; // the light on the screen now\nstatic uint8_t evening_size;           // bytes for one hour: 3 or 54\nstatic uint8_t evening_part;           // which bytes glide next\n\n// The STAT interrupt: the light of the next 8 lines.\nstatic void evening_line(void) __naked {\n    __asm\n    push af\n    push hl\n    ld   hl, #_evening_at\n    ld   a, (hl+)\n    ld   h, (hl)\n    ld   l, a\n    ld   a, #0xC0\n    ldh  (0x78), a\n    ld   a, (hl+)\n    ldh  (0x79), a\n    ld   a, (hl+)\n    ldh  (0x79), a\n    ld   a, (hl+)\n    ldh  (0x79), a\n    ld   a, l\n    ld   (_evening_at), a\n    ld   a, h\n    ld   (_evening_at + 1), a\n    ldh  a, (_LYC_REG)\n    add  a, #8\n    cp   a, #144\n    jr   c, 1$\n    ld   a, #0xFF           ; that was the last one\n1$:\n    ldh  (_LYC_REG), a\n    pop  hl\n2$:                         ; GBDK waits for video memory, then writes to it. If this came in between, give it back open\n    ldh  a, (_STAT_REG)\n    and  a, #2\n    jr   nz, 2$\n    pop  af\n    reti\n    __endasm;\n}\nISR_VECTOR(VECTOR_STAT, evening_line)\n\nvoid evening_hour(uint8_t hour) {\n    const uint8_t *p = evening_table;\n    if (!p) return;\n    p++;\n    for (hour &= 31; hour; hour--) p += evening_size;\n    evening_target = p;\n}\n\nvoid evening_start(const uint8_t *table, uint8_t hour) {\n    uint8_t i;\n    evening_table = 0;\n    if (!light_found()) return;\n    evening_table = table;\n    evening_size = table[0] == 1 ? 3 : SKY_BYTES;\n    evening_part = 0;\n    evening_hour(hour);\n    for (i = 0; i != evening_size; i++) evening_now[i] = evening_target[i]; // no glide into the first picture\n    if (evening_size == 3) return;\n    LYC_REG = 0xFF; // no line until evening_frame() says so\n    __asm\n    ld   hl, #_STAT_REG\n    set  6, (hl)\n    ld   hl, #_IF_REG\n    res  1, (hl)\n    ld   hl, #_IE_REG\n    set  1, (hl)\n    __endasm;\n}\n\nvoid evening_frame(void) {\n    const uint8_t *to;\n    uint8_t *now, n, v;\n    if (!evening_table) return;\n    light_ambient(evening_now[0], evening_now[1], evening_now[2]);\n    to = evening_target;\n    now = evening_now;\n    n = 3;\n    if (evening_size != 3) {\n        evening_at = evening_now + 3;\n        LYC_REG = 8;\n        n = evening_part;\n        to += n;\n        now += n;\n        n += SKY_PART;\n        evening_part = n == SKY_BYTES ? 0 : n;\n        n = SKY_PART;\n    }\n    do { // every byte takes one step toward the hour\n        v = *to++;\n        if (*now \u003c v) ++*now;\n        else if (*now > v) --*now;\n        now++;\n    } while (--n);\n}\n\nvoid evening_stop(void) {\n    if (!evening_table) return;\n    evening_table = 0;\n    if (evening_size == 3) return;\n    __asm\n    ld   hl, #_IE_REG\n    res  1, (hl)\n    ld   hl, #_STAT_REG\n    res  6, (hl)\n    __endasm;\n}\n", "rgbds/light.asm": "; light.asm: the light part for RGBDS. Assemble it with your game, or INCLUDE it once.\n; On a console without the light part every routine here is harmless.\n; Once your game runs, call them only from your main loop or only from your VBlank handler, never from both:\n; a call from one would land in the middle of a call from the other.\n; SPDX-License-Identifier: MIT\nINCLUDE \"light.inc\"\n\nPUSHS\nSECTION \"Light part\", ROM0\n\n; Hand over a whole 132-byte table ($40-$C3), when a scene starts. Works at any time, screen on or off, and fits into one VBlank at normal speed.\n; The control byte goes last. hl = table. Changes af, hl.\n; Returns a = 1 (nz) if this console has the light part (format 1), a = 0 (z) if not.\nLightSet::\n    call LightFound\n    ret  z\n    push bc\n    ld   a, $40\n    ld   b, LIGHT_TABLE_SIZE / 4\n    jr   LightCopy\n\n; The same for a 68-byte table with one set of marks ($80-$C3).\nLightSetOne::\n    call LightFound\n    ret  z\n    push bc\n    ld   a, $80\n    ld   b, LIGHT_ONE_TABLE_SIZE / 4\n    ; falls through\n\n; a = first table address, b = bytes / 4, hl = table, bc is on the stack\nLightCopy:\n    ldh  [rLIGHTADDR], a\n    ld   c, LOW(rLIGHTDATA)\n.copy\n    REPT 4\n    ld   a, [hl+]\n    ldh  [c], a\n    ENDR\n    dec  b\n    jr   nz, .copy\n    pop  bc\n    ld   a, 1\n    or   a               ; a = 1 (nz)\n    ret\n\n; Is the light part there (format 1)? Returns a = 1 (nz) or a = 0 (z). Changes af.\nLightFound::\n    ldh  a, [rLIGHTADDR]\n    cp   $4C\n    jr   nz, .no\n    ldh  a, [rLIGHTDATA]\n    cp   $01\n    jr   nz, .no\n    or   a               ; a = 1 (nz)\n    ret\n.no\n    xor  a               ; a = 0 (z)\n    ret\n\n; Everything from here on does nothing on a console without the light part, and keeps all registers and flags unless it says otherwise.\n\n; Change one mark. b = which color, c = its new mark.\n; Example: a flickering flame.  ld b, LIGHT_OBJ + 1*4 + 1 / ld c, LIGHT_GLOW*9 / call LightMark\nLightMark::\n    push af\n    call LightFound\n    jr   z, .no\n    ld   a, b\n    ldh  [rLIGHTADDR], a\n    ld   a, c\n    ldh  [rLIGHTDATA], a\n.no\n    pop  af\n    ret\n\n; Light that is everywhere. b = red, c = green, d = blue. 255, 255, 255 is full day.\nLightAmbient::\n    push af\n    call LightFound\n    jr   z, .no\n    ld   a, $C0\n    ldh  [rLIGHTADDR], a\n    ld   a, b\n    ldh  [rLIGHTDATA], a\n    ld   a, c\n    ldh  [rLIGHTDATA], a\n    ld   a, d\n    ldh  [rLIGHTDATA], a\n.no\n    pop  af\n    ret\n\n; Turn the light off (the picture looks as on an ordinary console) or on again. Both change a.\n; LightOff also clears the switch for the second set, and LightOn sets it. To pause a scene and keep its sets as they are, use LightControl.\nLightOff::\n    ld   a, LIGHT_OFF_ONE\n    jr   LightControl\nLightOn::\n    ld   a, LIGHT_ON\n    ; falls through\n\n; Write the control byte ($C3). a = LIGHT_OFF_ONE, LIGHT_ON_ONE, LIGHT_OFF_TWO or LIGHT_ON_TWO.\nLightControl::\n    push af\n    call LightFound\n    jr   z, .no\n    ld   a, $C3\n    ldh  [rLIGHTADDR], a\n    pop  af\n    ldh  [rLIGHTDATA], a\n    ret\n.no\n    pop  af\n    ret\nPOPS\n", "rgbds/light.inc": "; light.inc: names for the light part. Include it in every file that uses it.\n; SPDX-License-Identifier: MIT\nIF !DEF(LIGHT_INC)\nDEF LIGHT_INC EQU 1\n\nDEF rLIGHTADDR EQU $FF78 ; address in the light table. Reads $4C when the console has the light part, else $FF\nDEF rLIGHTDATA EQU $FF79 ; writes one byte and moves to the next address; reads $01 for format 1\n\n; A mark says what one palette color does with light. Write LIGHT_GLOW*n, LIGHT_BLOCK*n, or both added together.\nDEF LIGHT_GLOW  EQU 16  ; *1 is faint, *8 a lantern, *12 a street lamp, *15 a flash\nDEF LIGHT_BLOCK EQU 1   ; *3 is leaves, *10 a wall. Goes up to *14\nDEF LIGHT_PLAIN EQU $0F ; always shown in its own color: for text and menus\n\n; Where a color's mark lives: LIGHT_BG + palette*4 + color\nDEF LIGHT_BG  EQU $80 ; background and window palettes 0 to 7\nDEF LIGHT_OBJ EQU $A0 ; sprite palettes 0 to 7\n; Tiles and sprites with this bit set in their attribute byte use a second set of marks.\n; An ordinary Game Boy Color ignores the bit.\nDEF LIGHT_SECOND        EQU $10\nDEF LIGHT_SECOND_MARKS  EQU -$40 ; add this to LIGHT_BG or LIGHT_OBJ for a mark in the second set\n\nDEF LIGHT_TABLE_SIZE     EQU 132\nDEF LIGHT_ONE_TABLE_SIZE EQU 68  ; short table starting at $80 (first set, ambient, control)\nDEF LIGHT_OFF_ONE        EQU 0   ; control byte: light off, first set only\nDEF LIGHT_ON_ONE         EQU 1   ; control byte: light on, first set only\nDEF LIGHT_OFF_TWO        EQU 2   ; control byte: light off, keep second set enabled (two-set pause)\nDEF LIGHT_ON_TWO         EQU 3   ; control byte: light on, second set enabled\nDEF LIGHT_ON             EQU 3   ; kept for v1.0 compatibility (same as LIGHT_ON_TWO)\n\nENDC\n", "rgbds/effects.asm": "; effects.asm: lights that move. Assemble it with your game, or INCLUDE it once.\n; Once per picture, first thing in VBlank, give a lamp its mark for this moment:\n;\n;     ld   a, [wClock]              ; a byte of your own that goes up by one every picture\n;     ld   b, LIGHT_FIRE\n;     ld   c, LIGHT_GLOW*11         ; the lamp at its usual brightness\n;     call LightWave                ; c = its mark now\n;     ld   b, LIGHT_BG + 2*4 + 1    ; which color\n;     call LightMark\n;\n; Two lamps with the same clock move together. Add a different number to a for each, and they don't.\n; SPDX-License-Identifier: MIT\nINCLUDE \"effects.inc\"\n\nPUSHS\nSECTION \"Light effects\", ROM0\n\n; a = clock, b = wave (LIGHT_FIRE and so on), c = mark. Returns c = the mark at this moment. Changes af.\n; What the mark blocks stays the same. LIGHT_PLAIN and marks that give no light come back unchanged.\n; A wave is 256 pictures long, a little over 4 seconds, and then starts again.\nLightWave::\n    push hl\n    push af\n    ld   a, c\n    cp   $10\n    jr   c, .same                   ; gives no light\n    ld   a, b\n    cp   5\n    jr   nc, .same                  ; no such wave\n    pop  af\n    push de\n    srl  a\n    srl  a                          ; one step every 4 pictures\n    ld   e, a\n    ld   d, 0\n    ld   hl, LightWaves\n    add  hl, de\n    ld   a, b                       ; + 64 for each wave\n    and  a\n    jr   z, .found\n    ld   de, 64\n.next\n    add  hl, de\n    dec  a\n    jr   nz, .next\n.found\n    pop  de\n    ld   a, c\n    swap a\n    and  $0F                        ; its brightness, 1 to 15\n    add  a, [hl]                    ; plus -15 to 3\n    bit  7, a\n    jr   z, .notDark\n    xor  a\n.notDark\n    cp   16\n    jr   c, .notOver\n    ld   a, 15\n.notOver\n    swap a\n    ld   h, a\n    ld   a, c\n    and  $0F\n    or   h\n    cp   $0F                        ; no light left and blocking 15 would read as \"always plain\"\n    jr   nz, .done\n    dec  a\n.done\n    ld   c, a\n    pop  hl\n    ret\n.same\n    pop  af\n    pop  hl\n    ret\n\n; How much brighter or darker than usual, in steps of brightness (two steps up is twice as bright)\nLightWaves:\n    ; LIGHT_FIRE\n    db   0,   0,  -1,  -1,  -2,  -2,   0,   0,   1,   1,   0,   0,  -2,  -1,   0,   0\n    db  -2,  -3,  -3,  -3,  -2,  -1,   0,  -1,  -1,   0,  -1,   1,   1,   1,   0,  -1\n    db  -2,  -1,   0,   0,  -1,  -2,  -2,   0,  -1,  -1,   0,  -2,  -2,   0,  -3,  -2\n    db  -2,  -2,  -1,  -1,  -3,  -1,   0,   1,   1,   1,   0,  -2,  -1,  -1,  -2,   0\n    ; LIGHT_CANDLE\n    db   0,   0,   0,   0,   0,   0,   0,   0,   0,  -1,  -1,   0,   0,   0,   0,   0\n    db   0,  -1,  -2,  -1,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,  -1,   0\n    db   0,   0,   0,   0,   0,   0,   0,   0,   0,  -1,  -1,  -2,  -3,  -1,   0,   0\n    db   0,   0,   0,   0,   0,   0,   0,   0,  -1,  -1,   0,   0,   0,   0,   0,   0\n    ; LIGHT_PULSE\n    db   0,   0,   0,   0,   0,   0,   0,   0,  -1,  -1,  -1,  -1,  -1,  -1,  -2,  -2\n    db  -2,  -2,  -2,  -3,  -3,  -3,  -3,  -3,  -3,  -4,  -4,  -4,  -4,  -4,  -4,  -4\n    db  -4,  -4,  -4,  -4,  -4,  -4,  -4,  -4,  -3,  -3,  -3,  -3,  -3,  -3,  -2,  -2\n    db  -2,  -2,  -2,  -1,  -1,  -1,  -1,  -1,  -1,   0,   0,   0,   0,   0,   0,   0\n    ; LIGHT_FIREFLY\n    db -15, -15, -15, -15, -15, -15,  -9,  -6,  -4,  -2,  -1,   0,   0,   0,   0,  -1\n    db  -2,  -3,  -4,  -5,  -6,  -7,  -8,  -9, -11, -13, -15, -15, -15, -15, -15, -15\n    db -15, -15, -15, -15, -15, -15,  -8,  -5,  -3,  -2,  -2,  -3,  -4,  -5,  -6,  -7\n    db  -8,  -9, -11, -13, -15, -15, -15, -15, -15, -15, -15, -15, -15, -15, -15, -15\n    ; LIGHT_FLASH\n    db   2,   3,   2,   1,   0,  -1,  -1,  -2,  -2,  -3,  -3,  -4,  -4,  -5,  -5,  -6\n    db  -6,  -7,  -7,  -8,  -8,  -9,  -9, -10, -10, -11, -11, -12, -12, -13, -14, -15\n    db -15, -15, -15, -15, -15, -15, -15, -15, -15, -15, -15, -15, -15, -15, -15, -15\n    db -15, -15, -15, -15, -15, -15, -15, -15, -15, -15, -15, -15, -15, -15, -15, -15\nPOPS\n", "rgbds/effects.inc": "; effects.inc: names for lights that move. Include it after light.inc. The code is in effects.asm.\n; SPDX-License-Identifier: MIT\nIF !DEF(EFFECTS_INC)\nDEF EFFECTS_INC EQU 1\n\nDEF LIGHT_FIRE    EQU 0 ; a campfire or a torch: restless\nDEF LIGHT_CANDLE  EQU 1 ; steady, with a small dip now and then\nDEF LIGHT_PULSE   EQU 2 ; breathes slowly: magic, a machine, a lighthouse far away\nDEF LIGHT_FIREFLY EQU 3 ; glows twice, and is dark in between\nDEF LIGHT_FLASH   EQU 4 ; a burst that dies away: fireworks, sparks. Dark from step 31 on\n\nENDC\n", "rgbds/evening.asm": "; evening.asm: the light of a whole evening, from day through a pink sky to night, for RGBDS.\n; SPDX-License-Identifier: MIT\n; Assemble it with your game, next to light.asm. The table comes from the light editor (\"Evening\").\n;   EveningStart  when a scene starts, after LightSet. hl = table, a = hour, 0 (day) to 31 (night)\n;   EveningHour   whenever your game's clock moves. a = hour. The light glides there by itself\n;   EveningFrame  once per picture, first thing in VBlank\n;   EveningStop   when the scene ends\n; \"Seen from above\" changes the light for the whole screen and needs no interrupt.\n; \"Sky above a horizon\" also changes it every 8 lines. It needs the STAT interrupt for itself:\n;   SECTION \"STAT handler\", ROM0[$48]\n;       jp EveningLine\n; Rules: the table has to be readable (ROM0, or its bank switched in) in EveningStart and EveningFrame.\n; With \"Sky above a horizon\", call LightMark, LightSet and LightAmbient only in VBlank or with interrupts off: a line\n; change in the middle of one would send its bytes to the wrong place.\n; Your game can write to video memory the usual way, wait until STAT mode 0 or 1 and then write, while a sky is on:\n; EveningLine only returns when video memory is open.\n; Call EveningFrame in every picture. In a picture without it, the last band's light covers the whole screen.\n; Call EveningHour and EveningFrame both from your main loop, or both from your VBlank handler.\n; On a console without the light part, EveningStart returns z and the rest does nothing.\n; hEveningOn holds leftovers when the console is switched on. Call EveningStart before the first EveningFrame,\n; EveningHour or EveningLine, or clear hEveningOn yourself while your game starts.\nINCLUDE \"light.inc\"\n\nDEF EVENING_LYC  EQU $FF45\nDEF EVENING_STAT EQU $FF41\nDEF EVENING_IF   EQU $FF0F\nDEF EVENING_IE   EQU $FFFF\nDEF EVENING_MOST EQU 18 * 3 ; 18 bands of 8 lines, red green blue\n\nPUSHS\nSECTION \"Evening now\", WRAM0, ALIGN[6]\nwEveningNow:    ds EVENING_MOST ; the light on the screen now\nSECTION \"Evening state\", WRAM0\nwEveningTable:  ds 2 ; the first hour in the table\nwEveningTarget: ds 2 ; the hour the light glides to\nwEveningSize:   ds 1 ; bytes for one hour: 3 or 54\nwEveningPart:   ds 1 ; which bytes glide next\nSECTION \"Evening flags\", HRAM\nhEveningOn: ds 1\nhEveningAt: ds 1\n\nSECTION \"Evening\", ROM0\n; Returns a = 1 (nz) if this console has the light part, a = 0 (z) if not. Changes everything.\nEveningStart::\n    ld   c, a\n    xor  a\n    ldh  [hEveningOn], a\n    push hl\n    call LightFound\n    pop  hl\n    ret  z\n    ld   a, [hl+]               ; the table starts with its number of bands\n    ld   b, a\n    add  a\n    add  b\n    ld   [wEveningSize], a\n    ld   a, l\n    ld   [wEveningTable], a\n    ld   a, h\n    ld   [wEveningTable + 1], a\n    xor  a\n    ld   [wEveningPart], a\n    ld   a, c\n    call EveningSeek\n    ld   de, wEveningNow        ; the first picture starts at that hour, without a glide\n    ld   a, [wEveningSize]\n    ld   b, a\n.copy\n    ld   a, [hl+]\n    ld   [de], a\n    inc  e\n    dec  b\n    jr   nz, .copy\n    ld   a, [wEveningSize]\n    cp   3\n    jr   z, .on\n    ld   a, $FF                 ; no line until EveningFrame says so\n    ldh  [EVENING_LYC], a\n    ld   hl, EVENING_STAT\n    set  6, [hl]\n    ld   hl, EVENING_IF\n    res  1, [hl]\n    ld   hl, EVENING_IE\n    set  1, [hl]\n.on\n    ld   a, 1\n    ldh  [hEveningOn], a\n    and  a\n    ret\n\n; a = hour, 0 to 31. Changes af, bc, de, hl.\nEveningHour::\n    ld   c, a\n    ldh  a, [hEveningOn]\n    and  a\n    ret  z\n    ld   a, c\nEveningSeek:\n    and  31\n    ld   b, a\n    ld   a, [wEveningSize]\n    ld   e, a\n    ld   d, 0\n    ld   hl, wEveningTable\n    ld   a, [hl+]\n    ld   h, [hl]\n    ld   l, a\n    inc  b\n    jr   .test\n.next\n    add  hl, de\n.test\n    dec  b\n    jr   nz, .next\n    ld   a, l\n    ld   [wEveningTarget], a\n    ld   a, h\n    ld   [wEveningTarget + 1], a\n    ret\n\n; Once per picture, first thing in VBlank. Changes af, bc, de, hl.\nEveningFrame::\n    ldh  a, [hEveningOn]\n    and  a\n    ret  z\n    ld   a, $C0\n    ldh  [rLIGHTADDR], a\n    ld   hl, wEveningNow\n    ld   a, [hl+]\n    ldh  [rLIGHTDATA], a\n    ld   a, [hl+]\n    ldh  [rLIGHTDATA], a\n    ld   a, [hl+]\n    ldh  [rLIGHTDATA], a\n    ld   a, [wEveningSize]\n    ld   b, a                   ; 3 bytes: all of them glide\n    ld   c, 0\n    cp   3\n    jr   z, .glide\n    ld   a, l\n    ldh  [hEveningAt], a\n    ld   a, 8\n    ldh  [EVENING_LYC], a\n    ld   b, 18                  ; 54 bytes: a third in every picture\n    ld   a, [wEveningPart]\n    ld   c, a\n    add  b\n    cp   EVENING_MOST\n    jr   c, .part\n    xor  a\n.part\n    ld   [wEveningPart], a\n.glide                          ; every byte takes one step toward the hour\n    ld   hl, wEveningTarget\n    ld   a, [hl+]\n    ld   d, [hl]\n    add  c\n    ld   e, a\n    jr   nc, .same\n    inc  d\n.same\n    ld   h, HIGH(wEveningNow)\n    ld   a, LOW(wEveningNow)\n    add  c\n    ld   l, a\n.byte\n    ld   a, [de]\n    inc  de\n    cp   [hl]\n    jr   z, .there\n    jr   c, .less\n    inc  [hl]\n    jr   .there\n.less\n    dec  [hl]\n.there\n    inc  l\n    dec  b\n    jr   nz, .byte\n    ret\n\n; The light stays as it is. Changes af, hl.\nEveningStop::\n    ldh  a, [hEveningOn]\n    and  a\n    ret  z\n    xor  a\n    ldh  [hEveningOn], a\n    ld   a, [wEveningSize]\n    cp   3\n    ret  z\n    ld   hl, EVENING_IE\n    res  1, [hl]\n    ld   hl, EVENING_STAT\n    res  6, [hl]\n    ret\n\n; The STAT interrupt: the light of the next 8 lines.\nEveningLine::\n    push af\n    push hl\n    ldh  a, [hEveningAt]\n    ld   l, a\n    ld   h, HIGH(wEveningNow)\n    ld   a, $C0\n    ldh  [rLIGHTADDR], a\n    ld   a, [hl+]\n    ldh  [rLIGHTDATA], a\n    ld   a, [hl+]\n    ldh  [rLIGHTDATA], a\n    ld   a, [hl+]\n    ldh  [rLIGHTDATA], a\n    ld   a, l\n    ldh  [hEveningAt], a\n    ldh  a, [EVENING_LYC]\n    add  8\n    cp   144\n    jr   c, .more\n    ld   a, $FF                 ; that was the last one\n.more\n    ldh  [EVENING_LYC], a\n    pop  hl\n.open                           ; the game may have been between its wait for video memory and its write: give it back open\n    ldh  a, [EVENING_STAT]\n    and  2\n    jr   nz, .open\n    pop  af\n    reti\nPOPS\n"}</script>
 <script>
 {
 const $ = id => document.getElementById(id), W = 160, H = 144
@@ -409,6 +462,8 @@ let imported = null, origin = null, readId = 0 // original table bytes, bundle m
 let past = [], shot = null                    // undo steps. the picture being shown
 let color = true                              // is it a Game Boy Color game?
 let dirty = false, waiting = null, hush = 0   // marks not saved yet. a file waiting to be opened. hides the outline while you judge the light
+let moves = new Map(), clock = 0, still = null  // table place -> how that glow moves (1 fire ... 5 flash). pictures since the start. null: follow the reduced motion setting
+let dev = null                                // what lamplit.js dev told us, if it serves this page
 let romBytes = null, pinned = null, pinnedView = null, splitX = W / 2, draggingSplit = null
 
 /* ---- the table: what the game wrote, or a moonlit night, with your changes on top */
@@ -419,7 +474,7 @@ function table() { // as you see it now
   if (!(t[131] & 2)) t.fill(PLAIN, 0, 64) // the game doesn't use the second set yet
   if (edits.size || splits.size) t[131] |= 3
   // your changes stand, except where the game has changed a mark since: a lamp it switches off goes off here too
-  for (const [at, v] of edits) if (!base || own[at] == base[at] || own[at] == seen.get(at)) t[at] = v
+  for (const [at, v] of edits) if (!base || own[at] == base[at] || own[at] == seen.get(at) || busy(at)) t[at] = v
   return t
 }
 function saved() { // as it goes in the file: the table the game handed over, with your changes, but not what the game did since
@@ -441,18 +496,27 @@ const outputBytes = () => imported && !edits.size && !splits.size ? imported.sli
 const brought = own => own.some(v => v) // the game handed over a table
 /* after every picture: did the game hand over a table, or only change a few marks? A table is in its ROM, byte for byte */
 let base = null, marksWere = '', rom = '', again = false
+/* a mark the game changes again and again, such as its own flickering fire. There your change stands, or it would flicker with it */
+const changed = new Map(), busy = at => (changed.get(at)?.n || 0) > 3
+function countChanges(marks) {
+  for (let i = 0; i < 128; i++) if (marks[i] != marksWere[i]) {
+    const was = changed.get(i), near = was && clock - was.at < 90
+    changed.set(i, {n: near ? was.n + 1 : busy(i) ? was.n : 1, at: clock})
+  }
+}
 function follow() {
   const own = gb.getTable(); if (!brought(own)) { base = null; marksWere = ''; return }
   const all = String.fromCharCode(...own), marks = all.slice(0, 128)
   if (again) { again = false; base = own.slice() } // the picture may have ended halfway through the table
   if (marks == marksWere) return
   let n = 0; for (let i = 0; i < 128; i++) n += marks[i] != marksWere[i]
+  if (n < 16 && marksWere) countChanges(marks)
   marksWere = marks
   if (!base || n > 15 || rom.includes(all) || !(own[131] & 2) && rom.includes(all.slice(64))) { base = own.slice(); again = true }
 }
 let seen = new Map()                         // game value at the time of an edit
 // The same glow chosen at a different game value can change later frames.
-const editKey = () => JSON.stringify([imported && [...imported], Array.from(edits, ([at, v]) => [at, v, seen.get(at)]), [...splits]])
+const editKey = () => JSON.stringify([imported && [...imported], Array.from(edits, ([at, v]) => [at, v, seen.get(at)]), [...splits], [...moves]])
 let cleanKey = editKey()
 const edit = (at, v) => { edits.set(at, v); seen.set(at, gb.getTable()[at]) }
 /* a color is its label: palette*4 + color, +32 for a sprite, +64 in the second set. Its place in the table: */
@@ -466,11 +530,42 @@ function updateUndo(keyboard = false) {
 }
 $('undo').onblur = () => updateUndo()
 function remember() {
-  past.push([new Map(edits), new Map(splits), selected, clicked && {...clicked}, new Map(seen), imported])
+  past.push(Object.assign([new Map(edits), new Map(splits), selected, clicked && {...clicked}, new Map(seen), imported], {moves: new Map(moves), guessed}))
   if (past.length > 200) past.shift()
   dirty = true
   updateUndo()
 }
+
+/* ---- lights that move: the same waves as effects.c and effects.asm. One step every 4 pictures */
+const WAVES = [
+  0,0,-1,-1,-2,-2,0,0,1,1,0,0,-2,-1,0,0,-2,-3,-3,-3,-2,-1,0,-1,-1,0,-1,1,1,1,0,-1, // fire
+  -2,-1,0,0,-1,-2,-2,0,-1,-1,0,-2,-2,0,-3,-2,-2,-2,-1,-1,-3,-1,0,1,1,1,0,-2,-1,-1,-2,0,
+  0,0,0,0,0,0,0,0,0,-1,-1,0,0,0,0,0,0,-1,-2,-1,0,0,0,0,0,0,0,0,0,0,-1,0, // candle
+  0,0,0,0,0,0,0,0,0,-1,-1,-2,-3,-1,0,0,0,0,0,0,0,0,0,0,-1,-1,0,0,0,0,0,0,
+  0,0,0,0,0,0,0,0,-1,-1,-1,-1,-1,-1,-2,-2,-2,-2,-2,-3,-3,-3,-3,-3,-3,-4,-4,-4,-4,-4,-4,-4, // pulse
+  -4,-4,-4,-4,-4,-4,-4,-4,-3,-3,-3,-3,-3,-3,-2,-2,-2,-2,-2,-1,-1,-1,-1,-1,-1,0,0,0,0,0,0,0,
+  -15,-15,-15,-15,-15,-15,-9,-6,-4,-2,-1,0,0,0,0,-1,-2,-3,-4,-5,-6,-7,-8,-9,-11,-13,-15,-15,-15,-15,-15,-15, // firefly
+  -15,-15,-15,-15,-15,-15,-8,-5,-3,-2,-2,-3,-4,-5,-6,-7,-8,-9,-11,-13,-15,-15,-15,-15,-15,-15,-15,-15,-15,-15,-15,-15,
+  2,3,2,1,0,-1,-1,-2,-2,-3,-3,-4,-4,-5,-5,-6,-6,-7,-7,-8,-8,-9,-9,-10,-10,-11,-11,-12,-12,-13,-14,-15, // flash
+  -15,-15,-15,-15,-15,-15,-15,-15,-15,-15,-15,-15,-15,-15,-15,-15,-15,-15,-15,-15,-15,-15,-15,-15,-15,-15,-15,-15,-15,-15,-15,-15
+] /* end of WAVES */
+const WAVE_NAMES = ['FIRE', 'CANDLE', 'PULSE', 'FIREFLY', 'FLASH']
+function waveMark(wave, clock, mark) { // light_wave() in the kit
+  const glow = mark >> 4; if (!glow) return mark
+  const m = mark & 15 | Math.max(0, Math.min(15, glow + WAVES[wave * 64 + (clock >> 2 & 63)])) << 4
+  return m == PLAIN ? 14 : m
+}
+/* [place in the table, wave, clock offset]. The colors of one lamp move together, and another lamp has a clock of its own */
+function moving(t = table()) {
+  const lamps = [], out = []
+  for (const [at, move] of moves) if (move && t[at] != PLAIN && t[at] >> 4) {
+    if (!lamps.includes(at >> 2)) lamps.push(at >> 2)
+    out.push([at, move - 1, lamps.indexOf(at >> 2) * 90 & 255])
+  }
+  return out
+}
+function moved(t) { const now = t.slice(); for (const [at, wave, offset] of moving(t)) now[at] = waveMark(wave, clock + offset & 255, t[at]); return now }
+const holdStill = () => still ?? reducedMotion.matches
 
 /* ---- which tile or sprite made a pixel */
 function scene() {
@@ -559,9 +654,9 @@ function draw() {
   // Reconstruct pixels only when a table, edit or selection changes the lighting.
   const withoutLight = () => pinnedView ? pinnedView.plain : gb.plain()
   const withLight = () => {
-    if (eveningOn()) return eveningPicture(shot.colors, shot.labels, table())
-    if (!hasExternal()) return pinnedView ? pinnedView.frame : gb.lit()
-    const t = table()
+    if (eveningOn()) return eveningPicture(shot.colors, shot.labels, moved(table()))
+    if (!hasExternal() && !moves.size) return pinnedView ? pinnedView.frame : gb.lit()
+    const t = moved(table())
     return (t[131] & 1) ? core.render(shot.colors, shot.labels, t) : withoutLight()
   }
   let rgba
@@ -624,6 +719,7 @@ function panel() {
     $('kind').querySelector(`[value=${kind}]`).checked = true
     $('glowrow').hidden = kind != 'glow'; $('blockrow').hidden = kind != 'block' && kind != 'glow'
     slider('glow', m >> 4 || 8); slider('block', m == PLAIN ? 0 : m & 15)
+    movesPanel(t)
     const n4 = others(kind).length
     $('tickrow').hidden = !n4 || kind == 'none'; $('tick').checked = together(kind)
     $('ticksay').textContent = kind == 'plain' ? `The other ${n4 > 1 ? n4 + ' colors' : 'color'} of this palette too` : `Its other ${n4 > 1 ? n4 + ' colors' : 'color'} too`
@@ -631,8 +727,24 @@ function panel() {
     $('kindnote').textContent = kind == 'glow' && strongest < 9 ? 'This color is almost black, so it hardly shines. Click the bright part of the lamp instead.' : NOTE[kind]
     splitPanel()
   }
-  grid(t); outline(); eveningPanel(); code(); whose()
+  grid(t); outline(); eveningPanel(); code(); whose(); nextStep(); foundPanel(t)
 }
+/* the glowing colors of the selected palette row: one lamp, as far as the marks can tell */
+const lampPlaces = t => [0, 1, 2, 3].map(c => place((selected & ~3) + c)).filter(at => t[at] != PLAIN && t[at] >> 4)
+function movesPanel(t) {
+  const here = lampPlaces(t), on = here.includes(place(selected)), move = on ? moves.get(place(selected)) || 0 : 0
+  $('movesrow').hidden = !on
+  $('moves').querySelector(`[value="${move}"]`).checked = true
+  $('movesnote').hidden = !move; $('motion').hidden = !move || !frozen
+  $('motion').textContent = holdStill() ? 'Show it moving' : 'Hold it still'
+  if (move) $('movesnote').textContent = 'Needs a line in your game for every picture. It is in the steps and in the download.' + (move == 5 ? ' This one repeats here every 4 seconds.' : '')
+}
+$('moves').onchange = e => {
+  remember(); quiet()
+  for (const at of lampPlaces(table())) +e.target.value ? moves.set(at, +e.target.value) : moves.delete(at)
+  refresh()
+}
+$('motion').onclick = () => { still = !holdStill(); refresh() }
 /* the other colors of the thing you clicked that had the same mark as this one when you clicked, so they can change with it */
 function others(kind) {
   if (!clicked) return []
@@ -843,13 +955,26 @@ function steps() {
   const row = pal + (sprite ? 8 : 0)
   const off = lit.map(o => c ? `light_mark(${name(o)}, 0);` : `    ld   b, ${name(o)}\n    ld   c, 0\n    call LightMark`)
   const on = lit.map(o => c ? `light_mark(${name(o)}, ${n}.${second ? 'second' : 'first'}[${row}][${o}]);` : `    ld   b, ${name(o)}\n    ld   a, [${n} + ${second ? '' : '64 + '}${row}*4 + ${o}]\n    ld   c, a\n    call LightMark`)
+  const go = moving(t), move = go.length ? movingLines(go) : null
+  const files = [c ? 'light.c' : 'light.asm', ...move ? [c ? 'effects.c' : 'effects.asm'] : [], ...eveningOn() ? [c ? eveningStyle() == 'sky' ? 'evening_sky.c' : 'evening.c' : 'evening.asm'] : []]
+  const objects = files.map(f => f.replace('.asm', '.o')).join(' ')
   return [
-    ...lit.length ? [[`To switch ${second || sprite ? 'this lamp' : 'this color'} while your game runs`, [`${k} off`, ...off, '', `${k} on again, as bright as in the table`, ...on].join('\n'), true]] : [],
-    ['At the top of your file', c ? `#include "light.h"\n#include "${n}.h"` : `INCLUDE "light.inc"\nINCLUDE "${n}.inc"`],
+    ...lit.length ? [[`To switch ${second || sprite ? 'this lamp' : 'this color'} while your game runs`, [`${k} off`, ...off, '', `${k} on again, as bright as in the table`, ...on, ...move && go.some(([at]) => at >> 2 == place(selected) >> 2) ? ['', `${k} leave out its ${c ? 'light_wave' : 'LightWave'} lines while it is off`] : []].join('\n'), true]] : [],
+    ['At the top of your file', c ? `#include "light.h"${move ? '\n#include "effects.h"' : ''}\n#include "${n}.h"${move ? '\n\nstatic uint8_t light_clock; // one more every picture' : ''}` : `INCLUDE "light.inc"${move ? '\nINCLUDE "effects.inc"' : ''}\nINCLUDE "${n}.inc"${move ? '\n\nPUSHS\nSECTION "Light clock", WRAM0\nwLightClock: ds 1 ; one more every picture\nPOPS' : ''}`],
     sceneInstructions(),
+    ...move ? [['Once per picture, to make the lights move', move]] : [],
     ...eveningSteps(),
-    ['Where you build it, with your own names', c ? 'lcc -Wm-yC -o game.gbc main.c light.c' : 'rgbasm -o main.o main.asm\nrgbasm -o light.o light.asm\nrgblink -o game.gbc main.o light.o\nrgbfix -v -C -p 0xFF game.gbc'],
+    ['Where you build it, with your own names', c ? `lcc -Wm-yC -o game.gbc main.c ${files.join(' ')}` : `rgbasm -o main.o main.asm\n${files.map(f => `rgbasm -o ${f.replace('.asm', '.o')} ${f}\n`).join('')}rgblink -o game.gbc main.o ${objects}\nrgbfix -v -C -p 0xFF game.gbc`],
   ]
+}
+function movingLines(go) {
+  const n = label(), c = kit() == 'gbdk', out = c ? ['// right after vsync()', 'light_clock++;'] : ['    ; first thing in VBlank', '    ld   hl, wLightClock', '    inc  [hl]']
+  for (const [at, wave, offset] of go) {
+    const second = at < 64, row = at >> 2 & 15, o = at & 3, sprite = row > 7, w = 'LIGHT_' + WAVE_NAMES[wave]
+    if (c) out.push(`light_mark(LIGHT_${sprite ? 'SPRITE' : 'BKG'}(${row & 7}, ${o})${second ? ' + LIGHT_SECOND_MARKS' : ''},`, `    light_wave(${w}, light_clock${offset ? ' + ' + offset : ''}, ${n}.${second ? 'second' : 'first'}[${row}][${o}]));`)
+    else out.push('', `    ld   a, [${n} + ${second ? '' : '64 + '}${row}*4 + ${o}] ; its usual brightness`, '    ld   c, a', `    ld   b, ${w}`, '    ld   a, [wLightClock]', ...offset ? [`    add  ${offset}`] : [], '    call LightWave', `    ld   b, LIGHT_${sprite ? 'OBJ' : 'BG'}${second ? ' + LIGHT_SECOND_MARKS' : ''} + ${row & 7}*4 + ${o}`, '    call LightMark')
+  }
+  return out.join('\n')
 }
 let boxes = ''
 function code() {
@@ -917,7 +1042,7 @@ function bundleNote() {
   $('gameLightChoice').hidden = !has
   if (!has) $('gameLight').checked = false
   const note = includeTable()
-    ? 'This bundle includes a fixed light table. It overrides in-game changes such as switching a lamp off.'
+    ? 'This bundle includes a fixed light table. It overrides in-game changes such as switching a lamp off.' + (moving().length ? ' Lights that move stand still in it.' : '')
     : has ? 'Game only. This download leaves out your lighting edits.'
     : 'Game only. Your game keeps its lighting controls. Change a mood or import a table to include fixed lighting.'
   if ($('bundleNote').textContent !== note) $('bundleNote').textContent = note
@@ -938,13 +1063,14 @@ function whose() {
   if (splits.size && !globalThis.crypto?.subtle) $('splitNote').textContent = 'This browser can save instructions but cannot restore “Only this” marks. Apply the lines in step 2 and rebuild your game.'
   if (!color) { $('whose').textContent = ''; return }
   if (imported) say.push('Using your imported light table.' + (saved()[131] & 1 ? '' : ' Its light is off. Editing a mark or mood turns it on.'))
-  else if (!has) say.push(edits.size || splits.size ? 'Your edits add live lighting over the game’s own colors.' : 'Showing the game as it runs. Choose a mood or mark a light to preview a new lighting effect.')
+  else if (!has) say.push(edits.size || splits.size ? 'Your edits add live lighting over the game’s own colors.' : 'This game has no light yet. Choose Light it for me, or click a lamp.')
   else if (!(own[131] & 1)) say.push(`This game has the light switched off here, or it never calls ${set}.`)
   else say.push('This game brings its own light table.')
   if (!imported && !has && shot && shot.second.size) say.push(`Some tiles already ask for the second set, so a call to ${set} may be missing.`)
-  if (!imported && base && own.some((v, i) => v != base[i])) say.push('It has changed the light since, by switching a lamp or fading, say. Saving keeps the table as it was handed over, with your changes.')
+  if (!imported && base && own.some((v, i) => v != base[i] && !busy(i))) say.push('It has changed the light since, by switching a lamp or fading, say. Saving keeps the table as it was handed over, with your changes.')
   if (!imported && frozen && base && base[131] & 2) for (let p = 0; p < 16; p++) if (base.subarray(p * 4, p * 4 + 4).some(m => m != PLAIN && m) && !shot.second.has(p * 4))
     say.push(`The table has marks for ${p < 8 ? 'tiles' : 'sprites'} split off from ${p < 8 ? 'background' : 'sprite'} palette ${p & 7}, but none are in this picture. If one should be, its lines from step 2 are missing in your game, or they run before the map is drawn.`)
+  if (!imported && [...changed.keys()].some(busy)) say.push('It moves some of its lights itself.')
   if (dirty) say.push('Your changes aren\u2019t saved yet.')
   $('whose').textContent = say.join(' ')
 }
@@ -958,10 +1084,130 @@ function nightText() {
     : `; Night colors for consoles without the light part, written by editor.html.\n; 64 colors: background palettes 0 to 7, then sprite palettes 0 to 7.\n${n}:\n${rows}\n`
 }
 
+/* ---- a first guess at what glows and what blocks light, from the picture on show. It only knows colors and shapes */
+function guessMarks(shot) {
+  const {labels, colors, s} = shot, all = W * H, info = new Map()
+  const bright = v => (.21 * (v & 31) + .72 * (v >> 5 & 31) + .07 * (v >> 10 & 31)) // 0 to 31
+  for (let i = 0; i < all; i++) {
+    const l = labels[i]; let o = info.get(l)
+    if (!o) info.set(l, o = {l, n: 0, v: colors[i], pieces: [], frame: 0})
+    o.n++; if (i % W == 0 || i % W == W - 1 || i < W) o.frame++
+  }
+  // pieces of one color that touch
+  const seen = new Uint8Array(all)
+  for (let i = 0; i < all; i++) if (!seen[i]) {
+    const l = labels[i], todo = [i], dots = []; seen[i] = 1
+    let x0 = W, x1 = 0, y0 = H, y1 = 0
+    while (todo.length) {
+      const k = todo.pop(), x = k % W, y = k / W | 0; dots.push(k)
+      x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y)
+      for (const [a, b] of [[x - 1, y], [x + 1, y], [x, y - 1], [x, y + 1]]) if (a >= 0 && b >= 0 && a < W && b < H && !seen[b * W + a] && labels[b * W + a] == l) { seen[b * W + a] = 1; todo.push(b * W + a) }
+    }
+    info.get(l).pieces.push({n: dots.length, x0, x1, y0, y1})
+  }
+  const marks = new Map([...info.keys()].map(l => [l, 0]))
+  // the ground is the color most of the picture has
+  const amount = new Map(); for (const o of info.values()) amount.set(o.v, (amount.get(o.v) || 0) + o.n)
+  const ground = [...amount].sort((a, b) => b[1] - a[1])[0][0], light = bright(ground)
+
+  // Text: the window layer, or a band at the top or bottom, with colors that stay inside it and two strong tones
+  const band = inside => {
+    const count = new Map(); let n = 0, own = 0
+    for (let i = 0; i < all; i++) if (inside(i % W, i / W | 0)) { n++; count.set(labels[i], (count.get(labels[i]) || 0) + 1) }
+    const mine = [...count].filter(([l, k]) => k > info.get(l).n * .97 && !(l & 32)); for (const [, k] of mine) own += k
+    if (!n || n > all * .45 || own < n * .85) return null
+    const tones = new Map(); for (const [l, k] of mine) tones.set(info.get(l).v, (tones.get(info.get(l).v) || 0) + k)
+    const [a, b] = [...tones].sort((p, q) => q[1] - p[1])
+    return b && a[1] + b[1] > n * .7 && b[1] > n * .04 && Math.abs(bright(a[0]) - bright(b[0])) > 11 ? mine.map(([l]) => l) : null
+  }
+  const bands = []
+  if (s.lcdc & 32 && s.wy < H && s.wx < 167) bands.push((x, y) => y >= s.wy && x >= s.wx - 7)
+  for (let h = 1; h < 6; h++) bands.push((x, y) => y >= H - h * 8, (x, y) => y < h * 8)
+  for (const b of bands) for (const l of band(b) || []) marks.set(l, PLAIN)
+
+  // Light: a small bright piece with a warm or strong color, clearly brighter than the ground
+  for (const o of info.values()) {
+    if (marks.get(o.l)) continue
+    const [r, g, b] = [o.v & 31, o.v >> 5 & 31, o.v >> 10 & 31], most = Math.max(r, g, b), strong = (most - Math.min(r, g, b)) / (most || 1), sprite = o.l & 32
+    const big = o.pieces.filter(p => p.n > 3), whole = big.reduce((n, p) => n + p.n, 0), biggest = Math.max(...o.pieces.map(p => p.n))
+    const skin = r >= g && g >= b && strong < .62 && r - g > 4 && !(r > 28 && g > 25)
+    const redOnly = r > 2 * g && g < 14
+    if (most < 25 || o.l % 4 == 0 && !sprite && o.n > 400) continue
+    if (skin || redOnly && !sprite) continue
+    if (strong < (sprite ? .4 : .28) || bright(o.v) < light + (sprite ? 7 : 9)) continue
+    if (biggest > (sprite ? 120 : 260) || o.n > (sprite ? 260 : 700) || big.length > (biggest < 80 ? 14 : 6)) continue
+    if (whole < o.n * .6) continue // specks, such as flowers in the grass
+    if (big.some(p => p.x1 - p.x0 > 40 || p.y1 - p.y0 > 40)) continue // a line or a frame
+    marks.set(o.l, sprite ? 7 << 4 : 9 << 4)
+  }
+
+  const inLines = l => { // dots in straight runs of 24 or more, along or down
+    const hit = new Set()
+    for (const [m, n, step, next] of [[H, W, 1, W], [W, H, W, 1]]) for (let j = 0; j < m; j++) for (let i = 0, run = 0; i <= n; i++) {
+      const k = j * next + i * step
+      if (i < n && labels[k] == l) { run++; continue }
+      if (run > 23) for (let q = 1; q <= run; q++) hit.add(k - q * step)
+      run = 0
+    }
+    return hit.size
+  }
+  // Walls and trees: background colors darker than the ground, in lumps. On dark ground: the lighter colors that keep to large shapes
+  const rows = new Map(); for (const o of info.values()) if (!(o.l & 32)) { const k = o.l & ~3; rows.set(k, [...rows.get(k) || [], o]) }
+  for (const list of rows.values()) {
+    const rest = list.filter(o => !marks.get(o.l) && o.v != ground), n = rest.reduce((n, o) => n + o.n, 0)
+    if (n < 100 || n > all * .5) continue
+    const blue = rest.filter(o => (o.v >> 10 & 31) > (o.v & 31) + 6 && (o.v >> 10 & 31) >= (o.v >> 5 & 31)).reduce((n, o) => n + o.n, 0)
+    if (blue > n * .4) continue // water, sky
+    const lumps = o => o.pieces.reduce((k, p) => k + (p.n > 15 ? p.n : 0), 0) > o.n * .5
+    if (light > 9) {
+      const dark = rest.filter(o => bright(o.v) < light * .72), k = dark.reduce((n, o) => n + o.n, 0)
+      // a long straight dark edge belongs to a wall, whatever its lit side looks like
+      if (dark.some(o => o.n > 90 && inLines(o.l) > o.n * .5)) { for (const o of rest) if (o.l & 3 || o.n > 200) marks.set(o.l, 10); continue }
+      if (k < n * .22 || k < 60 || rest.filter(lumps).reduce((n, o) => n + o.n, 0) < n * .4) continue
+      const high = rest.some(o => bright(o.v) >= light * .72 && o.n > n * .2) // a wall has a lit side, leaves mostly don't
+      for (const o of rest) if (bright(o.v) < light * 1.35) { const [r, g, b] = [o.v & 31, o.v >> 5 & 31, o.v >> 10 & 31]; marks.set(o.l, g > r && g > b || !high && g >= r ? 4 : 10) }
+    } else for (const o of rest) {
+      const [r, g, b] = [o.v & 31, o.v >> 5 & 31, o.v >> 10 & 31], most = Math.max(r, g, b)
+      if (lumps(o) && o.n > 200 && most < 24 && most - Math.min(r, g, b) < 12 && bright(o.v) > light + 2) marks.set(o.l, 10)
+    }
+  }
+  return marks
+}
+let guessed = null, foundWas = '' // the colors of the last guess, listed by what they do now
+function forgetGuess(before = null) { if (guessed && !before) $('guess').textContent = ''; guessed = before }
+function foundPanel(t) {
+  const kinds = [['Gives light', 'glow'], ['Blocks light', 'block'], ['Always plain', 'plain']], colors = gb.palettes()
+  const lists = guessed ? kinds.map(([what, kind]) => [what, guessed.filter(l => kindOf(t[place(l)]) == kind).sort((a, b) => a - b).map(l => [l, css(colors[l & 63])])]).filter(([, list]) => list.length) : []
+  $('found').hidden = !lists.length
+  const now = JSON.stringify(lists); if (now == foundWas) return; foundWas = now
+  $('found').replaceChildren(...lists.map(([what, list]) => {
+    const li = document.createElement('li'), name = document.createElement('span'), row = document.createElement('div'); name.textContent = what; row.className = 'row'
+    row.append(...list.map(([l, c]) => { const b = document.createElement('button'); b.style.background = c; b.setAttribute('aria-label', `${what}: ${nameOf(l)}`); b.onclick = e => choose(l, e.detail === 0); return b }))
+    li.append(name, row); return li
+  }))
+}
+$('auto').onclick = () => {
+  if (!gb || !shot) return
+  if (!color) { $('guess').textContent = 'This isn\u2019t marked as a Game Boy Color game, so the light can\u2019t work in it.'; return }
+  look()
+  const marks = guessMarks(shot), of = test => [...marks].filter(([, m]) => test(m)).map(([l]) => l)
+  const glow = of(m => m >> 4), block = of(m => m && m < 15), plain = of(m => m == PLAIN)
+  if (new Set(shot.colors).size < 4 && !glow.length) { $('guess').textContent = 'This looks like an empty or a text screen. Play on to a scene, then try again.'; return }
+  remember(); quiet(); eveningOff()
+  for (const [l, m] of marks) { edit(place(l), m); moves.delete(place(l)) }
+  // Without a lamp a dark night would only be dark.
+  ;(glow.length ? [16, 20, 40] : [70, 66, 92]).forEach((v, i) => edit(128 + i, v))
+  selected = clicked = null; guessed = [...marks.keys()].filter(l => marks.get(l))
+  refresh()
+  $('guess').textContent = (glow.length ? 'A first guess from the colors and shapes in this picture. ' : `I found nothing here that looks like a lamp. I dimmed the picture${guessed.length ? ' and marked what may block light' : ''}. Click what should glow. `)
+    + (guessed.length ? 'Click a color to change it. ' : '') + 'Undo takes it all back.'
+  $('stage').scrollIntoView({block: 'nearest'}) // on a phone the picture is further up
+}
+
 /* ---- saving and copying */
 function save(name, data) {
   const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([data])); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1e4)
-  $('saved').textContent = `Saved ${name} to your downloads. ${name.endsWith('.table') || name.endsWith('.lamplit') ? '' : 'Move it next to your source files.'}`
+  $('saved').textContent = `Saved ${name} to your downloads. ${/\.(table|lamplit|zip)$/.test(name) ? '' : 'Move it next to your source files.'}`
 }
 const copyTimers = new WeakMap()
 function legacyCopy(text) {
@@ -1025,6 +1271,12 @@ function closeCleanPrompt() {
   if (focused) $('rom').focus()
 }
 const kept = () => { cleanKey = editKey(); dirty = false; closeCleanPrompt(); whose() }
+/* the one blue button is the next thing to do: open a game, light it, take the light along */
+let ownGame = false
+function nextStep() {
+  const lit = !!(edits.size || splits.size || moves.size), now = lit ? dev ? 'project' : 'zip' : ownGame ? 'auto' : 'openGame'
+  for (const id of ['openGame', 'auto', 'zip', 'project']) $(id).classList.toggle('main', id == now)
+}
 /* Keep "Only this" placements in ordinary source comments. No game or runtime format changes. */
 const sourceHash = text => sha256Hex(new TextEncoder().encode(text))
 function placementText(reopenable = !!globalThis.crypto?.subtle, missing = checkPlaces(splits.values()).missing) {
@@ -1044,46 +1296,127 @@ function placementText(reopenable = !!globalThis.crypto?.subtle, missing = check
     if (!seen.has(at)) throw Error('Missing game value for a placement')
     out.push(['@mark', at, value, seen.get(at)].join(' '))
   }
+  for (const [at, move] of moves) if (move) out.push(['@move', at, move, 0].join(' '))
   for (const o of splits.values()) out.push(['@only', o.at ?? o.sprite, o.tile, o.attribute].join(' '))
   return notes()
 }
-async function saveSource() {
-  const name = label() + ext(), text = tableText()
-  if (!splits.size) { save(name, text); kept(); return }
-  const source = gb, decision = waiting, prefix = kit() === 'gbdk' ? '// ' : '; '
-  const {missing} = checkPlaces(splits.values()), notes = placementText(undefined, missing)
+/* The light table as a source file, with its placements when there are any. now() tells if it is still what you see */
+async function sourceFile() {
+  const text = tableText(), source = gb, key = editKey(), decision = waiting, n = label(), k = kit()
+  const now = () => gb === source && n === label() && k === kit() && key === editKey() && text === tableText() && (!splits.size || notes === placementText(undefined, missing)) && (!waiting || waiting === decision)
+  let notes = '', missing = []
+  if (!splits.size) return {name: n + ext(), text, now, same: true}
+  const prefix = k === 'gbdk' ? '// ' : '; '
+  missing = checkPlaces(splits.values()).missing; notes = placementText(undefined, missing)
   const body = text.replace('To change it, build your game and open it there again.', 'See the placement notes below.') + '\n' + notes
-  if (!globalThis.crypto?.subtle) {
-    save(name, body)
-    $('saved').textContent = 'Source and placement instructions only. This browser cannot save reopenable marks.'
-    return
-  }
+  if (!globalThis.crypto?.subtle) return {name: n + ext(), text: body, now, manual: true, same: true}
   const [game, content] = await Promise.all([sha256Hex(romBytes), sourceHash(body)])
-  if (gb !== source) return
-  save(name, body + prefix + '@end ' + game + ' ' + content + '\n')
-  if (name === label() + ext() && text === tableText() && splits.size && notes === placementText(undefined, missing) && (!waiting || waiting === decision)) {
+  return {name: n + ext(), text: body + prefix + '@end ' + game + ' ' + content + '\n', now, placed: true, same: gb === source}
+}
+async function saveSource() {
+  const f = await sourceFile()
+  if (!f.same) return
+  save(f.name, f.text)
+  if (f.manual) { $('saved').textContent = 'Source and placement instructions only. This browser cannot save reopenable marks.'; return }
+  if (!f.placed) { kept(); return }
+  if (f.now()) {
     kept()
-    $('saved').textContent = name + ' includes placement instructions. To edit again, open the same game, then this file. After you build your game with these lines, open the new game and then this file to check them.'
+    $('saved').textContent = f.name + ' includes placement instructions. To edit again, open the same game, then this file. After you build your game with these lines, open the new game and then this file to check them.'
   } else $('saved').textContent = 'Downloaded the earlier marks. Save again for the latest changes.'
 }
+/* ---- everything in one .zip, stored without packing */
+const KITFILES = (() => { try { return JSON.parse($('kitfiles').textContent) } catch { return {} } })()
+function crc32(bytes) {
+  let c = -1
+  for (const b of bytes) { c ^= b; for (let i = 0; i < 8; i++) c = c >>> 1 ^ (c & 1 ? 0xedb88320 : 0) }
+  return ~c >>> 0
+}
+function zip(files) { // [name, text] pairs. Names are plain letters
+  const parts = [], central = [], now = new Date()
+  const time = now.getHours() << 11 | now.getMinutes() << 5 | now.getSeconds() >> 1, day = Math.max(0, now.getFullYear() - 1980) << 9 | now.getMonth() + 1 << 5 | now.getDate()
+  let at = 0
+  for (const [name, text] of files) {
+    const n = new TextEncoder().encode(name), data = new TextEncoder().encode(text)
+    const common = [[2, 20], [2, 0], [2, 0], [2, time], [2, day], [4, crc32(data)], [4, data.length], [4, data.length], [2, n.length], [2, 0]]
+    const pack = fields => { const out = []; for (const [size, v] of fields) for (let i = 0; i < size; i++) out.push(v / 2 ** (8 * i) & 255); return Uint8Array.from(out) }
+    const head = pack([[4, 0x04034b50], ...common])
+    parts.push(head, n, data)
+    central.push(pack([[4, 0x02014b50], [2, 20], ...common, [2, 0], [2, 0], [2, 0], [4, 0], [4, at]]), n)
+    at += head.length + n.length + data.length
+    parts.pack = pack
+  }
+  const size = central.reduce((sum, p) => sum + p.length, 0)
+  return new Blob([...parts, ...central, parts.pack([[4, 0x06054b50], [2, 0], [2, 0], [2, files.length], [2, files.length], [4, size], [4, at], [2, 0]])], {type: 'application/zip'})
+}
+function kitFiles() { // [[name, text]] of the kit code this light needs
+  const c = kit() == 'gbdk', from = c ? 'gbdk/' : 'rgbds/', sky = eveningStyle() == 'sky'
+  const names = [...c ? ['light.c', 'light.h'] : ['light.asm', 'light.inc'], ...moving(saved()).length ? c ? ['effects.c', 'effects.h'] : ['effects.asm', 'effects.inc'] : [],
+    ...eveningOn() ? c ? [sky ? 'evening_sky.c' : 'evening.c', 'evening.h'] : ['evening.asm'] : []]
+  return names.map(n => [n, KITFILES[from + n]])
+}
+function startHere(files) {
+  const c = kit() == 'gbdk', own = files.map(([n]) => n)
+  const all = steps().filter(s => !s[2]).map(([where, lines], i) => `${i + 2}. ${where}\n\n${lines.split('\n').map(l => '    ' + l).join('\n').replace(/[ ]+$/gm, '')}`)
+  return `Light for your game, made with the Lamplit light editor
+=======================================================
+
+1. Copy these files next to your source files
+
+    ${own.join('\n    ')}
+
+${all.join('\n\n')}
+
+${all.length + 2}. Build your game and open the new .gbc in the editor
+
+    It then says that your game brings its own light table.
+
+Your game has to be marked as a Game Boy Color game${c ? ': that is -Wm-yC above.' : ': that is -C above.'}
+
+What to expect
+--------------
+The light needs a console or an emulator with the light part. On an ordinary Game Boy Color these calls
+do nothing and your game is meant to look as it always did. We have not tested that on Nintendo hardware.
+
+To change the light later, open your newest build in the editor, change it, and replace ${label() + ext()}.
+${moving(saved()).length ? 'Keep the lines from the steps above: the editor cannot read them back from your game.\n' : ''}The editor: https://locke-explorations.github.io/lamplit/kit/editor.html
+The guide:  https://github.com/locke-explorations/lamplit/blob/main/kit/README.md
+
+License: MIT, see LICENSE.txt. You may use all of this in games you sell.
+`
+}
+async function saveEverything() {
+  if (!gb) return
+  const code = kitFiles(), evening = eveningOn() ? [[label() + '_evening' + ext(), eveningText()]] : []
+  if (code.some(([, text]) => !text) || !KITFILES.LICENSE) { $('saved').textContent = 'This copy of the editor has no kit code inside. Save the light table alone, under Single files.'; return }
+  const about = startHere([[label() + ext()], ...evening, ...code]), n = label()
+  const f = await sourceFile()
+  if (!f.same) return
+  save(n + '.zip', zip([['START-HERE.txt', about], [f.name, f.text], ...evening, ...code, ['LICENSE.txt', KITFILES.LICENSE]].map(([name, text]) => [n + '/' + name, text])))
+  if (f.now()) { if (!f.manual) kept(); $('saved').textContent = `Saved ${n}.zip to your downloads. Unpack it and read START-HERE.txt.` + (f.placed ? ` To edit again, open the same game, then ${f.name}.` : '') }
+  else $('saved').textContent = 'Downloaded the earlier marks. Download again for the latest changes.'
+}
+$('zip').onclick = () => saveEverything().catch(() => { $('saved').textContent = 'Couldn\u2019t make the .zip. Your edits are still here.' })
 function decodePlacements(lines) {
   const isByte = n => Number.isInteger(n) && n >= 0 && n <= 255
   const first = lines.shift().match(/^@lamplit 1 ([A-Za-z_]\w*)$/)
   if (!first) throw Error()
-  const changes = new Map(), old = new Map(), only = new Map()
+  const changes = new Map(), old = new Map(), only = new Map(), moves = new Map()
   let data = null
   if (lines[0]?.startsWith('@base ')) {
     data = base64ToBytes(lines.shift().slice(6))
     if (!data || ![68, 132].includes(data.length) || data[data.length - 1] > 3) throw Error()
   }
   for (const line of lines) {
-    const m = line.match(/^@(mark|only) (\d+) (\d+) (\d+)$/)
+    const m = line.match(/^@(mark|move|only) (\d+) (\d+) (\d+)$/)
     if (!m) throw Error()
     const [at, a, b] = m.slice(2).map(Number)
     if (!isByte(a) || !isByte(b)) throw Error()
     if (m[1] === 'mark') {
       if (at > 130 || changes.has(at)) throw Error()
       changes.set(at, a); old.set(at, b)
+    } else if (m[1] === 'move') {
+      if (at > 127 || moves.has(at) || a < 1 || a > 5 || b) throw Error()
+      moves.set(at, a)
     } else {
       const tile = at >= 0x9800 && at < 0xa000, key = (tile ? 'tile ' : 'sprite ') + at
       if ((!tile && at >= 40) || only.has(key)) throw Error()
@@ -1091,7 +1424,7 @@ function decodePlacements(lines) {
     }
   }
   if (!only.size) throw Error()
-  return {name: first[1], changes, old, only, data}
+  return {name: first[1], changes, old, only, moves, data}
 }
 /* A source file from an earlier build: report what reached this one. Nothing in the editor changes. */
 function checkBuild(parsed) {
@@ -1138,7 +1471,7 @@ function applySource(request) {
   const {source: parsed} = request
   remember()
   past[past.length - 1].push({name: $('label').value, cleanKey, gameLight: $('gameLight').checked})
-  edits = parsed.changes; seen = parsed.old; splits = parsed.only; imported = parsed.data
+  edits = parsed.changes; seen = parsed.old; splits = parsed.only; moves = parsed.moves; imported = parsed.data
   selected = clicked = null
   $('label').value = parsed.name; saveName(); $('gameLight').checked = false
   freeze(true); kept()
@@ -1248,6 +1581,7 @@ function applyTableBytes(raw, {recordUndo = true, markDirty = true, name = ''} =
   selected = clicked = null
   edits = new Map()
   splits = new Map()
+  moves = new Map()
   seen.clear()
   if (!markDirty) { dirty = false; cleanKey = editKey(); past = []; updateUndo() }
   else dirty = editKey() !== cleanKey
@@ -1382,6 +1716,7 @@ $('undo').onclick = e => {
   if (p[6]) { cleanKey = p[6].cleanKey; $('label').value = p[6].name; $('gameLight').checked = p[6].gameLight; saveName() }
   const same = !replaced && frozen && clicked && p[3] && clicked.key == p[3].key
   ;[edits, splits, , , seen, imported] = p
+  moves = p.moves; forgetGuess(p.guessed)
   updateUndo(e.detail === 0)
   dirty = editKey() !== cleanKey
   closeCleanPrompt()
@@ -1458,10 +1793,12 @@ $('grid').addEventListener('focusin', e => {
 })
 $('grid').onclick = e => {
   const l = e.target.dataset.l
-  if (l == null) return
-  freeze(true); selected = +l; clicked = null; hush = 0; panel()
+  if (l != null) choose(+l, e.detail === 0)
+}
+function choose(l, keyboard) {
+  freeze(true); selected = l; clicked = null; hush = 0; panel()
   $('one').scrollIntoView({block: 'nearest'})
-  if (e.detail === 0) $('kind').querySelector(':checked')?.focus()
+  if (keyboard) $('kind').querySelector(':checked')?.focus()
 }
 
 /* ---- playing */
@@ -1629,11 +1966,17 @@ let skyDrawn = 0
 function run(now) {
   requestAnimationFrame(run)
   owed = Math.min(owed + (now - last) * .0597275, 4); last = now
-  if (!gb || frozen || document.hidden) return
+  if (!gb || document.hidden) return
+  if (frozen) { // only the lights move
+    if (!moves.size || holdStill() || owed < 1) return
+    const was = clock; clock += owed | 0; owed %= 1
+    if (was >> 2 != clock >> 2 && moving().length && (eveningStyle() != 'sky' || now - skyDrawn > 250)) { skyDrawn = now; draw() }
+    return
+  }
   let moved = false
   while (owed >= 1) {
     if (tap) gb.setKeys(mask() | tap)
-    gb.frame()
+    gb.frame(); clock++
     if (tap) { tap = 0; gb.setKeys(mask()) }
     follow(); owed--; moved = true
   }
@@ -1650,7 +1993,7 @@ function open(bytes, name, keep, importedTable = null, bundleInfo = null) {
   const sameGame = keep && romBytes?.length === bytes.length && bytes.every((v, i) => v === romBytes[i])
   if (gb) gb.free()
   if (!keep) seen.clear()
-  gb = core({light: true}); gb.load(bytes, 1); base = null; marksWere = ''; again = false; color = !!(bytes[0x143] & 0x80)
+  gb = core({light: true}); gb.load(bytes, 1); base = null; marksWere = ''; again = false; changed.clear(); clock = 0; keep || forgetGuess(); color = !!(bytes[0x143] & 0x80)
   romBytes = bytes.slice(); pinned = null; pinnedView = null; draggingSplit = null; shown = ''
   $('pin').disabled = false; $('back').disabled = true; $('savebundle').disabled = false
   rom = ''; for (let i = 0; i < bytes.length; i += 8192) rom += String.fromCharCode(...bytes.subarray(i, i + 8192))
@@ -1660,14 +2003,14 @@ function open(bytes, name, keep, importedTable = null, bundleInfo = null) {
   $('gameLight').checked = false
   if (keep) {
     // Undo compares against the incoming game, never the last save of the old one.
-    cleanKey = JSON.stringify([importedTable && [...importedTable], [], []])
+    cleanKey = JSON.stringify([importedTable && [...importedTable], [], [], []])
     dirty = editKey() !== cleanKey
   } else {
     imported = null
-    edits = new Map(); splits = new Map(); past = []; dirty = false; cleanKey = editKey(); updateUndo()
+    edits = new Map(); splits = new Map(); moves = new Map(); past = []; dirty = false; cleanKey = editKey(); updateUndo()
     if (bundleInfo) { $('label').value = bundleInfo.name; code(); saveName() }
   }
-  for (let i = 0; i < 260; i++) { gb.frame(); follow() } // past the start-up logo
+  for (let i = 0; i < 260; i++) { gb.frame(); clock++; follow() } // past the start-up logo
   if (keep && !sameGame) {
     // Keeping marks on a different build is a new edit at its opening moment.
     // Save and Undo must use that game's observations as well.
@@ -1697,7 +2040,7 @@ async function openFile(f) {
   if (f.size < 0x8000 || f.size > 0x800000) { $('say').textContent = notRom(f.name); return }
   let bytes
   try { bytes = new Uint8Array(await f.arrayBuffer()) } catch { if (id === readId) $('say').textContent = `Couldn’t read ${f.name}.`; return }
-  if (id === readId) open(bytes, f.name)
+  if (id === readId) { ownGame = true; dev || setAddress(''); open(bytes, f.name) }
 }
 function acceptFile(keep) {
   if (!waiting) return
@@ -1710,16 +2053,99 @@ $('dropmarks').onclick = () => acceptFile(false)
 $('stay').onclick = () => { waiting = null; $('unsaved').hidden = true }
 addEventListener('beforeunload', e => { if (dirty) e.preventDefault() })
 $('rom').onchange = async e => { const input = e.target, f = input.files[0]; try { await openFile(f) } finally { input.value = '' } }
-$('sample').onclick = e => { open(Uint8Array.from(atob(GARDEN), c => c.charCodeAt(0)), 'The garden'); if (e?.detail > 0) $('sample').blur() }
+const openGarden = () => open(Uint8Array.from(atob(GARDEN), c => c.charCodeAt(0)), 'The garden')
+const EXAMPLES = ['campfire', 'fireflies', 'fireworks', 'lanterns', 'sunset']
+const setAddress = hash => { try { history.replaceState(null, '', location.pathname + location.search + hash) } catch {} }
+/* scenes/<id>/<id>.gbc beside this page */
+async function openScene(id) {
+  const read = beginRead(), name = id.replaceAll('-', ' ')
+  let bytes
+  try {
+    const answer = await fetch(new URL(`scenes/${id}/${id}.gbc`, location.href.split(/[?#]/)[0]), {credentials: 'same-origin', redirect: 'error'})
+    if (!answer.ok) throw Error()
+    bytes = new Uint8Array(await answer.arrayBuffer())
+  } catch {
+    if (read === readId) $('say').textContent = location.protocol == 'file:' ? `A page opened from your disk can\u2019t fetch other files. Choose Open your game and pick scenes/${id}/${id}.gbc, beside this page.`
+      : `Couldn\u2019t open the example \u201c${name}\u201d. It may not be here yet.`
+    return
+  }
+  if (read !== readId) return
+  ownGame = false; setAddress('#scene=' + id)
+  open(bytes, name[0].toUpperCase() + name.slice(1))
+}
+const showExamples = on => { $('examples').hidden = !on; $('sample').setAttribute('aria-expanded', String(on)) }
+$('sample').onclick = () => showExamples($('examples').hidden)
+$('examples').onclick = e => {
+  const id = e.target.dataset.scene
+  if (!core || !id) return
+  showExamples(false)
+  if (e.detail === 0) $('sample').focus() // the button you pressed is gone
+  if (id == 'garden') { ownGame = false; setAddress(''); openGarden() } else if (EXAMPLES.includes(id)) openScene(id)
+}
+/* editor.html#scene=campfire */
+function fromAddress() {
+  const id = location.hash.match(/^#scene=([a-z0-9-]{1,40})$/)?.[1]
+  if (id == 'garden') openGarden(); else if (id) openScene(id); else if (/^#(.*&)?dev(&|$)/.test(location.hash)) startDev()
+}
+addEventListener('hashchange', () => { if (core) fromAddress() })
+
+/* ---- lamplit.js dev: your newest build opens by itself, and the light goes straight into your project */
+async function startDev() {
+  if (dev || !['127.0.0.1', 'localhost'].includes(location.hostname)) return
+  try {
+    const answer = await fetch('dev/info', {credentials: 'same-origin'}), info = answer.ok && await answer.json()
+    if (!info || typeof info.token != 'string' || typeof info.name != 'string') return
+    dev = info
+  } catch { return }
+  const own = $('kit').querySelector(`[value=${dev.kit == 'rgbds' ? 'rgbds' : 'gbdk'}]`); own.checked = true
+  if (typeof dev.light == 'string' && /^[A-Za-z_]\w*$/.test(dev.light)) $('label').value = dev.light
+  saveName(); eveningPanel()
+  $('project').hidden = false
+  // Listen first: a build may finish while the game is being read.
+  const events = new EventSource('dev/events')
+  let lost = false
+  const problem = text => { $('build').hidden = !text; $('buildtext').textContent = text }
+  events.addEventListener('changed', () => { problem(''); devGame(false) })
+  events.addEventListener('build-failed', e => { let text = ''; try { text = JSON.parse(e.data).text } catch {} problem(text || 'The build stopped.') })
+  events.onerror = () => { lost = true; $('guess').textContent = 'Lost touch with lamplit.js dev. Start it again to get new builds.' }
+  events.onopen = () => { if (lost) { lost = false; $('guess').textContent = ''; devGame(false) } }
+  await devGame(true)
+}
+async function devGame(first) {
+  const read = beginRead()
+  let bytes
+  try { const answer = await fetch('dev/game.gbc', {cache: 'no-store', credentials: 'same-origin'}); if (!answer.ok) throw Error(); bytes = new Uint8Array(await answer.arrayBuffer()) }
+  catch { if (read === readId) $('say').textContent = 'No finished build yet. Build your game and it opens here.'; return }
+  if (read !== readId) return
+  ownGame = true
+  const name = dev.game || dev.name, was = romBytes
+  if (!first && was && was.length == bytes.length && bytes.every((v, i) => v === was[i])) return
+  open(bytes, name, first ? null : true)
+  if (first || romBytes === was) return
+  // Marks that are in the new build now are saved.
+  const own = base || gb.getTable()
+  if (!splits.size && [...edits].every(([at, v]) => own[at] == v)) { cleanKey = editKey(); dirty = false; whose() }
+  $('say').textContent = 'Opened your new build.' + (frozen ? ' Choose Play on to start.' : '')
+}
+$('project').onclick = async () => {
+  if (!dev || !gb) return
+  try {
+    const f = await sourceFile(); if (!f.same) return
+    const answer = await fetch('dev/table', {method: 'POST', credentials: 'same-origin', headers: {'X-Lamplit-Token': dev.token, 'Content-Type': 'text/plain; charset=utf-8'}, body: f.text})
+    if (!answer.ok) { const text = await answer.text(); let say = text; try { say = JSON.parse(text).error || text } catch {} throw Error(say.slice(0, 200)) }
+    if (f.now()) kept()
+    $('saved').textContent = 'Saved into your project. Build your game and the new version opens here.' + (moves.size || splits.size || eveningOn() ? ' The lines below still have to go into your code.' : '')
+  } catch (e) { $('saved').textContent = 'Couldn\u2019t save into your project. ' + (e.message || '') }
+}
 addEventListener('dragover', e => { e.preventDefault(); document.body.classList.add('drop') })
 addEventListener('dragleave', e => { if (!e.relatedTarget) document.body.classList.remove('drop') })
 addEventListener('drop', async e => { e.preventDefault(); document.body.classList.remove('drop'); await openFile(e.dataTransfer?.files?.[0]) })
 
 try { if (localStorage.lightKit) $('kit').querySelector(`[value=${localStorage.lightKit}]`).checked = true } catch {}
 saveName()
-createLightCore().then(c => { core = c; $('sample').onclick(); requestAnimationFrame(t => { last = t; run(t) }) })
+createLightCore().then(c => { core = c; openGarden(); fromAddress(); requestAnimationFrame(t => { last = t; run(t) }) })
   .catch(() => $('say').textContent = 'This browser is too old for the picture part. Chrome 91, Firefox 89 and Safari 16.4 or newer work.')
-window.desk = {state: () => ({edits, splits, selected, table: table(), gbTable: gb ? gb.getTable() : null, text: tableText(), how: steps().map(s => s.join('\n')).join('\n\n'), dirty, night: nightText(), evening: eveningOn() ? eveningText() : '', pinned: !!pinned, splitX, view: viewMode(), romSize: romBytes ? romBytes.length : 0}), step: n => { for (let i = 0; i < n; i++) { gb.frame(); follow() } if (n > 0) pinnedView = null; look(); draw() }, keys: k => gb.setKeys(k)}
+window.desk = {state: () => ({edits, splits, moves: [...moves], clock, shownTable: moved(table()), selected, table: table(), gbTable: gb ? gb.getTable() : null, text: tableText(), how: steps().map(s => s.join('\n')).join('\n\n'), dirty, night: nightText(), evening: eveningOn() ? eveningText() : '', pinned: !!pinned, splitX, view: viewMode(), romSize: romBytes ? romBytes.length : 0}), step: n => { for (let i = 0; i < n; i++) { gb.frame(); clock++; follow() } if (n > 0) pinnedView = null; look(); draw() }, keys: k => gb.setKeys(k)}
 }
 </script>
 </body></html>
