@@ -20,8 +20,8 @@ const apart = (a, b) => { let n = 0; for (let i = 0; i < a.length; i += 4) n += 
   await new Promise(r => server.listen(0, '127.0.0.1', r));
   const url = `http://127.0.0.1:${server.address().port}/index.html`, browser = await chromium.launch({ args: ['--no-sandbox'] });
   const faults = [];
-  const open = async options => {
-    const page = await (await browser.newContext(options)).newPage();
+  const open = async (options, before) => {
+    const page = await (await browser.newContext(options)).newPage(); if (before) await page.addInitScript(before);
     page.on('pageerror', e => faults.push(e.message)); page.on('requestfailed', q => faults.push('failed: ' + q.url()));
     page.on('response', a => { if (a.status() >= 400) faults.push(a.status() + ' ' + a.url()); });
     await page.goto(url);
@@ -44,6 +44,16 @@ const apart = (a, b) => { let n = 0; for (let i = 0; i < a.length; i += 4) n += 
     await page.click('#still'); await wait(100); const c = await picture(page, '#hero'); await wait(300);
     assert.equal(apart(c, await picture(page, '#hero')), 0, 'Pause does not pause');
     console.log('ok  the campfire moves, compares and pauses');
+
+    // a clock that is set back: the page goes on from there
+    const back = await open({ viewport: { width: 1280, height: 900 }, reducedMotion: 'no-preference' }, () => {
+      window.requestAnimationFrame = f => { window.next = f; return 1; }; window.drawn = 0;
+      const put = CanvasRenderingContext2D.prototype.putImageData;
+      CanvasRenderingContext2D.prototype.putImageData = function (...a) { window.drawn++; return put.apply(this, a); };
+    });
+    await back.waitForFunction(() => { if (window.next) next(performance.now()); return document.querySelector('#hero canvas'); }, null, { polling: 100 });
+    assert.deepEqual(await back.evaluate(() => [1e6, 1e6 + 17, 5, 22, 39].map(t => { const n = drawn; next(t); return drawn - n; })), [1, 1, 0, 1, 1], 'the clock was set back');
+    await back.context().close();
 
     const tiles = page.locator('.tiles button.screen'), count = await tiles.count();
     assert.equal(count, 6);

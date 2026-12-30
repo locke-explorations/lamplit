@@ -95,12 +95,12 @@ footer{padding:0 var(--side) 3rem;max-width:100rem;margin:auto}
       <button id="still" hidden>Play</button>
     </div>
   </div>
-  <p class="what soft">Two games on a cartridge have shown this light on one ModRetro Chromatic, with a chip file that isn’t public. <a href="https://github.com/locke-explorations/lamplit/tree/main/baked">Baked light</a> is another kind, made for ordinary Game Boy Color cartridges.</p>
+  <div class="what"><p><a href="kit/editor.html#scene=campfire">Change this fire</a> in the light editor.</p><p class="soft">Two games on a cartridge have shown this light on one ModRetro Chromatic, with a chip file that isn’t public. <a href="https://github.com/locke-explorations/lamplit/tree/main/baked">Baked light</a> is another kind, made for ordinary Game Boy Color cartridges.</p></div>
 </section>
 
 <section id="examples">
   <h2>Six small games, lit</h2>
-  <p>Choose one to play it here. Arrow keys walk, X is A and Z is B. Escape stops.</p>
+  <p>Choose one to play it here. Arrow keys walk, X is A and Z is B. Escape stops. Some scenes flash, and pressing A quickly can make the picture flash more than three times a second. Don’t do that if flashing light can harm you.</p>
   <p class="soft" id="say" role="status"></p>
   <ul class="tiles" id="tiles">
     <li><button class="screen" data-rom="kit/scenes/campfire/campfire.gbc" aria-pressed="false" aria-label="Campfire"><img src="kit/scenes/campfire/lit.png" width="160" height="144" alt="" loading="lazy"></button>
@@ -121,7 +121,7 @@ footer{padding:0 var(--side) 3rem;max-width:100rem;margin:auto}
 
 <section class="two">
   <div><h2>Put it in your own game</h2>
-    <p>It works with GBDK in C and with RGBDS in assembly. A light table takes 132 bytes, and still lights cost the game almost no processor time.</p>
+    <p>It works with GBDK in C and with RGBDS in assembly. The light is a table of 132 bytes, about 300 with its code, and still lights cost the game almost no processor time.</p>
     <p>The code that goes into your game has the MIT license, also for games you sell.</p></div>
   <ol class="rows">
     <li><div><h3>Drop in your game</h3><p>Open your <code>.gbc</code> file in <a href="kit/editor.html">the Light Editor</a> and choose <b>Light it for me</b>. That is a first guess. Click a lamp or a wall to change it. Your game stays on your computer.</p></div></li>
@@ -218,10 +218,10 @@ function run(t) {
   if (!now || now.place == hero && !(heroOn && heroSeen)) { last = 0; return }
   if (!last) last = t - STEP
   let n = Math.min(2, Math.floor((t - last) / STEP)) // more at once would make a slow device slower still
-  if (!n) return
+  if (n < 1) { if (t < last) last = t; return } // a clock that was set back starts again
   last += n * STEP; if (t - last > 2 * STEP) last = t // after a pause it goes on from here
   now.gb.setKeys(now.held)
-  while (n--) now.gb.frame()
+  while (n-- > 0) now.gb.frame()
   draw()
 }
 function halves() { // the words on the picture end where the line is
