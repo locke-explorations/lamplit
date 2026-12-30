@@ -47,7 +47,7 @@ Emulators that don't change colors in the middle of a picture, Goomba Color amon
 
 ### Has it run on a real Chromatic?
 
-**Yes, on one console so far, with games built into the chip.** On 24 December 2026, [`light-demo-4.fs`](chip/README.md#how-the-file-was-built) was loaded into a
+**Yes, on one console so far.** Three times with a game built into the chip, and once with [a game on a cartridge](#has-it-run-from-a-real-cartridge). On 24 December 2026, [`light-demo-4.fs`](chip/README.md#how-the-file-was-built) was loaded into a
 ModRetro Chromatic's temporary memory with no cartridge in. The game, the screen and the buttons worked, and the light glowed: moonlight across the
 sky, a tree trunk blocking it, fireflies lighting the path. That comes from the owner and from stills of a video they took.
 
@@ -59,6 +59,19 @@ sky, a tree trunk blocking it, fireflies lighting the path. That comes from the 
 
 [One film](media/on-a-real-chromatic.mp4) shows the light on the real console. Every other picture and film of it here comes from an emulator or a simulation.
 
+### Has it run from a real cartridge?
+
+**Yes, once, on the same console.** On 29 December 2026 the kit's example garden ran from a rewritable ModRetro cartridge with the live light on.
+The chip file was an experimental one, loaded into the console's temporary memory. It takes its game from the cartridge slot.
+
+- **What was seen:** in a photo, the pool of light around the lamp and the shadows are in the same places as in the simulated picture. In a video of 18 seconds, the lamp's light and shadows go out and come back,
+  the gardener's lantern and the firefly give their own small lights, and night and day change. Nobody measured anything. The photo and video aren't published here.
+- **The first try didn't glow.** The console dropped off USB for a second and went back to its normal chip, so the garden ran without the light. We haven't proven why. The second try worked.
+- **Afterwards** the console was back to normal, and the same cartridge still played without the light. The owner felt no warmth.
+- **The game** was `garden.gbc` as it was in [Lamplit 1.0](https://github.com/locke-explorations/lamplit/tree/v1.0/kit/example/rgbds). It is 32 KB, with no save and no bank switching.
+- **The chip file** was built with `--with-light-cart`. The changes it was made from are in [`chip/patch`](chip/patch), but nobody has built the file again from there. It isn't published, so please [don't load one you built](chip/README.md#please-dont).
+- **Not known yet:** a full-size game, saves, longer play, other cartridges, another console, and whether someone else can repeat it.
+
 | What we say | How it was checked | On a real Chromatic |
 |---|---|---|
 | Light spreads, mixes and is blocked | **Simulated and in an emulator** | **Yes, seen on one console** with the built-in game |
@@ -67,6 +80,6 @@ sky, a tree trunk blocking it, fireflies lighting the path. That comes from the 
 | Time to produce a light picture | **Simulated.** The slowest observed picture took 29.83 ms against a 33.49 ms budget. Memory delays were estimates. | Not measured |
 | The whole console design fits with the light added | **Laid out with free tools, without USB.** 76% of the lookup tables and all 56 memory blocks | **Yes,** this is the file that ran |
 | It runs fast enough in the chip | **Calculated by the layout tool.** Every timing limit met. The tightest is the Game Boy's own clock, 17.7 MHz where 16.8 is needed | It ran. Not tested for long |
-| A cartridge game can use it | **Simulated and in an emulator.** The kit's garden, read through [a simulated cartridge slot](chip/sim/slot/README.md), matched the reference in every lit picture that was compared. No real cartridge and no console took part | **Not tested.** Needs another build |
+| A cartridge game can use it | **Simulated and in an emulator.** The kit's garden, read through [a simulated cartridge slot](chip/sim/slot/README.md), matched the reference in every lit picture that was compared | **Yes, seen once on one console** with the same small garden, and [an experimental chip file](#has-it-run-from-a-real-cartridge). No full-size game yet |
 | [The script for Macs](chromatic/README.md) checks the file and requests a temporary load | A stand-in for the loader in [28 trials](chromatic/test/trials.sh). The version of 24 December also ran, on Linux, with the real loader (six versions) against a make-believe console, 248 broken loads. It sent only commands for the memory that forgets, and never said DONE by mistake. The version of 25 December did the same with one version of the loader | An earlier script loaded `light-demo-11.fs` from a Mac onto one Chromatic. The owner loaded `light-demo-12.fs` directly with openFPGALoader. The current script has no recorded console trial. |
 | An unchanged game can get a night | **Emulator.** [uCity](https://codeberg.org/SkyLyrac/ucity), not altered, with a table given from outside | Not tested |
