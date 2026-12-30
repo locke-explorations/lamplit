@@ -551,6 +551,26 @@ try {
     assert.match(chk.stdout, /No wrong picture\./);
   });
 
+  test('tries in threads give the same tiles and colors as one after the other', () => {
+    const res = runNode('-e', [`
+      const assert = require('assert'), same = require('util').isDeepStrictEqual, [Glow, Lake, Tries] = ['glow', 'lake', 'tries'].map(f => require(${JSON.stringify(BAKED_DIR)} + '/' + f + '.js'));
+      const wave = (n, k) => Float32Array.from({ length: n }, (_, i) => 0.5 + 0.5 * Math.sin(i * 0.013 * (k + 1)) * Math.cos(i / 480 + k));
+      const pics = [0, 1, 2].map(k => wave(Glow.N * 3, k)), options = { tries: 5, rounds: 9, touch: 3, seed: 7 }, baked = Glow.bake(pics, options);
+      const water = [0, 1, 2].map(k => wave(16 * 160 * 3, k + 3).map(v => v * 255)), size = { from: 64, lines: 16, tries: 4, rounds: 6 }, lake = Lake.bake(water, baked.colors, size);
+      (async () => {
+        for (const [Maker, start, whole] of [[Glow, Glow.begin(pics, options), baked], [Lake, Lake.begin(water, baked.colors, size), lake]]) {
+          const alone = await Tries.all(start, undefined, 1), attempt = Maker.attempt; let heard = 0;
+          Maker.attempt = () => { throw new Error('not in a thread'); };
+          const shared = await Tries.all(start, n => { assert.strictEqual(n, ++heard); }, 3); Maker.attempt = attempt;
+          assert.strictEqual(heard, start.tries); assert.ok(same(shared, alone), start.by + ': the threads gave something else'); assert.ok(same(Maker.finish(start, shared), whole), start.by + ': other tiles or colors');
+          assert.strictEqual(new Set(alone.map(t => t.error)).size, start.tries); // so a try in the wrong place would show
+        }
+        console.log('same');
+      })();
+    `]);
+    assert.strictEqual(res.status, 0, res.stderr); assert.match(res.stdout, /^same$/m);
+  });
+
   test('end-to-end PNG list build with --time and --half', () => {
     const picDir = path.join(tmpRoot, 'e2e-pics');
     const outDir = path.join(tmpRoot, 'e2e-pics-out');

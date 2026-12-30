@@ -30,10 +30,14 @@ function mirror(pics, l, lamps, looks) {
   return pics.map((p, k) => { const o = Float32Array.from(p), m = Lake.glitter(own(Lake.mirror(Float32Array.from(p, v => v * 255), l.from, l.lines, l.keep), p), l.from, l.lines, lights(k), l.wind * 2, l.keep); for (let i = 0; i < m.length; i++) o[l.from * W * 3 + i] = m[i] / 255; return o; });
 }
 // after Glow.bake: paints the lake again, so that it looks right with every wave. pics: what mirror() gave
-function into(baked, pics, l, options) {
+// begin() gives what Lake.attempt needs, into() takes the tries. See begin() in glow.js
+function begin(baked, pics, l, options) {
   const taken = new Uint8Array(73 * 16); // the colors that the picture above and below the lake needs
   for (let n = 0; n < W * 144; n++) { const y = Math.floor(n / W); if (y >= l.from && y < l.from + l.lines) continue; const g = y >> 1, a = baked.tile[(y >> 3) * 20 + (n % W >> 3)]; taken[(a >> 2 === (g & 1) ? g + 1 : g) * 16 + (a & 3) * 4 + baked.dots[n]] = 1; }
-  const at = l.from * W, b = Lake.bake(pics.map(p => Float32Array.from(p.subarray(at * 3, (at + l.lines * W) * 3), v => v * 255)), baked.colors, Object.assign({ from: l.from, lines: l.lines, taken }, options)), rows = l.lines / 8;
+  const at = l.from * W; return Lake.begin(pics.map(p => Float32Array.from(p.subarray(at * 3, (at + l.lines * W) * 3), v => v * 255)), baked.colors, Object.assign({ from: l.from, lines: l.lines, taken }, options));
+}
+function into(baked, l, begun, tried) {
+  const at = l.from * W, b = Lake.finish(begun, tried), rows = l.lines / 8;
   for (let r = 0; r < l.lines; r++) for (let x = 0; x < W; x++) baked.dots[at + r * W + x] = b.dots[r * (W + 8) + x];
   for (let r = 0; r < rows; r++) for (let c = 0; c < 20; c++) baked.tile[(l.from / 8 + r) * 20 + c] = b.tile[r * 21 + c];
   baked.colors = b.looks; baked.lake = Object.assign({}, l, { rows, tile: b.tile, light: b.light, dark: b.dark, tiles: Lake.tiles(b), dots: b.dots, error: b.error }); return baked;
@@ -75,5 +79,5 @@ function finish(rom, baked, name, ground) {
 // for your own game: the program for this lake (NAME_water.asm) and what to add to NAME.inc
 const water = baked => Water.rgbds({ from: baked.lake.from, lines: baked.lake.lines, still: baked.lake.still, land: baked.lake.land });
 const include = (id, baked) => `; the lake: DEF GLOW_LAKE EQU ${baked.lake.from} before glow.asm, then INCLUDE lake.asm and ${id}_water.asm\nASSERT GLOW_LAKE == ${baked.lake.from}\nSECTION "${id} lake",ROMX\n${id}_Lake:: INCBIN "${id}.lake" ; for GlowLakeLoad\n; slivers where drops may fall: ${free(baked.lake).map((v, i) => v ? i : -1).filter(i => i >= 0).join(' ')}\n`;
-return { check, mirror, into, show, data, finish, water, include };
+return { check, mirror, begin, into, show, data, finish, water, include };
 });

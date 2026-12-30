@@ -66,7 +66,7 @@ class Fit {
     // the group before and the one after are shared with the picture. What it doesn't use there is free for the lake
     this.low = this.first - (taken ? 1 : 0); this.high = this.last + (taken ? 1 : 0);
     this.fixed = Uint8Array.from({ length: this.steps * 16 }, (_, c) => { const b = c >> 4; return b >= this.first && b <= this.last ? 0 : b >= this.low && b <= this.high ? taken[c] : 1; });
-    this.dots = new Uint8Array(G * XW); this.tile = new Uint8Array(G / 8 * COLS); this.pair = new Uint8Array(G * XW); this.mix = new Float32Array(G * XW); this.used = new Uint32Array(this.steps * 4); this.looks = []; this.BW = W + 2 * R; this.size = this.BW * (G + 2 * R) * 3;
+    this.dots = new Uint8Array(G * XW); this.tile = new Uint8Array(G / 8 * COLS); this.pair = new Uint8Array(G * XW); this.mix = new Float32Array(G * XW); this.used = new Uint32Array(this.steps * 4); this.looks = []; this.BW = W + 2 * R; this.size = this.BW * (G + 2 * R) * 3; this.mask = new Float32Array(this.size / 3 * S);
   }
   color(y, a) { return this.step[y * 2 + (a >> 2)] * 16 + (a & 3) * 4; }
   seed(b, s) { // four colors that lie far apart, the same four places for every look
@@ -126,16 +126,24 @@ class Fit {
     }
     return count;
   }
-  recolor(l) { // move every color to where it helps most
-    const G = this.lines, BW = this.BW, mask = new Float32Array(this.size / 3 * S); let count = 0; const list = new Map();
+  members() { // which dots show which color, under every shift
+    const G = this.lines, list = new Map();
     for (let r = 0; r < G; r++) for (let X = 0; X < XW; X++) { const x = column(r, X); if (x < 0) continue; for (let k = 0; k < S; k++) { const y = r - SHIFTS[k]; if (y < 0 || y >= G) continue; const c = this.color(y, this.tile[(r >> 3) * COLS + (X >> 3)]) + this.dots[r * XW + X]; if (this.fixed[c]) continue; if (!list.has(c)) list.set(c, []); list.get(c).push(k, r, x); } }
-    for (const [c, m] of [...list].sort((a, b) => a[0] - b[0])) {
-      let cc = 0; const ce = [0, 0, 0]; for (let i = 0; i < m.length; i += 3) mask[m[i] * this.size / 3 + (m[i + 1] + R) * BW + m[i + 2] + R] = l.v[m[i + 1] * W + m[i + 2]];
-      for (let i = 0; i < m.length; i += 3) { const k = m[i], r = m[i + 1], x = m[i + 2], u = this.weight[k * G + r - SHIFTS[k]], g = l.v[r * W + x], o = k * this.size / 3; let s = 0; for (let j = 0, z = 0; j < KW; j++) { let p = o + (r + j) * BW + x; for (let q = 0; q < KW; q++, z++, p++) s += mask[p] * KERNEL[z]; } cc += u * (g * s + EXACT * g * g); const f = (o + (r + R) * BW + x + R) * 3; for (let q = 0; q < 3; q++) ce[q] += u * g * (l.X[f + q] + EXACT * l.E[f + q]); }
-      for (let i = 0; i < m.length; i += 3) mask[m[i] * this.size / 3 + (m[i + 1] + R) * BW + m[i + 2] + R] = 0;
+    return [...list].sort((a, b) => a[0] - b[0]);
+  }
+  weigh(l, m) { // how strongly a color's own dots add up through the blur
+    const BW = this.BW, size = this.size / 3, mask = this.mask, at = i => m[i] * size + (m[i + 1] + R) * BW + m[i + 2] + R; let cc = 0; for (let i = 0; i < m.length; i += 3) mask[at(i)] = l.v[m[i + 1] * W + m[i + 2]];
+    for (let i = 0; i < m.length; i += 3) { const k = m[i], r = m[i + 1], x = m[i + 2], g = l.v[r * W + x]; let s = 0; for (let j = 0, z = 0; j < KW; j++) { let p = k * size + (r + j) * BW + x; for (let q = 0; q < KW; q++, z++, p++) s += mask[p] * KERNEL[z]; } cc += this.weight[k * this.lines + r - SHIFTS[k]] * (g * s + EXACT * g * g); }
+    for (let i = 0; i < m.length; i += 3) mask[at(i)] = 0; return cc;
+  }
+  recolor(l, list = this.members(), weights = []) { // move every color to where it helps most
+    const G = this.lines, BW = this.BW; let count = 0;
+    list.forEach(([c, m], n) => {
+      const cc = weights[n] = weights[n] || this.weigh(l, m), ce = [0, 0, 0];
+      for (let i = 0; i < m.length; i += 3) { const k = m[i], r = m[i + 1], x = m[i + 2], u = this.weight[k * G + r - SHIFTS[k]], g = l.v[r * W + x], f = k * this.size + ((r + R) * BW + x + R) * 3; for (let q = 0; q < 3; q++) ce[q] += u * g * (l.X[f + q] + EXACT * l.E[f + q]); }
       const d = [0, 0, 0]; let moved = false; for (let q = 0; q < 3; q++) { const st = EYE[q] / 31, v = Math.round(l.C[c * 3 + q] / st), z = clamp(Math.round((l.C[c * 3 + q] - ce[q] / cc) / st), 0, 31); d[q] = (z - v) * st; if (z !== v) moved = true; }
-      if (!moved) continue; count++; for (let q = 0; q < 3; q++) l.C[c * 3 + q] += d[q]; for (let i = 0; i < m.length; i += 3) { const v = l.v[m[i + 1] * W + m[i + 2]]; this.add(l, m[i], m[i + 1], m[i + 2], d[0] * v, d[1] * v, d[2] * v); }
-    }
+      if (!moved) return; count++; for (let q = 0; q < 3; q++) l.C[c * 3 + q] += d[q]; for (let i = 0; i < m.length; i += 3) { const v = l.v[m[i + 1] * W + m[i + 2]]; this.add(l, m[i], m[i + 1], m[i + 2], d[0] * v, d[1] * v, d[2] * v); }
+    });
     return count;
   }
   error(l) { let s = 0, t = 0; const G = this.lines; for (let k = 0; k < S; k++) for (let r = 0; r < G; r++) { const y = r - SHIFTS[k]; if (y < 0 || y >= G) continue; const u = this.weight[k * G + y], o = (k * this.size / 3 + (r + R) * this.BW + R) * 3; for (let i = 0; i < W * 3; i++) s += u * l.E[o + i] * l.X[o + i]; t += u * W * 3; } return Math.max(0, s / t); }
@@ -157,20 +165,27 @@ class Fit {
 // looks: for every look the whole picture's 73 x 16 colors, as glow.js makes them (15 bits each). The lake's own are replaced.
 // options.taken: 1 for each of the 73 x 16 colors that the picture above and below the lake uses, see lake-rom.js
 // Gives { dots: lines x 168, tile: a palette for each of the rows x 21 tiles, light, dark: palette * 4 + color for each tile, looks, error }
-function bake(targets, looks, options) {
-  const o = Object.assign({ from: 80, lines: 32, tries: 3, rounds: 50, examples: 6 }, options), n = targets.length, m = Math.min(n, o.examples), pick = [...new Set(Array.from({ length: m }, (_, i) => m > 1 ? Math.round(i * (n - 1) / (m - 1)) : 0))]; let best = null, low = Infinity;
-  for (let s = 0; s < o.tries; s++) {
-    const f = new Fit(o.from, o.lines, s + 1, o.taken); f.looks = pick.map(i => new Look(f, targets[i], looks[i])); for (let b = f.low; b <= f.high; b++) for (let k = 0; k < 4; k++) f.seed(b, k);
-    for (let i = 0; i < o.rounds; i++) { f.assign(); const shake = i < o.rounds * 0.7 ? 0.03 : 0; f.looks.forEach((l, h) => f.solve(l, h === 0)); if (shake) for (let b = f.low * 4; b < f.high * 4 + 4; b++) if (!f.used[b] || f.rnd() < shake) f.seed(b >> 2, b & 3); }
-    f.looks.forEach(l => l.snap()); const e = f.assign(); if (e < low) { low = e; best = f; }
-  }
-  const f = best; f.looks.forEach(l => f.fields(l)); for (let i = 0; i < 10; i++) { let c = f.each(); for (const l of f.looks) c += f.recolor(l); if (c < 15) break; } f.looks.forEach(l => f.fields(l)); for (let i = 0; i < 20 && f.each() > 10; i++);
+function bake(targets, looks, options) { const b = begin(targets, looks, options); return finish(b, Array.from({ length: b.tries }, (_, t) => attempt(b.share, t))); }
+// the same in steps, so that the tries can run side by side, as in glow.js
+function begin(targets, looks, options) {
+  const o = Object.assign({ from: 80, lines: 32, tries: 3, rounds: 50, examples: 6 }, options), n = targets.length, m = Math.min(n, o.examples), pick = [...new Set(Array.from({ length: m }, (_, i) => m > 1 ? Math.round(i * (n - 1) / (m - 1)) : 0))];
+  return { by: 'Lake', tries: o.tries, share: { o, targets: pick.map(i => targets[i]), looks: pick.map(i => looks[i]) }, targets, looks };
+}
+const start = ({ o, targets, looks }, seed) => { const f = new Fit(o.from, o.lines, seed, o.taken); f.looks = targets.map((t, i) => new Look(f, t, looks[i])); return f; };
+function attempt(share, t) {
+  const f = start(share, t + 1), rounds = share.o.rounds; for (let b = f.low; b <= f.high; b++) for (let k = 0; k < 4; k++) f.seed(b, k);
+  for (let i = 0; i < rounds; i++) { f.assign(); const shake = i < rounds * 0.7 ? 0.03 : 0; f.looks.forEach((l, h) => f.solve(l, h === 0)); if (shake) for (let b = f.low * 4; b < f.high * 4 + 4; b++) if (!f.used[b] || f.rnd() < shake) f.seed(b >> 2, b & 3); }
+  f.looks.forEach(l => l.snap()); const error = f.assign(); return { error, tile: f.tile, dots: f.dots, colors: f.looks.map(l => l.C) };
+}
+function finish({ share, targets, looks }, tried) {
+  const n = targets.length, best = tried.reduce((a, b) => b.error < a.error ? b : a), f = start(share, 1); f.tile = best.tile; f.dots = best.dots; f.looks.forEach((l, i) => { l.C = best.colors[i]; });
+  f.looks.forEach(l => f.fields(l)); for (let i = 0; i < 10; i++) { let c = f.each(); for (const l of f.looks) c += f.recolor(l); if (c < 15) break; } f.looks.forEach(l => f.fields(l)); for (let i = 0; i < 20 && f.each() > 10; i++);
   // the dots are done, every look gets its own colors for them
-  for (let i = 0; i < f.dots.length; i++) { const d = f.dots[i]; f.pair[i] = d === 3 ? 2 : d ? d - 1 : 0; f.mix[i] = d ? 1 : 0; } f.all = []; const out = []; let error = 0;
-  for (let i = 0; i < n; i++) { const l = new Look(f, targets[i], looks[i]); f.solve(l); l.snap(); f.fields(l); for (let k = 0; k < 8 && f.recolor(l); k++); error += f.error(l) / n; f.all.push(l.C); out.push(l.colors()); }
+  for (let i = 0; i < f.dots.length; i++) { const d = f.dots[i]; f.pair[i] = d === 3 ? 2 : d ? d - 1 : 0; f.mix[i] = d ? 1 : 0; } f.all = []; const out = [], list = f.members(); let error = 0;
+  for (let i = 0; i < n; i++) { const l = new Look(f, targets[i], looks[i]), weights = []; f.solve(l); l.snap(); f.fields(l); for (let k = 0; k < 8 && f.recolor(l, list, weights); k++); error += f.error(l) / n; f.all.push(l.C); out.push(l.colors()); }
   return Object.assign({ dots: f.dots, tile: f.tile, looks: out, error: Math.sqrt(error) * 255 }, f.glints(targets));
 }
 // 16 bytes for each of the rows x 21 tiles
 function tiles(b) { const o = new Uint8Array(b.tile.length * 16); for (let t = 0; t < b.tile.length; t++) for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) { const d = b.dots[(Math.floor(t / COLS) * 8 + y) * XW + t % COLS * 8 + x]; o[t * 16 + y * 2] |= (d & 1) << 7 - x; o[t * 16 + y * 2 + 1] |= (d >> 1) << 7 - x; } return o; }
-return { mirror, glitter, bake, tiles };
+return { mirror, glitter, bake, begin, attempt, finish, tiles };
 });

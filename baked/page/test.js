@@ -149,6 +149,16 @@ const tests = {
     is(await p.isEnabled('#make') && /changed/.test(await say(p)), 'no way to try again or no explanation');
     return 'only the restored scene remains';
   },
+  async 'workers that share the tries make the cartridge of one worker'(p, is) {
+    await p.click('#example2'); await p.waitForFunction(() => maker.state.lake > 40);
+    await p.evaluate(() => {
+      const { Worker } = self; self.hired = 0; self.most = 3; Object.defineProperty(navigator, 'hardwareConcurrency', { value: 8, configurable: true });
+      self.Worker = function (url) { if (hired >= most) throw new Error('no more workers'); hired++; return new Worker(url); };
+    });
+    await make(p); const team = sha(await rom(p)), hired = await p.evaluate(() => self.hired); is(hired === 3, `${hired} workers instead of 3`);
+    await p.evaluate(() => { self.hired = 0; self.most = 1; });
+    await make(p); is(await p.evaluate(() => self.hired) === 1, 'the second cartridge had more than one worker'); is(sha(await rom(p)) === team, 'one worker makes another cartridge'); return team;
+  },
   async 'lanterns: cartridge, undo after it, .zip and back'(p, is) {
     await make(p); const a = sha(await rom(p)), was = await scene(p); fs.writeFileSync(path.join(out, 'lanterns.gbc'), await rom(p)); await p.click('#t-console'); await p.click('#t-play'); await p.click('[data-w=on]'); is(!await p.evaluate(() => maker.made), 'kept a cartridge that is out of date'); await p.click('#undo'); is(sha(await rom(p)) === a, 'Undo gives the cartridge back'); await p.click('#t-play');
     const file = await save(p, '#files');
