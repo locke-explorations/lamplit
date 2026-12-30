@@ -30,11 +30,15 @@ const apart = (a, b) => { let n = 0; for (let i = 0; i < a.length; i += 4) n += 
   try {
     const page = await open({ viewport: { width: 1280, height: 900 }, reducedMotion: 'no-preference' });
     await page.waitForSelector('#hero canvas');
-    const a = await picture(page, '#hero'); await wait(500); const b = await picture(page, '#hero');
+    const a = await picture(page, '#hero'); assert(new Set(new Uint32Array(new Uint8Array(a).buffer)).size > 20, 'the page opens with an empty screen'); await wait(500); const b = await picture(page, '#hero');
     assert(apart(a, b) > 500, 'the campfire stands still');
     await page.locator('#cut').fill('160'); await wait(100); const plain = await picture(page, '#hero');
     await page.locator('#cut').fill('0'); await wait(100); const lit = await picture(page, '#hero');
     assert(apart(plain, lit) > 15000, 'the line changes nothing');
+    const words = () => page.$$eval('.half', l => l.map(e => Math.round(e.getBoundingClientRect().width / document.getElementById('hero').getBoundingClientRect().width * 100)).join());
+    assert.equal(await words(), '0,100'); assert.equal(await page.getAttribute('#cut', 'aria-valuetext'), '100% of the picture is lit');
+    await page.focus('#cut'); await page.keyboard.press('End'); assert.equal(await words(), '100,0'); assert.equal(await page.getAttribute('#cut', 'aria-valuetext'), '0% of the picture is lit');
+    await page.keyboard.press('Home');
     await page.click('#still'); await wait(100); const c = await picture(page, '#hero'); await wait(300);
     assert.equal(apart(c, await picture(page, '#hero')), 0, 'Pause does not pause');
     console.log('ok  the campfire moves, compares and pauses');
@@ -45,11 +49,13 @@ const apart = (a, b) => { let n = 0; for (let i = 0; i < a.length; i += 4) n += 
       await tiles.nth(i).click(); await page.waitForSelector(`.tiles li:nth-child(${i + 1}) canvas`);
       assert.equal(await page.locator('canvas').count(), 1, 'more than one console runs');
     }
+    assert.equal(await page.locator('.half:visible').count(), 0, 'the words stay on a picture that is all lit');
     await tiles.nth(5).focus(); await wait(300); const day = await picture(page, '.tiles');
     await page.keyboard.press('z', { delay: 120 }); await wait(900);
     assert(apart(day, await picture(page, '.tiles')) > 8000, 'the B button does not reach the garden');
     await page.keyboard.press('Escape'); await wait(100);
     assert.equal(await page.locator('canvas').count(), 0, 'Escape does not stop the game');
+    await page.locator('#cut').fill('80'); await page.waitForSelector('#hero canvas'); assert.equal(await page.locator('.half:visible').count(), 2, 'the line does not bring the campfire back');
     console.log('ok  all six examples play, with the keyboard');
 
     for (const href of await page.$$eval('a[href]', l => l.map(e => e.getAttribute('href')))) {

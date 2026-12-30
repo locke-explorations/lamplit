@@ -32,7 +32,8 @@ header a:hover{color:var(--blue);text-decoration:underline}
 header b{margin-right:auto;font-weight:500}
 main{max-width:100rem;margin:auto}
 section{padding:0 var(--side);margin:0 0 clamp(5rem,11vw,9rem)}
-#top{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:var(--gap);align-items:center;padding-top:1rem}
+#top{display:grid;grid-template:"say show" auto "say what" auto/minmax(0,5fr) minmax(0,6fr);gap:0 var(--gap);align-items:center;padding-top:1rem}
+#top>.say{grid-area:say}#top>.show{grid-area:show}#top>.what{grid-area:what}
 .go{display:flex;flex-wrap:wrap;gap:.75rem;margin-top:2rem}
 .button,button{font:inherit;font-weight:500;min-height:3rem;padding:.6rem 1.35rem;border:1px solid var(--line);border-radius:var(--round);background:var(--paper);color:var(--ink);cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;justify-content:center}
 .button:hover,button:hover{border-color:var(--ink);color:var(--ink)}
@@ -42,9 +43,12 @@ section{padding:0 var(--side);margin:0 0 clamp(5rem,11vw,9rem)}
 .screen:is(img,canvas),.screen :is(img,canvas){image-rendering:pixelated}
 .screen :is(img,canvas){position:absolute;inset:0;width:100%;height:100%;display:block}
 #top .screen{max-width:calc((100vh - 13rem)*160/144);min-width:min(100%,20rem);margin-left:auto}
-#top .under{max-width:calc((100vh - 13rem)*160/144);min-width:min(100%,20rem);margin:.75rem 0 0 auto}
-.compare{display:grid;grid-template-columns:auto 1fr auto;gap:.75rem;align-items:center;font-size:var(--small);color:var(--gray)}
-.compare input{accent-color:var(--blue);width:100%;height:2.75rem;margin:0}
+#top :is(.under,.what){width:100%;max-width:calc((100vh - 13rem)*160/144);min-width:min(100%,20rem);margin:.75rem 0 0 auto}
+.under{display:flex;gap:1rem;align-items:center;min-height:3rem}
+#cut{flex:1;accent-color:var(--blue);height:2.75rem;margin:0}#still{flex:none;min-width:6.25rem}
+.half{position:absolute;top:0;height:2.1rem;overflow:clip;z-index:1;pointer-events:none}
+.half span{position:absolute;top:0;white-space:nowrap;background:var(--paper);color:var(--ink);font-size:var(--small);font-weight:500;line-height:1.4;padding:.35rem .8rem}
+#without{left:0}#without span{left:0}#with{right:0}#with span{right:0}
 .tiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:3rem clamp(1.25rem,3vw,3rem);margin:2.25rem 0 0;padding:0;list-style:none}
 .tiles h3{margin:.75rem 0 .15rem}.tiles p{margin:0;font-size:var(--small);color:var(--gray)}
 .tiles p.how{color:var(--ink)}
@@ -66,8 +70,8 @@ code{font-family:var(--mono);font-size:.875em}
 @media(pointer:coarse){#pad.on{display:flex}}
 footer{padding:0 var(--side) 3rem;max-width:100rem;margin:auto}
 @media(max-width:860px){
-  #top,.two{grid-template-columns:minmax(0,1fr)}
-  #top{gap:2rem}#top>.show{order:-1}#top :is(.screen,.under){margin-left:0;max-width:none}
+  .two{grid-template-columns:minmax(0,1fr)}
+  #top{grid-template:"show" auto "say" auto "what" auto/minmax(0,1fr)}#top>.say{margin-top:1.25rem}#top>.what{margin-top:1.5rem}#top :is(.screen,.under,.what){margin-left:0;max-width:none}
   .tiles{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:560px){.tiles{grid-template-columns:minmax(0,1fr);gap:2.25rem}.go .button{flex:1 1 auto}header{gap:0 1rem}header b{flex-basis:100%}}
 @media(forced-colors:active){.screen{forced-color-adjust:none}.button.main{border:2px solid ButtonText}}
@@ -78,19 +82,20 @@ footer{padding:0 var(--side) 3rem;max-width:100rem;margin:auto}
 </header>
 <main>
 <section id="top">
-  <div>
+  <div class="say">
     <h1>Real light for Game Boy Color games</h1>
     <p>Say which colors glow and which ones block light. The light spreads, mixes and throws soft shadows while the game runs.</p>
     <p>Try it on your own game. It stays on your computer.</p>
     <div class="go"><a class="button main" href="kit/editor.html">Light your game</a><a class="button" href="#examples">Play the examples</a></div>
   </div>
   <div class="show">
-    <div class="screen" id="hero"><img src="kit/scenes/campfire/lit.png" width="160" height="144" alt="A campfire in a forest clearing lights the grass, a tent and a camper"></div>
+    <div class="screen" id="hero"><img src="kit/scenes/campfire/lit.png" width="160" height="144" alt="A campfire in a forest clearing lights the grass, a tent and a camper"><div class="half" id="without" aria-hidden="true" hidden><span>Unlit</span></div><div class="half" id="with" aria-hidden="true" hidden><span>Lit</span></div></div>
     <div class="under">
-      <div class="compare" id="compare" hidden><span aria-hidden="true">Without the light</span><input type="range" id="cut" min="0" max="160" value="62" aria-label="Move the line between the picture without the light and with it"><span aria-hidden="true">With it</span></div>
+      <input type="range" id="cut" min="0" max="160" value="62" aria-label="Line between the unlit picture, on the left, and the lit one, on the right" hidden>
       <button id="still" hidden>Play</button>
     </div>
   </div>
+  <p class="what soft">This is an emulator. A console needs a changed chip for this light. It has run on one ModRetro Chromatic, and <a href="#tried">the chip file for your own games isn’t public</a>. For ordinary Game Boy Color cartridges there is <a href="https://github.com/locke-explorations/lamplit/tree/main/baked">baked light</a>.</p>
 </section>
 
 <section id="examples">
@@ -150,7 +155,7 @@ make dev</pre>
   </ul>
 </section>
 
-<section class="two">
+<section class="two" id="tried">
   <h2>What has been tried</h2>
   <div class="soft"><p>What you see on this page is an emulator. On a console, the light needs a changed chip. Two games on a real cartridge have shown it, once each, on one ModRetro Chromatic. That chip file isn't public, so you can't play your own lit game on a console yet.</p>
     <p>Games are designed to look as they always did on a console without the light part. We haven't tested that on Nintendo hardware.</p>
@@ -174,19 +179,26 @@ async function rom(url) {
   }
   return roms.get(url)
 }
+/* A game starts with a third of a second of white. That passes before anyone sees it */
+function empty(gb) {
+  const p = gb.lit(), dots = p && new Uint32Array(p.buffer, p.byteOffset, W * H)
+  return !p || dots.every(d => d == dots[0])
+}
 async function start(place, url) {
   const id = ++asked, bytes = await rom(url)
   if (id != asked) return
   stop()
   const gb = core({light: true}), canvas = document.createElement('canvas')
-  gb.load(bytes); canvas.width = W; canvas.height = H; canvas.setAttribute('aria-hidden', 'true')
+  gb.load(bytes)
+  for (let i = 0; i < 120 && empty(gb); i++) gb.frame()
+  canvas.width = W; canvas.height = H; canvas.setAttribute('aria-hidden', 'true')
   now = {gb, place, canvas, c: canvas.getContext('2d'), held: 0, shown: false}
   last = 0
 }
 function stop() {
   if (!now) return
   now.gb.free(); now.canvas.remove(); now.place.setAttribute('aria-pressed', 'false')
-  if (now.place == hero) hero.removeAttribute('aria-pressed')
+  if (now.place == hero) { hero.removeAttribute('aria-pressed'); $('without').hidden = $('with').hidden = true } // the still picture is all lit
   now = null; $('pad').classList.remove('on')
 }
 function draw() {
@@ -212,7 +224,12 @@ function run(t) {
   while (n--) now.gb.frame()
   draw()
 }
-const showHero = () => start(hero, 'kit/scenes/campfire/campfire.gbc').then(() => { $('compare').hidden = false })
+function halves() { // the words on the picture end where the line is
+  const cut = +$('cut').value
+  $('without').style.width = cut / W * 100 + '%'; $('with').style.width = 100 - cut / W * 100 + '%'
+  $('cut').setAttribute('aria-valuetext', Math.round(100 - cut / W * 100) + '% of the picture is lit')
+}
+const showHero = () => start(hero, 'kit/scenes/campfire/campfire.gbc').then(() => { for (const id of ['cut', 'without', 'with']) $(id).hidden = false; halves() })
 const problem = () => { $('say').textContent = location.protocol == 'file:'
   ? 'A page opened from disk can’t load the examples. Use the website, or open the .gbc files in the Light Editor.'
   : 'The examples didn’t load. Check your connection, then reload this page.' }
@@ -229,7 +246,7 @@ async function choose(button) {
 }
 const heroAgain = () => { if (heroOn) showHero().catch(() => {}) }
 $('tiles').addEventListener('click', e => { const b = e.target.closest('button.screen'); if (b) choose(b) })
-$('cut').oninput = () => { if (now && now.place == hero) draw() }
+$('cut').oninput = () => { halves(); if (now && now.place == hero) draw(); else showHero().then(draw).catch(problem) }
 $('still').onclick = () => { heroOn = !heroOn; $('still').textContent = heroOn ? 'Pause' : 'Play'; if (heroOn && (!now || now.place != hero)) showHero().catch(problem) }
 /* Keys go to the game only while its picture has the focus, so the page scrolls as usual */
 const mine = e => now && now.place != hero && document.activeElement == now.place && !e.ctrlKey && !e.metaKey && !e.altKey
