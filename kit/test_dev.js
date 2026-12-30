@@ -168,7 +168,7 @@ function pretend(name) {
       for (const [kit, url] of [['gbdk', 'gbdk-2020/releases'], ['rgbds', 'rgbds.gbdev.io/install']]) {
         const res = spawnSync('make', [], { cwd: path.join(tmp, `my ${kit}`), encoding: 'utf8', env: { PATH } });
         assert.notEqual(res.status, 0); assert.ok(res.stdout.includes(url), res.stdout + res.stderr);
-        assert.ok(res.stdout.includes(kit == 'gbdk' ? 'make GBDK_HOME=' : 'make RGBDS='));
+        assert.ok(res.stdout.includes(kit == 'gbdk' ? 'export GBDK_HOME=' : 'export RGBDS='));
       }
       const doctor = cli(['doctor'], { PATH, GBDK_HOME: '', RGBDS: '', LCC: '' });
       assert.equal(doctor.status, 1); assert.match(doctor.stdout, /missing {2}GBDK[^]*missing {2}RGBDS[^]*Not ready yet/);
@@ -209,7 +209,7 @@ function pretend(name) {
       const old = read(file), text = table('gbdk', 'firefly_light', 77);
       const res = await post(good, text);
       assert.equal(res.status, 200, String(res.body));
-      assert.deepEqual(JSON.parse(res.body), { file: 'firefly_light.h', backup: 'firefly_light.h.bak' });
+      assert.deepEqual(JSON.parse(res.body), { file: 'firefly_light.h', backup: 'firefly_light.h.bak', unused: true });
       assert.equal(read(file), text); assert.equal(read(file + '.bak'), old);
       assert.equal((await events.next()).event, 'changed');
       assert.equal(JSON.parse((await post(good, text)).body).backup, null);
@@ -277,6 +277,12 @@ function pretend(name) {
       assert.equal((await ask(s.port, { method: 'POST', at: '/dev/table', headers: own, body: table('rgbds', 'cave_light') })).status, 400);
       assert.equal((await ask(s.port, { method: 'POST', at: '/dev/table?kit=rgbds', headers: own, body: table('rgbds', 'cave_light') })).status, 200);
       assert.ok(fs.existsSync(path.join(lone, 'cave_light.inc'))); e.stop();
+      const again = async () => JSON.parse((await ask(s.port, { method: 'POST', at: '/dev/table?kit=rgbds', headers: own, body: table('rgbds', 'cave_light') })).body).unused;
+      assert.equal(await again(), undefined, 'no sources here, so nothing to say');
+      put(path.join(lone, 'main.asm'), 'INCLUDE "my_light.inc"\n');
+      assert.equal(await again(), true, 'the game includes another file, and nobody says so');
+      put(path.join(lone, 'main.asm'), 'INCLUDE "cave_light.inc"\n');
+      assert.equal(await again(), undefined);
       fs.copyFileSync(ROM, path.join(lone, 'b.gbc'));
       await assert.rejects(lamplit.startDev(lone), /more than one game/);
       await assert.rejects(lamplit.startDev(lone + '/cave.gbc', { port: s.port }), { code: 'EADDRINUSE' });
@@ -326,6 +332,11 @@ function pretend(name) {
           const info = await lamplit.inspectRom(path.join(at, name + '.gbc'), { frames: 120 });
           assert.match(lamplit.formatInspectReport(info), /Lit: +yes/);
           assert.equal(spawnSync('make', ['preview', 'bundle', 'clean'], { cwd: at }).status, 0);
+          if (kit == 'gbdk' && process.platform !== 'win32') { // GBDK only on the PATH: lcc has to be called by its whole path to find its parts
+            const env = { ...process.env, PATH: `${path.join(given, 'bin')}:${process.env.PATH}` }; delete env.GBDK_HOME;
+            const found = spawnSync('make', [], { cwd: at, encoding: 'utf8', env });
+            assert.equal(found.status, 0, found.stdout + found.stderr);
+          }
         }
       });
     }

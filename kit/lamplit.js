@@ -1019,6 +1019,7 @@ async function renderPreview(romPath, outPath, options = {}) {
     frames,
     isLit,
     table: tableUsed,
+    warnings: parseHeader(rom).warnings,
     pngBytes,
     outPath,
   };
@@ -1299,12 +1300,12 @@ function makefileText({ kit, name, lightName, cliRel, title, sources, needs, fla
   const objects = sources.map((f) => f.replace(/\.asm$/, '.o'));
   const tool = gbdk ? '$(LCC)' : '$(TOOLS)rgbasm';
   const say = gbdk
-    ? [`GBDK was not found. Get it from ${GBDK_URL} and unpack it.`, 'Then say where it is: make GBDK_HOME=/path/to/gbdk']
-    : [`RGBDS was not found. Get it from ${RGBDS_URL}`, 'If it is not on your PATH, say where it is: make RGBDS=/path/to/rgbds/'];
+    ? [`GBDK was not found. Get it from ${GBDK_URL} and unpack it.`, 'Then say where it is, once for each terminal: export GBDK_HOME=/path/to/gbdk']
+    : [`RGBDS was not found. Get it from ${RGBDS_URL}`, 'If it is not on your PATH, say where it is, once for each terminal: export RGBDS=/path/to/rgbds/'];
   return [
     '# SPDX' + '-License-Identifier: MIT',
     ...(gbdk
-      ? ['# If GBDK is not on your PATH: make GBDK_HOME=/path/to/gbdk', 'LCC ?= $(if $(GBDK_HOME),$(GBDK_HOME)/bin/lcc,lcc)']
+      ? ['# If GBDK is not on your PATH: make GBDK_HOME=/path/to/gbdk', 'LCC ?= $(if $(GBDK_HOME),$(GBDK_HOME)/bin/lcc,$(or $(if $(filter Windows_NT,$(OS)),,$(shell command -v lcc 2>/dev/null)),lcc))']
       : ['# If RGBDS is not on your PATH: make RGBDS=/path/to/rgbds/', 'RGBDS ?=', 'TOOLS = $(if $(RGBDS),$(patsubst %/,%,$(RGBDS))/)']),
     '# After moving this folder, set LAMPLIT_CLI to the checkout\'s kit/lamplit.js.',
     `LAMPLIT_CLI ?= ${cliRel}`,
@@ -1682,7 +1683,7 @@ function checkSetup() {
 function formatSetup({ list, ready, gbdk, rgbds }) {
   const lines = list.map((c) => `${c.ok ? 'ok     ' : 'missing'}  ${c.what}${c.ok ? `: ${c.found}` : `\n         ${c.fix}`}`);
   lines.push('', ready
-    ? `Ready to build games in ${gbdk && rgbds ? 'C and assembly' : gbdk ? 'C' : 'assembly'}.${gbdk && rgbds ? '' : ' You only need one of GBDK and RGBDS.'}`
+    ? `Ready to build games in ${gbdk && rgbds ? 'C and assembly' : gbdk ? 'C' : 'assembly'}.${gbdk && rgbds ? '' : ` You only need one of GBDK and RGBDS.${rgbds ? ' Add --kit rgbds to init, which starts in C without it.' : ''}`}`
     : 'Not ready yet. You need one of GBDK and RGBDS, not both. The light editor works in a browser without any of this.');
   return lines.join('\n');
 }
@@ -1739,6 +1740,16 @@ function sourceTimes(folder) {
   };
   walk(folder, 0);
   return out;
+}
+/* Whether a source below the folder names this file. True too if there are no sources to look in. */
+function isIncluded(folder, name) {
+  let looked = false;
+  for (const file of sourceTimes(folder).keys()) {
+    if (path.basename(file) === name || !/\.(c|h|asm|s|inc|z80)$/i.test(file)) continue;
+    looked = true;
+    try { if (fs.readFileSync(file, 'latin1').includes(name)) return true; } catch (_) { /* gone again */ }
+  }
+  return !looked;
 }
 const sameTimes = (a, b) => a.size === b.size && [...a].every(([k, v]) => b.get(k) === v);
 
@@ -1823,7 +1834,7 @@ async function startDev(target, options = {}) {
           atomicWriteFile(full, text);
           log(`Saved ${file}${old ? `, and kept the one before as ${file}.bak` : ''}`);
         }
-        json(res, 200, { file, backup: old && !same ? `${file}.bak` : null });
+        json(res, 200, { file, backup: old && !same ? `${file}.bak` : null, ...(isIncluded(project.folder, file) ? {} : { unused: true }) });
       } catch (err) {
         json(res, 500, { error: plainError(err) });
       }
@@ -2044,11 +2055,11 @@ Usage:
   lamplit.js --version
 
 Examples:
-  node kit/lamplit.js inspect scenes/test-garden/glow.gbc
-  node kit/lamplit.js table emulator/web/ucity-night.table --to gbdk --name ucity_light -o ucity_light.h
-  node kit/lamplit.js preview scenes/lakeside-night/lakeside.gbc --mode split -o preview.png
-  node kit/lamplit.js bundle scenes/test-garden/glow.gbc -o glow.lamplit
-  node kit/lamplit.js init my-game --kit gbdk
+  node kit/lamplit.js inspect kit/scenes/campfire/campfire.gbc
+  node kit/lamplit.js table kit/presets/dungeon-torches.table --to gbdk --name cave_light -o cave_light.h
+  node kit/lamplit.js preview kit/scenes/campfire/campfire.gbc --mode split -o preview.png
+  node kit/lamplit.js bundle kit/scenes/campfire/campfire.gbc -o campfire.lamplit
+  node kit/lamplit.js init my-game --kit gbdk        in C, or --kit rgbds for assembly
   node kit/lamplit.js dev my-game --open
 `;
 
@@ -2151,7 +2162,8 @@ async function runCli(argv) {
       split: flags.split,
     });
     process.stdout.write(
-      `Wrote ${res.outPath} (${res.width}x${res.height}, mode: ${res.mode}${res.mode === 'split' ? ` @ x=${res.splitX}` : ''}, frames: ${res.frames}, lit: ${res.isLit ? 'yes' : 'no'})\n`
+      `Wrote ${res.outPath} (${res.width}x${res.height}, mode: ${res.mode}${res.mode === 'split' ? ` @ x=${res.splitX}` : ''}, frames: ${res.frames}, lit: ${res.isLit ? 'yes' : 'no'})\n` +
+      res.warnings.map((w) => `WARNING: ${w}\n`).join('')
     );
     return 0;
   }
@@ -2227,7 +2239,7 @@ async function runCli(argv) {
       `  cd "${path.relative(process.cwd(), res.dir) || '.'}"\n` +
       `  ${make}\n` +
       (process.platform === 'win32' ? `  node "${res.cli}" dev . --open\n` : '  make dev\n') +
-      (setup[res.kit] ? '' : `\n${res.kit === 'gbdk' ? 'GBDK' : 'RGBDS'} was not found on this computer. "node ${path.relative(process.cwd(), __filename)} doctor" says what to do.\n`)
+      (setup[res.kit] ? '' : `\n${res.kit === 'gbdk' ? 'GBDK' : 'RGBDS'} was not found on this computer. ${res.kit === 'gbdk' && setup.rgbds ? 'For a project in assembly, add --kit rgbds to init. ' : ''}"node ${path.relative(process.cwd(), __filename)} doctor" says what to do.\n`)
     );
     return 0;
   }

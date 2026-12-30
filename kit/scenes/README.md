@@ -1,7 +1,7 @@
 # Five small scenes with live light
 
 Each one is a finished little game that you can play, take apart and build on. All of them have been seen in an emulator.
-Without the light part they play there in their plain colors.
+Without the light part they play there in their plain colors. None has run on a console: the glow needs a changed chip, and the chip file for it isn't public.
 
 <p align="center">
 <img src="campfire/lit.png" width="19%" alt="A campfire lights a clearing, a tent and a camper">

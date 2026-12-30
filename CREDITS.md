@@ -91,7 +91,12 @@ The light part, its model and tests, the test cartridge, the four lakeside walks
 Copyright (C) 2026 locke-explorations.
 
 **The AI models:** Anthropic's Claude Opus 5.6 built most of it, directed by locke-explorations. OpenAI's GPT-6.3 Astra reviewed the code, the download and the pages, and its findings led to fixes.
-It built none of the parts here. Neither company has reviewed or endorsed this project.
+
+**With Google's Gemini:** the first versions of the command line, the light tables, the player's one-file games, the simulated cartridge slot, the tool for daytime curves, and safer code in the light kit.
+
+**With OpenAI's Codex:** corrections to these, to the pages, the light part's reference program, the guides and the checks, and the start of "Only this".
+
+Claude reviewed all of it before it went in. None of these companies has reviewed or endorsed this project.
 
 ## If you share a built file
 

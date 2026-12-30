@@ -1,6 +1,6 @@
 # The sunset
 
-`sunset.gbc` is one day and one night by a lake, for any Game Boy Color, in 1 MB. Leave it alone and 90 seconds make a day. Up and down move the hour, B speeds up time while you hold it.
+`sunset.gbc` is one day and one night by a lake, made for any Game Boy Color, in 1 MB. Leave it alone and 90 seconds make a day. Up and down move the hour, B speeds up time while you hold it.
 
 It was run in SameBoy, Gambatte 0.5.0 and mGBA 0.10.2. An earlier build (SHA-256 1a3f3c06..., with another deer, and before a change of three instructions for web players) also ran on one unmodified ModRetro Chromatic, where flicker, exact colors and sound weren't checked. Writing it to a rewritable cartridge replaces the game on it, and may erase its save.
 
