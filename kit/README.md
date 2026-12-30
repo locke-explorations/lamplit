@@ -57,7 +57,8 @@ Your game has to be marked as a Game Boy Color game: `-Wm-yC` for GBDK's `lcc`, 
 5. **Choose GBDK or RGBDS, then "Download everything for my game".** The `.zip` has your light table, the code it needs and `START-HERE.txt` with the steps for your game. Your game isn't in it.
 6. **Unpack it, and copy the files inside next to your source files.** They are in a folder with your light's name. If they stay in there,
    the build can't find `light.h` or `light.inc`.
-7. **Add the lines the editor shows you.** It has three boxes, one for each place they go. The first two look like this.
+7. **Add the lines the editor shows you.** It has one box for each place: the top of your file, after your map is drawn, and the command for step 8.
+   A light that moves adds a box with lines for every picture. The first two look like this.
 
    GBDK, in `main.c`:
 
@@ -70,7 +71,7 @@ Your game has to be marked as a Game Boy Color game: `-Wm-yC` for GBDK's `lcc`, 
    void main(void) {
        // ... your own code loads the tiles and palettes and draws the map ...
 
-       VBK_REG = VBK_ATTRIBUTES; // these three lines only if you chose "Only this object"
+       VBK_REG = VBK_ATTRIBUTES; // these three lines only for "Only this object" or "Only this area"
        fill_bkg_rect(9, 6, 2, 2, 1 | LIGHT_SECOND);
        VBK_REG = VBK_TILES;
 
@@ -88,7 +89,7 @@ Your game has to be marked as a Game Boy Color game: `-Wm-yC` for GBDK's `lcc`, 
 
        ; ... your own code loads the tiles and palettes and draws the map, with the screen off ...
 
-       ld   a, 1          ; these lines only if you chose "Only this object"
+       ld   a, 1          ; these lines only for "Only this object" or "Only this area"
        ldh  [$FF4F], a
        ld   hl, $98C9
        set  4, [hl]
@@ -107,7 +108,8 @@ Your game has to be marked as a Game Boy Color game: `-Wm-yC` for GBDK's `lcc`, 
 
    **When you leave the scene,** turn the light off, or its marks light the next screen's colors too: `light_control(LIGHT_OFF_TWO);` in C,
    or `ld a, LIGHT_OFF_TWO` and `call LightControl` in assembly. `light_set` or `LightSet` turns it on again.
-8. **Add `light.c` or `light.asm` to your build.** In a Makefile, also list `my_light` as something your game depends on,
+8. **Add `light.c` or `light.asm` to your build.** If a light moves, add `effects.c` or `effects.asm` too. The editor's last box
+   has the command for your light. In a Makefile, also list `my_light` as something your game depends on,
    so that a new light table gets built in. The indented lines start with a tab:
 
 ```make
