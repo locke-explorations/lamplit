@@ -2,7 +2,7 @@
 
 <picture><source media="(prefers-reduced-motion: reduce)" srcset="../../media/light-creature-still.webp"><img src="../../media/light-creature.webp" width="60%" alt="A round creature of light rises out of a lake at dusk, swims through the sky past trees that glow as it passes, loses a piece of its back and grows it again"></picture>
 
-A creature made of light lives over the lake at dusk, on any Game Boy Color, with no added part. It hatches from random sparks, swims through the sky, lights the leaves it passes, dives into the lake and comes up again. `light-creature.gbc`, 4 MB cartridge (MBC5).
+A creature made of light lives over the lake at dusk. It's made for any Game Boy Color, with no added part, and has only run in emulators and a simulation. It hatches from random sparks, swims through the sky, lights the leaves it passes, dives into the lake and comes up again. `light-creature.gbc`, 4 MB cartridge (MBC5).
 
 **It is not an animation.** Nobody drew it. It is a [Lenia](https://arxiv.org/abs/1812.05433), a rule that makes light behave like something alive, and the Game Boy works the rule out live: 1,024 cells, about 15 times a second.
 

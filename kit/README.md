@@ -1,9 +1,11 @@
 # Light kit
 
-Give your Game Boy Color game real light. You say which colors shine and which block light. A console with the light
-part does the rest: the light spreads, mixes and casts soft shadows, for one lamp or a hundred. It costs your game
+Give your Game Boy Color game live light. You say which colors shine and which block light. The light part, in our
+emulator or in a changed chip, does the rest: the light spreads, mixes and casts soft shadows, for one lamp or a hundred. It costs your game
 about 300 bytes of ROM, no working memory and next to no processor time. On an ordinary Game Boy Color, the game
 is designed to keep its usual appearance. We have no test result on Nintendo hardware.
+
+**You can't play your own lit game on a console yet.** That needs a changed chip, and the chip file for it isn't public. You see it in the editor and in the player.
 
 You don't need a special console to start. [The light editor](https://locke-explorations.github.io/lamplit/kit/editor.html), `editor.html` in this folder, has the light part inside and shows what it would draw.
 On a real console, the light part is a change to the chip of the ModRetro Chromatic. It has run on
@@ -35,7 +37,9 @@ Your game has to be marked as a Game Boy Color game: `-Wm-yC` for GBDK's `lcc`, 
   make dev
   ```
 
-  `make dev` opens the project in the light editor, at an address only your computer can reach. Save a source file, and it builds the game and shows the new one.
+  The scenes come in C. For assembly, add `--kit rgbds` to `init`.
+
+  `make dev` prints an address that only your computer can reach. Open it, and you see the light editor with your game in it. Save a source file, and it builds the game and shows the new one.
 - **You want to see how it's done:** read [the garden](example/). The lines marked `>>> LIGHT` are everything the light needs.
 
 ## Your first lamp
@@ -96,20 +100,20 @@ Your game has to be marked as a Game Boy Color game: `-Wm-yC` for GBDK's `lcc`, 
    Take the real lines from the editor, because they name the tiles in your game. If you chose "Only this object" and
    leave out its lines, the lamp stays dark.
 8. **Add `light.c` or `light.asm` to your build.** In a Makefile, also list `my_light` as something your game depends on,
-   so that a new light table gets built in:
+   so that a new light table gets built in. The indented lines start with a tab:
 
-   ```make
-   game.gbc: main.c light.c light.h my_light.h
-   	lcc -Wm-yC -o game.gbc main.c light.c
-   ```
+```make
+game.gbc: main.c light.c light.h my_light.h
+	lcc -Wm-yC -o game.gbc main.c light.c
+```
 
-   ```make
-   game.gbc: main.asm light.asm light.inc my_light.inc
-   	rgbasm -o main.o main.asm
-   	rgbasm -o light.o light.asm
-   	rgblink -o game.gbc main.o light.o
-   	rgbfix -v -C -p 0xFF game.gbc
-   ```
+```make
+game.gbc: main.asm light.asm light.inc my_light.inc
+	rgbasm -o main.o main.asm
+	rgbasm -o light.o light.asm
+	rgblink -o game.gbc main.o light.o
+	rgbfix -v -C -p 0xFF game.gbc
+```
 
 9. **Build, and open the new `.gbc` in the editor.** Under the picture it now says that your game brings its own light table.
    Press **Unlit** to see that nothing changed there.
@@ -140,8 +144,9 @@ itself ignores that bit. "Only this" in the editor uses it, so a lamp can shine 
   Give one of them another palette.
 - **If your game draws its map while it scrolls,** set the bit where you write the attributes: whenever you draw a lamp tile,
   write its attribute `| LIGHT_SECOND`. The editor lists the tile numbers.
-- **Menus that open and close:** every mark in the second set is plain until you change it. So draw the menu's tiles with
+- **Menus that open and close:** in a light table from the editor, every mark in the second set is plain until you change it. So draw the menu's tiles with
   `LIGHT_SECOND` in their attributes, and it stays readable without a mark of its own.
+  The presets and `init --blank` don't have this: there, give the menu's colors `$0F` in the second set yourself.
 - **Map tools usually write whole attribute bytes.** Set `LIGHT_SECOND` after they have run.
 - **In a game that also runs on the first Game Boy,** bit 4 of a sprite picks its gray palette. Don't use that sprite's bit for light.
 
@@ -202,7 +207,7 @@ INCLUDE "effects.inc"
 
 - `clock` is a byte of your own that goes up by one every picture. A wave takes 256 pictures, a little over 4 seconds, and starts again.
 - Two lamps with the same clock move together. Add a different number for each, such as `clock + 90`, and they don't.
-- What a mark blocks stays the same. The waves take 320 bytes of ROM and no working memory.
+- What a mark blocks stays the same. The waves and their code take about 400 bytes of ROM in assembly, 450 in C, and no working memory.
 - For one firework burst, start a clock at 0 when it goes off and stop at 124. It is dark by then.
 - **Keep big flashes to three a second or fewer.** Faster ones can cause seizures in people with photosensitive epilepsy. Stop a burst from starting when the one before is still fresh, and don't let quick presses switch a large light on and off faster than that.
 
@@ -225,6 +230,8 @@ With a sky:
 
 - **The STAT interrupt belongs to the sky.** If your game already uses it, choose "Seen from above". In GBDK, a second handler only gives
   the warning "Multiple write of 3 bytes at 0x48".
+- **Keep bit 1 of `$FFFF` set.** `EveningStart` sets it. If your game writes `$FFFF` after that, as the garden example does, add the bit there:
+  otherwise the whole screen gets one flat color. In GBDK, include `LCD_IFLAG` when you call `set_interrupts()`.
 - **Change marks, the table or the light everywhere only in VBlank,** or with interrupts off. In GBDK, that is right after `vsync()`.
 - **Call `evening_frame()` or `EveningFrame` in every picture.** In a picture without it, the last band's light covers the whole screen.
 - **It takes processor time.** We measured this in the emulator:

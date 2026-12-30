@@ -1,6 +1,6 @@
 # Lamplit
 
-**Glowing light for the Game Boy Color.** Sunsets, lanterns and fireflies that light up the scene around them.
+**Glowing light for Game Boy Color games.** Sunsets, lanterns and fireflies that light up the scene around them.
 
 [![Checks on pushes to main](https://github.com/locke-explorations/lamplit/actions/workflows/ci.yml/badge.svg?branch=main&event=push)](https://github.com/locke-explorations/lamplit/actions/workflows/ci.yml?query=branch%3Amain+event%3Apush)
 [![License for your game: MIT](https://img.shields.io/badge/for_your_game-MIT-895602)](#license)
@@ -23,7 +23,7 @@ One moment, three views. The film shows the built-in demo on one ModRetro Chroma
 
 ## Pick your way in
 
-**Just play.** Choose from twelve scenes. Seven run as ordinary cartridges. Five use the live lighting engine in the emulator.<br>
+**Just play.** Choose from twelve scenes. Seven are made as ordinary cartridges. Five use the live lighting engine in the emulator.<br>
 **[▶ Play](https://locke-explorations.github.io/lamplit/play.html)** · [All scenes](scenes/README.md)
 
 **Make a game with it.** There are two kinds of light. Both are free, also for games you sell.
@@ -31,9 +31,9 @@ One moment, three views. The film shows the built-in demo on one ModRetro Chroma
 | | Live light | Baked light |
 |---|---|---|
 | **What it does** | You say which colors glow and which block light. Everything can move: lamps, walls, shadows, the view, an evening that passes | Lamps switch, dim and flicker and water moves, but the lamps stay where they are |
-| **Where it shows** | In the editor and the player here. A console needs a changed chip: for a ModRetro Chromatic there is [a demo with one game](chromatic/README.md), and nothing yet for your own games. On an ordinary console your game is made to look as usual | Made for any Game Boy Color |
+| **Where it shows** | In the editor and the player here. A console needs a changed chip: for a ModRetro Chromatic there is [a demo with one game](chromatic/README.md), and nothing yet for your own games. On an ordinary console your game is made to look as usual | Made for any Game Boy Color. Not yet tried on a Nintendo one |
 | **What you use** | C (GBDK) or assembly (RGBDS) | GB Studio, C, assembly, or no code at all |
-| **What it costs your game** | About 300 bytes and almost no processor time | 6 KB for a scene, 2.3 KB for each state of its lamps, and a third to two thirds of the processor while it shows |
+| **What it costs your game** | A 132-byte table, about 300 bytes with its code, and almost no processor time for still lights. Moving lights add about 450 bytes, an evening sky 8 to 13% of the processor | 6 KB for a scene, 2.3 KB for each state of its lamps, and a third to two thirds of the processor while it shows |
 | **Open** | **[The light editor](https://locke-explorations.github.io/lamplit/kit/editor.html)** | **[The scene maker](https://locke-explorations.github.io/lamplit/maker.html)** |
 | **Download** | The editor packs it for your game: your light, the code and the steps in one .zip | **[GB Studio starter kit](https://github.com/locke-explorations/lamplit/raw/5681efc331e9d80001a81dafc3a129b7c637f2b5/baked/player/gbstudio/lamplit-gb-studio-starter-1.1.0.zip)** (0.2 MB) |
 | **Read** | [The kit guide, with your first lamp in nine steps](kit/README.md#your-first-lamp) | [Scene maker guide](baked/README.md) |
@@ -181,7 +181,7 @@ Its limits: the light has an 80×72 grid for the 160×144 screen, it doesn't bou
 
 ## Help wanted
 
-The light works and glows on a real console. We'd love your help to make it something everyone can use. Beginners are welcome.
+The light has glowed on one real console. We'd love your help to make it something everyone can use. Beginners are welcome.
 
 - **[Share an existing Game Boy Color result](https://github.com/locke-explorations/lamplit/issues/2).** Tell us which scene you tried and what you saw.
 - **[Share existing Linux or Windows loading results](https://github.com/locke-explorations/lamplit/issues/3).** The shell script does not support Windows. We have no recorded console result on either platform.

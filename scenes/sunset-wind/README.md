@@ -2,7 +2,7 @@
 
 <picture><source media="(prefers-reduced-motion: reduce)" srcset="../../media/sunset-wind-still.webp"><img src="../../media/sunset-wind.webp" width="60%" alt="Sunset by a lake. The leaves sway in the wind, the sky turns pink and the water glitters"></picture>
 
-`sunset-wind.gbc` is the [sunset with living water](../../baked/sunset-water/README.md), and now the leaves and the grass move in the wind. A day and a night by a lake for any Game Boy Color, with no added part. 4 MB cartridge (MBC5).
+`sunset-wind.gbc` is the [sunset with living water](../../baked/sunset-water/README.md), and now the leaves and the grass move in the wind. A day and a night by a lake, made for any Game Boy Color and tested in emulators, with no added part. 4 MB cartridge (MBC5).
 
 **A** skips a stone, **up** and **down** move the hour, hold **B** for time-lapse. **Select** switches the music off and on, **Start** is pause, and all four buttons together begin again. A [title](../title/README.md) shows these buttons first, and any button skips it. Left alone, a day takes 90 seconds.
 

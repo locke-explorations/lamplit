@@ -15,7 +15,7 @@ memory chip, and the Game Boy reads it from there. We read its source next to ou
 |---|---|---|
 | **Its USB needs a permanent install** | ChromatiX says its USB only starts when the design is in the console's permanent memory. We promise never to write there | Send the game through the cable's other half, the programming port that already loads the chip file. The chip has a block for that (`GW_JTAG`), and LiteX can use it |
 | **The free tools don't know that block here** | Apicula knows where `GW_JTAG` sits in three other Gowin chips, not in this one | Find it, as was done for the others |
-| **Block memory is full** | All 56 blocks are in use. The virtual cartridge's cache needs about three | A smaller cache in lookup tables, of which a quarter is free, or three blocks saved elsewhere |
+| **Block memory is full** | All 56 blocks are in use. The virtual cartridge's cache needs about three | A smaller cache in lookup tables, if enough are free beside the adders, or three blocks saved elsewhere |
 | **Both want the same place** | The light and the virtual cartridge both start at `$400000` in the memory chip | Build the light with `BASE` set to `$200000`. In simulation it then stays between `$200000` and `$380000`, so the two no longer overlap. The files we publish keep `$400000` |
 
 **Steps**

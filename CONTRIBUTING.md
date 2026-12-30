@@ -1,6 +1,6 @@
 # Help make Lamplit better
 
-Glad you're here. The light works and glows on a real console. The next step is to make it something everyone can use, and if you know more than we do about any part of it, that could be you.
+Glad you're here. The light has glowed on one real console. The next step is to make it something everyone can use, and if you know more than we do about any part of it, that could be you.
 Know chips? Help check the timing questions in [issue 6](https://github.com/locke-explorations/lamplit/issues/6). Beginners are welcome too: trying something and telling us what happened is real help.
 
 If you got stuck, [find the right guide or report a problem](SUPPORT.md) using a built-in example.

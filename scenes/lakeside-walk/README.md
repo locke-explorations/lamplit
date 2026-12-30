@@ -1,8 +1,8 @@
-# The lakeside walk, for any Game Boy Color
+# The lakeside walk, made for any Game Boy Color
 
 The [lakeside with the live light](../lakeside-day/README.md), rebuilt so that it needs no added part: you walk along a lake through sunset, a pink sky with sun rays, blue
-dusk, a moonlit night with fireflies, and sunrise. The sun shines past the trees, the big trunk throws its shadow, and leaves and grass light up as you pass. It runs at
-60 pictures a second from an ordinary 4 MB cartridge (MBC5).
+dusk, a moonlit night with fireflies, and sunrise. The sun shines past the trees, the big trunk throws its shadow, and leaves and grass light up as you pass. In emulators
+it runs at 60 pictures a second, from an ordinary 4 MB cartridge file (MBC5).
 
 <picture><source media="(prefers-reduced-motion: reduce)" srcset="../../media/lakeside-walk-still.webp"><img src="../../media/lakeside-walk.webp" alt="The same walk with the live light on the right and as an ordinary cartridge on the left"></picture>
 

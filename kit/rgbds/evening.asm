@@ -9,6 +9,8 @@
 ; "Sky above a horizon" also changes it every 8 lines. It needs the STAT interrupt for itself:
 ;   SECTION "STAT handler", ROM0[$48]
 ;       jp EveningLine
+; EveningStart sets bit 1 of $FFFF for it. A game that writes $FFFF later has to keep that bit (read, or 2, write),
+; or the whole screen gets one flat color.
 ; Rules: the table has to be readable (ROM0, or its bank switched in) in EveningStart and EveningFrame.
 ; With "Sky above a horizon", call LightMark, LightSet and LightAmbient only in VBlank or with interrupts off: a line
 ; change in the middle of one would send its bytes to the wrong place.
