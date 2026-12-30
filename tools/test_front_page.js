@@ -35,6 +35,8 @@ const apart = (a, b) => { let n = 0; for (let i = 0; i < a.length; i += 4) n += 
     await page.locator('#cut').fill('160'); await wait(100); const plain = await picture(page, '#hero');
     await page.locator('#cut').fill('0'); await wait(100); const lit = await picture(page, '#hero');
     assert(apart(plain, lit) > 15000, 'the line changes nothing');
+    // the limit stands beside the promise: under the headline and in what a shared link shows
+    for (const said of [await page.textContent('#top .say'), await page.getAttribute('meta[property="og:description"]', 'content')]) assert.match(said, /console needs a changed chip/);
     const words = () => page.$$eval('.half', l => l.map(e => Math.round(e.getBoundingClientRect().width / document.getElementById('hero').getBoundingClientRect().width * 100)).join());
     assert.equal(await words(), '0,100'); assert.equal(await page.getAttribute('#cut', 'aria-valuetext'), '100% of the picture is lit');
     await page.focus('#cut'); await page.keyboard.press('End'); assert.equal(await words(), '100,0'); assert.equal(await page.getAttribute('#cut', 'aria-valuetext'), '0% of the picture is lit');
