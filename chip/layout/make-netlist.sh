@@ -15,4 +15,4 @@ cp "$L"/chromatic_mem*.init "$L"/light_demo.hex .
 yosys -q -l syn/yosys.log "$L"/synth.ys
 python3 "$L"/fixneg.py syn/demo2.json syn/fixed.json
 python3 "$L"/markce.py syn/fixed.json "$O" emu_system_top.u_gb.gb_savestates.n569_q
-sha256sum "$O"
+if command -v sha256sum > /dev/null; then sha256sum "$O"; else shasum -a 256 "$O"; fi

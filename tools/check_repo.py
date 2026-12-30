@@ -4,7 +4,7 @@
 """Checks the repository itself, not the light: python3 tools/check_repo.py
 Checksums, links in the guides, copies that have to stay the same, what is inside the zips and the player, license lines, scripts.
 Needs Python 3.8 or newer and nothing else. Ends with 0, or lists what is wrong and ends with 1."""
-import base64, gzip, hashlib, html, json, pathlib, re, subprocess, sys, urllib.parse, zipfile, zlib
+import ast, base64, gzip, hashlib, html, json, pathlib, re, subprocess, symtable, sys, urllib.parse, zipfile, zlib
 if __package__:
     from . import check_player
 else:
@@ -376,11 +376,27 @@ def scripts():
         if b'\r' in data(f): bad(f'{f}: Windows line ends')
     return f'{n} scripts'
 
+def pools():
+    """On a Mac, and on Linux from Python 3.14 on, each process of a multiprocessing Pool imports the script anew. So the Pool has to be
+    below if __name__ == '__main__', and no function may use what is only made there."""
+    n = 0
+    for f in FILES:
+        if not f.endswith('.py') or not re.search(r'\bPool\(', text(f)): continue
+        body = ast.parse(text(f), f).body; calls = lambda part: any(isinstance(c, ast.Call) and getattr(c.func, 'id', getattr(c.func, 'attr', '')) == 'Pool' for c in ast.walk(part))
+        if not any(map(calls, body)): continue
+        n += 1; guard = [s for s in body if isinstance(s, ast.If) and '__name__' in ast.dump(s.test)]; rest = [s for s in body if s not in guard]
+        made = lambda parts: {x.id for s in parts for x in ast.walk(s) if isinstance(x, ast.Name) and isinstance(x.ctx, ast.Store)}
+        late = made(guard) - made(rest); used = set(); tables = [t for t in symtable.symtable(text(f), f, 'exec').get_children() if not any(g.lineno <= t.get_lineno() <= g.end_lineno for g in guard)]
+        while tables: t = tables.pop(); tables += t.get_children(); used |= {s.get_name() for s in t.get_symbols() if s.is_global()}
+        if any(calls(s) for s in rest): bad(f"{f}: Pool() outside of if __name__ == '__main__'. On a Mac every process would start another Pool")
+        for name in sorted(late & used): bad(f"{f}: {name} is made below if __name__ == '__main__', so the processes of the Pool don't have it on a Mac")
+    return f'{n} scripts with a Pool'
+
 def main():
     if len(sys.argv) != 1:
         sys.exit(__doc__)
     load_repo()
-    for check in (checksums, links, copies, pinned, patches, packed, licenses, scripts): print('checked', check())
+    for check in (checksums, links, copies, pinned, patches, packed, licenses, scripts, pools): print('checked', check())
     for w in wrong: print('WRONG:', w)
     print(f'{len(wrong)} wrong' if wrong else 'all good'); sys.exit(bool(wrong))
 
