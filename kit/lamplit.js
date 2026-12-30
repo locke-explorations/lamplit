@@ -1763,7 +1763,7 @@ async function startDev(target, options = {}) {
   const reply = (res, status, body, type = 'text/plain; charset=utf-8') => {
     res.writeHead(status, {
       'Content-Type': type, 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff',
-      'Cross-Origin-Resource-Policy': 'same-origin', 'Referrer-Policy': 'no-referrer',
+      'Cross-Origin-Resource-Policy': 'same-origin', 'Referrer-Policy': 'no-referrer', 'X-Frame-Options': 'DENY',
     });
     res.end(body);
   };
@@ -1841,7 +1841,7 @@ async function startDev(target, options = {}) {
     if (at === '/dev/table') return req.method === 'POST' ? saveTable(req, res, url.searchParams) : reply(res, 405, 'POST a table here\n');
     if (req.method !== 'GET' && req.method !== 'HEAD') return reply(res, 405, 'Not here\n');
     try {
-      if (at === '/') { res.writeHead(302, { Location: '/editor.html#dev' }); return res.end(); }
+      if (at === '/') { res.writeHead(302, { Location: '/editor.html#dev', 'X-Frame-Options': 'DENY' }); return res.end(); }
       if (at === '/editor.html') return reply(res, 200, fs.readFileSync(editor), DEV_TYPES['.html']);
       if (at === '/dev/info') {
         return json(res, 200, {

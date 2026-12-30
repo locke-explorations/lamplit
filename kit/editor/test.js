@@ -142,7 +142,7 @@ async function garden(p) {
   }), 'adjacent palette marks overlap');
   // The two-column layout narrows the palette again.
   await p.setViewportSize({ width: 861, height: 740 });
-  await p.locator('#auto').press('Shift+Tab');
+  await p.locator('#kind input:checked').press('Shift+Tab');
   await visible(127);
 
   // On a narrow screen a long code sample needs the arrow keys for scrolling.

@@ -81,7 +81,7 @@ button:disabled,#undo[aria-disabled=true]{color:var(--gray);border-color:var(--h
 #copy[aria-disabled=true],#boxes button[aria-disabled=true]{cursor:progress}
 #boxes h3{font-size:1rem;margin:0;font-weight:500}#boxes .head{display:flex;justify-content:space-between;align-items:center;gap:.6rem;margin-top:1.25rem}#boxes button{padding:.3rem .8rem;font-size:var(--small);flex:none}
 section{border-top:1px solid var(--hair);padding:1.75rem 0}
-aside section:first-child{border-top:0;padding-top:0}
+aside section:first-child,#one[hidden]+section{border-top:0;padding-top:0}
 .who{display:flex;gap:.75rem;align-items:center;margin-bottom:.75rem}
 .who i{width:44px;height:44px;border:1px solid var(--line);flex:none;forced-color-adjust:none}
 .who b{display:block;line-height:1.25;font-weight:500}
@@ -134,7 +134,7 @@ summary::before{content:"+";width:1.2em;flex:none}details[open]>summary::before{
   .slide{grid-template-columns:minmax(0,1fr) max-content}
   .slide label{grid-column:1/-1}
 }
-aside{container-type:inline-size}
+aside{container-type:inline-size}#one{scroll-margin:1rem}
 @container(max-width:18em){
   .slide{grid-template-columns:minmax(0,1fr) max-content}
   .slide label{grid-column:1/-1}
@@ -205,13 +205,6 @@ aside{container-type:inline-size}
     </details>
   </div>
   <aside>
-    <section id="start"><h1>Light your game</h1>
-      <p id="lead">Drop your <b style="font-weight:500">.gbc</b> file anywhere on this page. It stays on your computer.</p>
-      <button id="auto">Light it for me</button>
-      <p id="guess" role="status" class="soft" style="margin-top:.75rem"></p>
-      <ul id="found" aria-label="What the guess marked" hidden></ul>
-    </section>
-    <section id="hello"><h2>Click what should glow</h2><p>Click a lamp, a wall or a text box in the picture. For several tiles at once, drag a box around them.</p></section>
     <section id="one" hidden>
       <div class="who"><i id="swatch"></i><div><b id="name"></b><span id="count"></span></div></div>
       <div id="split"><div class="pick" id="which" role="radiogroup" aria-label="What to change">
@@ -235,6 +228,13 @@ aside{container-type:inline-size}
         <button id="motion" hidden>Show it moving</button>
       </div>
     </section>
+    <section id="start"><h1>Light your game</h1>
+      <p id="lead">Drop your <b style="font-weight:500">.gbc</b> file anywhere on this page. It stays on your computer.</p>
+      <button id="auto">Light it for me</button>
+      <p id="guess" role="status" class="soft" style="margin-top:.75rem"></p>
+      <ul id="found" aria-label="What the guess marked" hidden></ul>
+    </section>
+    <section id="hello"><h2>Click what should glow</h2><p>Click a lamp, a wall or a text box in the picture. For several tiles at once, drag a box around them.</p></section>
     <section>
       <h2>Light that is everywhere</h2>
       <div class="row" id="moods" style="margin-bottom:.75rem"><button data-m="255,255,255">Day</button><button data-m="92,52,46">Dusk</button><button data-m="9,12,26">Night</button><button data-m="0,0,0">Pitch dark</button></div>
@@ -1842,7 +1842,9 @@ function pick(start, end) {
   if (!clicked) { selected = shot.labels[y * W + x]; clicked = objectAt(x, y) }
   if (clicked) clicked.marks = rowOf(selected)
   hush = 0; $('say').textContent = ''; panel()
+  if (sideBySide.matches) $('one').scrollIntoView({block: 'nearest'}) // the picture stays put while the page scrolls
 }
+const sideBySide = matchMedia('(min-width:861px)')
 $('stage').onpointerdown = e => {
   if (!gb || e.button || from || e.target.closest?.('#splitHandle')) return
   if (!frozen) freeze(true)
@@ -2097,7 +2099,7 @@ async function startDev() {
     if (!info || typeof info.token != 'string' || typeof info.name != 'string') return
     dev = info
   } catch { return }
-  const own = $('kit').querySelector(`[value=${dev.kit == 'rgbds' ? 'rgbds' : 'gbdk'}]`); own.checked = true
+  if (['gbdk', 'rgbds'].includes(dev.kit)) $('kit').querySelector(`[value=${dev.kit}]`).checked = true
   if (typeof dev.light == 'string' && /^[A-Za-z_]\w*$/.test(dev.light)) $('label').value = dev.light
   saveName(); eveningPanel()
   $('project').hidden = false
@@ -2130,8 +2132,8 @@ async function devGame(first) {
 $('project').onclick = async () => {
   if (!dev || !gb) return
   try {
-    const f = await sourceFile(); if (!f.same) return
-    const answer = await fetch('dev/table', {method: 'POST', credentials: 'same-origin', headers: {'X-Lamplit-Token': dev.token, 'Content-Type': 'text/plain; charset=utf-8'}, body: f.text})
+    const k = kit(), f = await sourceFile(); if (!f.same) return
+    const answer = await fetch('dev/table?kit=' + k, {method: 'POST', credentials: 'same-origin', headers: {'X-Lamplit-Token': dev.token, 'Content-Type': 'text/plain; charset=utf-8'}, body: f.text})
     if (!answer.ok) { const text = await answer.text(); let say = text; try { say = JSON.parse(text).error || text } catch {} throw Error(say.slice(0, 200)) }
     if (f.now()) kept()
     $('saved').textContent = 'Saved into your project. Build your game and the new version opens here.' + (moves.size || splits.size || eveningOn() ? ' The lines below still have to go into your code.' : '')
