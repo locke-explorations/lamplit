@@ -122,6 +122,11 @@ jobs:
           for fault in 2 3; do
             /tmp/light/test_chip /tmp/light/chip_garden.bin $fault
           done
+      - name: The light in C as the libraries that the scenes' Python loads
+        run: |
+          for f in scenes/lakeside-walk/light/field.c scenes/firefly/light/field.c scenes/firefly/light/point.c scenes/sunset-wind/make/engine.c; do
+            gcc -O2 -shared -fPIC -Wl,--no-undefined -o /tmp/light/library.so $f -lm
+          done
       - name: Developer kit contract and lifecycle regression suite
         run: python3 kit/test_lifecycle.py
       - name: Developer table presets and light.c verification with memory checks
