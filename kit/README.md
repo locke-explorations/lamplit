@@ -46,7 +46,8 @@ Your game has to be marked as a Game Boy Color game: `-Wm-yC` for GBDK's `lcc`, 
 
 1. **Open [the light editor](https://locke-explorations.github.io/lamplit/kit/editor.html) and drop your game's `.gbc` file on it.** The game stays on your computer. Walk to a scene with a lamp in it.
    With reduced motion turned on, choose **Play on** to start. If you start with the keyboard, press **Escape** on that button to send keys to the game.
-2. **Choose "Light it for me".** It guesses the lamps, the walls and the text in this picture, and says what it marked. It is only a guess, and **Undo** takes it back.
+2. **Choose "Light it for me".** It guesses the lamps, the walls and the text in this picture, and says what it marked. It is only a guess
+   from colors and shapes: it can miss walls and text, or take a bright monster or potion for a lamp. **Undo** takes it back.
 3. **Click what it got wrong.** Choose **Freeze the picture**, then click a lamp and choose "Gives light", or a wall and choose "Blocks light", so that it casts a shadow.
    If other things are outlined too, they share its color: choose "Only this object". A text box or status bar should be "Always plain". It keeps its own colors, day and night.
    If the outline includes other objects, drag a box around the text and choose **Only this area** when available.
@@ -54,8 +55,10 @@ Your game has to be marked as a Game Boy Color game: `-Wm-yC` for GBDK's `lcc`, 
 4. **Should it move?** Under a lamp's brightness, choose Fire, Candle, Pulse, Firefly or Flash.
    **More lamps further on?** Choose **Play on**. If you used the keyboard, press **Escape** before walking. Freeze again and mark the other lamps. One table holds the whole scene.
 5. **Choose GBDK or RGBDS, then "Download everything for my game".** The `.zip` has your light table, the code it needs and `START-HERE.txt` with the steps for your game. Your game isn't in it.
-6. **Unpack it next to your source files.**
-7. **Add the lines the editor shows you.** It has three boxes, one for each place they go. The first two look like this.
+6. **Unpack it, and copy the files inside next to your source files.** They are in a folder with your light's name. If they stay in there,
+   the build can't find `light.h` or `light.inc`.
+7. **Add the lines the editor shows you.** It has one box for each place: the top of your file, after your map is drawn, and the command for step 8.
+   A light that moves adds a box with lines for every picture. The first two look like this.
 
    GBDK, in `main.c`:
 
@@ -68,7 +71,7 @@ Your game has to be marked as a Game Boy Color game: `-Wm-yC` for GBDK's `lcc`, 
    void main(void) {
        // ... your own code loads the tiles and palettes and draws the map ...
 
-       VBK_REG = VBK_ATTRIBUTES; // these three lines only if you chose "Only this object"
+       VBK_REG = VBK_ATTRIBUTES; // these three lines only for "Only this object" or "Only this area"
        fill_bkg_rect(9, 6, 2, 2, 1 | LIGHT_SECOND);
        VBK_REG = VBK_TILES;
 
@@ -86,7 +89,7 @@ Your game has to be marked as a Game Boy Color game: `-Wm-yC` for GBDK's `lcc`, 
 
        ; ... your own code loads the tiles and palettes and draws the map, with the screen off ...
 
-       ld   a, 1          ; these lines only if you chose "Only this object"
+       ld   a, 1          ; these lines only for "Only this object" or "Only this area"
        ldh  [$FF4F], a
        ld   hl, $98C9
        set  4, [hl]
@@ -97,14 +100,22 @@ Your game has to be marked as a Game Boy Color game: `-Wm-yC` for GBDK's `lcc`, 
        call LightSet
    ```
 
-   Take the real lines from the editor, because they name the tiles in your game. If you chose "Only this object" and
+   Take the real lines from the editor, because they name the tiles in your game. If you chose "Only this object" or "Only this area" and
    leave out its lines, the lamp stays dark.
-8. **Add `light.c` or `light.asm` to your build.** In a Makefile, also list `my_light` as something your game depends on,
-   so that a new light table gets built in. The indented lines start with a tab:
+
+   **Does your game draw those tiles again,** while it scrolls or when something changes? Then these lines alone don't last, because writing
+   the attributes again takes the bit away. Add `| LIGHT_SECOND` wherever your game writes the attributes of those tiles.
+
+   **When you leave the scene,** turn the light off, or its marks light the next screen's colors too: `light_control(LIGHT_OFF_TWO);` in C,
+   or `ld a, LIGHT_OFF_TWO` and `call LightControl` in assembly. `light_set` or `LightSet` turns it on again.
+8. **Add `light.c` or `light.asm` to your build.** If a light moves, add `effects.c` or `effects.asm` too. The editor's last box
+   has the command for your light. In a Makefile, also list `my_light` as something your game depends on,
+   so that a new light table gets built in. The indented lines start with a tab. Write out where `lcc` is, even if it is on your PATH:
+   by its name alone it can't find the rest of GBDK.
 
 ```make
 game.gbc: main.c light.c light.h my_light.h
-	lcc -Wm-yC -o game.gbc main.c light.c
+	/path/to/gbdk/bin/lcc -Wm-yC -o game.gbc main.c light.c
 ```
 
 ```make

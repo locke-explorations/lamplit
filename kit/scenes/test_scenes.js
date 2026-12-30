@@ -73,18 +73,25 @@ const worker = data => new Promise((yes, no) => new Worker(__filename, { workerD
   try {
     for (const { id, files } of scenes) for (const f of files) assert(fs.existsSync(path.join(HERE, id, f)), `scenes.json names ${id}/${f}`);
     if (RGBDS !== undefined || GBDK_HOME) {
-      for (const d of ['gbdk', 'rgbds', 'scenes']) fs.cpSync(path.join(KIT, d), path.join(temp, 'kit', d), { recursive: true });
+      for (const d of ['gbdk', 'rgbds', 'scenes', 'example']) fs.cpSync(path.join(KIT, d), path.join(temp, 'kit', d), { recursive: true });
+      // C games are built with GBDK only on the PATH, as somebody would who has never heard of GBDK_HOME
+      const found = { ...process.env, PATH: `${path.join(path.resolve(GBDK_HOME || '.'), 'bin')}:${process.env.PATH}` }; delete found.GBDK_HOME;
       const make = async (id, kit, setting) => {
         const dir = path.join(temp, 'kit/scenes', id, kit);
-        const { stderr } = await run('make', ['-s', setting], { cwd: dir });
+        if (kit == 'gbdk') { // GBDK_HOME goes first when somebody gives it
+          const { stdout } = await run('make', ['-n', '-B', 'GBDK_HOME=/some/gbdk'], { cwd: dir, env: found });
+          assert(stdout.includes('/some/gbdk/bin/lcc -Wm-yC'), `${id}: GBDK_HOME is ignored`);
+        }
+        const { stderr } = await run('make', kit == 'gbdk' ? ['-s', '-B'] : ['-s', setting], { cwd: dir, env: kit == 'gbdk' ? found : process.env });
         assert(!/warning/i.test(stderr), `${id} ${kit}: ${stderr}`);
         built[id + kit] = new Uint8Array(fs.readFileSync(path.join(dir, id + '.gbc')));
       };
       const jobs = [];
       for (const { id } of scenes) {
         if (RGBDS !== undefined) jobs.push(make(id, 'rgbds', 'RGBDS=' + RGBDS));
-        if (GBDK_HOME) jobs.push(make(id, 'gbdk', 'GBDK_HOME=' + path.resolve(GBDK_HOME)));
+        if (GBDK_HOME) jobs.push(make(id, 'gbdk'));
       }
+      if (GBDK_HOME) jobs.push(run('make', ['-s', '-B'], { cwd: path.join(temp, 'kit/example/gbdk'), env: found }));
       await Promise.all(jobs);
     }
     if (RGBDS === undefined) console.log('--  RGBDS: not given, so nothing was built with it');

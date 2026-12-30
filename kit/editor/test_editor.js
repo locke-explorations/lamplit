@@ -1280,6 +1280,7 @@ const tests = {
       const start = read['garden_light/START-HERE.txt'];
       assert(start.includes(kit == 'gbdk' ? 'light_set(&garden_light);' : 'call LightSet') && start.includes('garden_light' + e), 'START-HERE lacks a step');
       if (extra) assert(/light_wave\(LIGHT_FIRE|ld   b, LIGHT_FIRE/.test(start), 'START-HERE lacks the moving light');
+      if (kit == 'gbdk') assert(start.includes(`    /path/to/gbdk/bin/lcc -Wm-yC -o game.gbc main.c light.c${extra ? ' effects.c evening.c' : ''}\n`), 'START-HERE: lcc needs its whole path, or it looks for sdcc in /opt/gbdk');
       assert(!(await page.evaluate(() => window.desk.state().dirty)), 'still warns after the download');
       got[kit + extra] = names.length;
       if (extra) await page.locator('#evening input[value=off]').check({ force: true });

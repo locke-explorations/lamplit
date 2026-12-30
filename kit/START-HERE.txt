@@ -13,11 +13,12 @@ FIVE MINUTES, NOTHING TO INSTALL
 
 1. Open kit/editor.html in your browser. It works offline, and shows a small garden, lit.
 2. Choose "Open your game" and pick your .gbc file. Walk to a place with a lamp in it.
-3. Choose "Light it for me". It guesses the lamps, the walls and the text. It is only a guess.
+3. Choose "Light it for me". It guesses the lamps, the walls and the text from colors and shapes. It can miss some, or
+   take a bright monster for a lamp.
 4. Choose "Freeze the picture" and click what it got wrong: "Gives light" for a lamp, "Blocks light" for a wall.
    Under "Moves like", a lamp can flicker like a fire. "Split" shows your game with and without the light.
 5. Choose GBDK or RGBDS, then "Download everything for my game". The .zip has your light, the code it needs and the
-   lines that go into your game.
+   lines that go into your game. Unpack it and copy the files inside next to your source files.
 
 
 A NEW GAME, FROM A SCENE THAT ALREADY GLOWS
