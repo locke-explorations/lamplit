@@ -27,4 +27,6 @@ One film shows a real console: [the light on a real Chromatic](on-a-real-chromat
 The `.webp` files are the ones in the guides, each with a still for people who have moving pictures switched off. [`clips.py`](clips.py) makes them: it plays the cartridges in the emulator, so every dot is the one the cartridge shows.
 Animated WebP keeps all the colors. The GIFs that were here before had to do with 256, and a soft glow showed bands.
 
+`editor.webp` shows the light editor at work in Chromium. [`editor.js`](editor.js) presses the buttons and films it. The game is the kit's campfire, which hears that there is no light part and so stays in its flat colors.
+
 `on-a-real-chromatic.webp` puts the phone's film beside the same moment of the same game in the emulator.

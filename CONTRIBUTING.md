@@ -50,6 +50,7 @@ If you got stuck, [find the right guide or report a problem](SUPPORT.md) using a
   | First page (browser) | `node tools/test_front_page.js` |
   | "Only this object", from the editor to a built game, for both toolkits | `RGBDS=/path/to/rgbds/ GBDK_HOME=/path/to/gbdk node kit/test_only_this.js` |
   | Command-line tool and light table presets | `node kit/test_lamplit.js`, `node kit/test_dev.js` and `python3 kit/presets/test_presets.py` |
+  | The developer kit download, unpacked and tried | `python3 tools/test_dev_kit.py`, with `GBDK_HOME=/path/to/gbdk RGBDS=/path/to/rgbds/` in front to build its games too |
   | USB detection with a simulated device (browser) | `node chromatic/test/usb_page.js` |
   | Chromatic instructions and script with a stand-in loader | `python3 chromatic/test/wording.py` and `sh chromatic/test/trials.sh` |
   | Music composer, builder and engine | `python3 music/test_composer.py`, `python3 music/test_build.py` and `python3 music/test_engine.py` |
@@ -63,7 +64,7 @@ If you got stuck, [find the right guide or report a problem](SUPPORT.md) using a
 
   To compare the recordings with the C model and try the planted faults, follow the `light` job in the workflow.
 - **Check failed or cancelled?** Look at the latest run for the branch or pull request. Retrying an older run of the same event can cancel a newer one. If GitHub says no runner picked up the job and no steps ran, ask a maintainer to retry that job in the original run. A separate manual run won't update it. If a test failed, include the first failing step in your report.
-- **Changed a download?** Run `python3 tools/test_packaging.py` with the synthetic examples. For the GB Studio starter, review the [file list](baked/player/gbstudio/starter-files.txt) when an example file changes name or is added or removed. Run `python3 baked/player/gbstudio/pack.py check` to compare with the stored ZIP.
+- **Changed a download?** Run `python3 tools/test_packaging.py` with the synthetic examples. For the GB Studio starter, review the [file list](baked/player/gbstudio/starter-files.txt) when an example file changes name or is added or removed. Run `python3 baked/player/gbstudio/pack.py check` to compare with the stored ZIP. The developer kit isn't stored here: `python3 tools/package_kit.py FOLDER` makes it for a release.
 - **Not sure?** Ask in an issue. There are no silly questions here.
 
 ## When a pull request is ready

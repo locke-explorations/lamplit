@@ -6,7 +6,7 @@
 [![License for your game: MIT](https://img.shields.io/badge/for_your_game-MIT-895602)](#license)
 [![License for the chip and the scenes: GPL-3.0](https://img.shields.io/badge/chip_and_scenes-GPL--3.0-6a5acd)](#license)
 
-**[▶ Play it in your browser](https://locke-explorations.github.io/lamplit/play.html#lakeside-night) · [Light your own picture](https://locke-explorations.github.io/lamplit/maker.html) · [Chromatic demo guide](chromatic/README.md)**
+**[▶ Play it in your browser](https://locke-explorations.github.io/lamplit/play.html#lakeside-night) · [Light up your game](https://locke-explorations.github.io/lamplit/kit/editor.html) · [Light your own picture](https://locke-explorations.github.io/lamplit/maker.html) · [Chromatic demo guide](chromatic/README.md)**
 
 <p align="center">
 <picture>
@@ -26,11 +26,38 @@ One moment, three views. The film shows the built-in demo on one ModRetro Chroma
 **Just play.** Choose from twelve scenes. Seven run as ordinary cartridges. Five use the live lighting engine in the emulator.<br>
 **[▶ Play](https://locke-explorations.github.io/lamplit/play.html)** · [All scenes](scenes/README.md)
 
-**Make a scene or a game for Game Boy Color.** Hang lamps in a picture and get a cartridge file, in your browser, without code. The light is *baked*: lamps switch, dim and flicker and water moves, but the lamps stay where they are. There is a plugin for GB Studio, and code for C and assembly. MIT license, including commercial games.<br>
-**[Open the scene maker](https://locke-explorations.github.io/lamplit/maker.html)** · **[GB Studio starter kit](https://github.com/locke-explorations/lamplit/raw/5681efc331e9d80001a81dafc3a129b7c637f2b5/baked/player/gbstudio/lamplit-gb-studio-starter-1.1.0.zip)** (0.2 MB) · [Scene maker guide](baked/README.md)
+**Make a game with it.** There are two kinds of light. Both are free, also for games you sell.
 
-**Explore the live light, an experiment for the ModRetro Chromatic and emulators.** Say which colors glow and which block light, and an engine in the console's FPGA does the rest. Everything can move: lamps, walls, shadows, the view. In simulation it finishes 30 light pictures a second. It takes about 300 bytes in your game and almost no processor time. **On 29 December 2026 games on a real cartridge showed this light for the first time:** the kit's small garden, then a full homebrew game. Both ran on one Chromatic with an experimental chip file. [What was seen](TESTED.md#has-it-run-from-a-real-cartridge). That file isn't in the download, and nobody else has tried it yet. MIT license for the code in your game, GPL-3.0 for the chip.<br>
-**[Open the light editor](https://locke-explorations.github.io/lamplit/kit/editor.html)** · [Live lighting guide](kit/README.md) · [On a Chromatic](chromatic/README.md)
+| | Live light | Baked light |
+|---|---|---|
+| **What it does** | You say which colors glow and which block light. Everything can move: lamps, walls, shadows, the view, an evening that passes | Lamps switch, dim and flicker and water moves, but the lamps stay where they are |
+| **Where it shows** | In the emulator here, and on a ModRetro Chromatic with a changed chip. On an ordinary console your game is made to look as usual | Made for any Game Boy Color |
+| **What you use** | C (GBDK) or assembly (RGBDS) | GB Studio, C, assembly, or no code at all |
+| **What it costs your game** | About 300 bytes and almost no processor time | 6 KB for a scene, 2.3 KB for each state of its lamps, and a third to two thirds of the processor while it shows |
+| **Open** | **[The light editor](https://locke-explorations.github.io/lamplit/kit/editor.html)** | **[The scene maker](https://locke-explorations.github.io/lamplit/maker.html)** |
+| **Download** | The editor packs it for your game: your light, the code and the steps in one .zip | **[GB Studio starter kit](https://github.com/locke-explorations/lamplit/raw/5681efc331e9d80001a81dafc3a129b7c637f2b5/baked/player/gbstudio/lamplit-gb-studio-starter-1.1.0.zip)** (0.2 MB) |
+| **Read** | [The kit guide, with your first lamp in nine steps](kit/README.md#your-first-lamp) | [Scene maker guide](baked/README.md) |
+
+<p align="center">
+<picture>
+<source media="(prefers-reduced-motion: reduce)" srcset="media/editor-still.webp">
+<img src="media/editor.webp" width="840" alt="The light editor in a browser, with a campfire game in flat colors. One click on Light it for me turns it to night and the fire glows. The moon is clicked and lights the sky, the fire starts to flicker, and a line slides across the picture to compare it with the game before">
+</picture>
+</p>
+
+A game without light, and the light editor in a browser: **Light it for me,** then a click on the moon and one on the fire.
+
+**Five small games to build on,** with fires that flicker, fireworks, fireflies and a sun that sets. [Play them in your browser](https://locke-explorations.github.io/lamplit/index.html#examples), change their light, or [take the code](kit/scenes/README.md) in C or assembly. The art is yours to use too.
+
+<p align="center">
+<img src="kit/scenes/campfire/lit.png" width="19%" alt="A campfire lights a clearing, a tent and a camper">
+<img src="kit/scenes/fireflies/lit.png" width="19%" alt="Fireflies glow in a meadow by a pond">
+<img src="kit/scenes/fireworks/lit.png" width="19%" alt="Pink fireworks over a harbor town">
+<img src="kit/scenes/lanterns/lit.png" width="19%" alt="Colored paper lanterns light a street of old houses">
+<img src="kit/scenes/sunset/lit.png" width="19%" alt="The sun sets over the sea beside a lighthouse">
+</p>
+
+**Has the live light run on a real console?** On one so far. On 29 December 2026 games on a real cartridge showed it for the first time, on one Chromatic with an experimental chip file: the kit's small garden, then a full homebrew game. [What was seen](TESTED.md#has-it-run-from-a-real-cartridge). That file isn't public, and nobody else has tried it yet. The demo you can load yourself has [its own guide](chromatic/README.md).
 
 ## Start here
 
@@ -43,7 +70,8 @@ Playing, making a scene and lighting a game all work in your browser, with nothi
 3. **Make your own.** Open [the scene maker](https://locke-explorations.github.io/lamplit/maker.html), choose **Example: lanterns** or open a picture, hang lamps and press **Make the cartridge**.
    Leave moving water off for the [GB Studio plugin](baked/player/gbstudio/README.md) or GBDK C. For waves, choose **Tap the water**, tap the pond and build again. Use the cartridge or follow the [assembly guide](baked/README.md).
    New to this? The [GB Studio starter kit for 4.3.3](https://github.com/locke-explorations/lamplit/raw/5681efc331e9d80001a81dafc3a129b7c637f2b5/baked/player/gbstudio/lamplit-gb-studio-starter-1.1.0.zip) is a small finished game to take apart.
-4. **Light a game you're writing.** Open it in [the light editor](https://locke-explorations.github.io/lamplit/kit/editor.html), click a lamp, click a wall, and add the few lines it gives you. [The guide has your first lamp in nine steps](kit/README.md#your-first-lamp).
+4. **Light a game you're writing.** Open it in [the light editor](https://locke-explorations.github.io/lamplit/kit/editor.html) and choose **Light it for me**. That is a first guess. Click a lamp or a wall to change it, then choose **Download everything for my game** and add the few lines it shows you. [The guide has your first lamp in nine steps](kit/README.md#your-first-lamp).
+   No game yet? Start from one of the five above. In a copy of this repository, `node kit/lamplit.js init ../my-game --scene campfire` makes a project of its own, and `make dev` there shows every change as you save. [What you need](kit/README.md#three-ways-to-start)
 5. **See the live light on a Chromatic.** [Read all five steps first](chromatic/README.md). The demo runs one built-in game with the cartridge slot empty. The film shows the demo after a direct load with openFPGALoader. The current Mac script has been tested with stand-ins only.
 
 > [!WARNING]
@@ -169,7 +197,7 @@ The light works and glows on a real console. We'd love your help to make it some
 | See every scene, with its source | [`scenes/`](scenes/README.md) |
 | Bake light with your own script, or into your game | [`baked/`](baked/README.md). It can also make [the time of day and sunlight through leaves](baked/README.md#time-of-day-curves-and-dappled-sunlight) |
 | Put a glowing scene in a GB Studio game | [`baked/player/gbstudio/`](baked/player/gbstudio/README.md) |
-| Add the live light to a game | [`kit/`](kit/README.md). Its [command-line tool](kit/README.md#command-line-tool-lamplitjs) starts a project for you, there are [six light tables](kit/presets/README.md) to begin with, and [an evening](kit/README.md#an-evening-that-passes) can pass while the game runs |
+| Add the live light to a game | [`kit/`](kit/README.md). Its [command-line tool](kit/README.md#command-line-tool-lamplitjs) starts a project for you, there are [five scenes](kit/scenes/README.md) and [six light tables](kit/presets/README.md) to begin with, [lights can move](kit/README.md#lights-that-move) and [an evening](kit/README.md#an-evening-that-passes) can pass while the game runs |
 | Add it to an emulator or another FPGA | [`SPEC.md`](SPEC.md), then [`emulator/`](emulator/README.md) |
 | Read or build the chip part | [`chip/`](chip/README.md) |
 | Use the music, or write some | [`music/`](music/README.md) |
@@ -178,7 +206,7 @@ The light works and glows on a real console. We'd love your help to make it some
 
 **Keeping an offline copy?** Replace the 1.0 `maker.html` before opening scene files. [Version 1.1](https://github.com/locke-explorations/lamplit/releases/tag/v1.1) fixes how the maker opens scenes. The release has three small ZIPs and their checksums. The v1.1 source archive contains the older page controls.
 
-**Want all of it on your computer?** The starter kit above is enough to make a game. For the whole project, choose **Code**, then **Download ZIP** (about 150 MB, mostly films), and unpack it.
+**Want all of it on your computer?** The GB Studio kit or the light editor is enough to make a game. For the whole project, choose **Code**, then **Download ZIP** (about 150 MB, mostly films), and unpack it.
 
 `maker.html`, `kit/editor.html` and `play.html` work offline. Keep `play/` beside `play.html`. If a scene script fails to load from disk, the player tries the project website. The maker’s **Play the finished scenes** link also goes to the website. Open `play.html` directly to use the local player.
 
