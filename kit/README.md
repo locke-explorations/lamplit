@@ -27,7 +27,16 @@ Your game has to be marked as a Game Boy Color game: `-Wm-yC` for GBDK's `lcc`, 
 ## Three ways to start
 
 - **You have a game:** [light it in the editor](#your-first-lamp). Nothing to install.
-- **You want something to build on:** take one of [the five glowing scenes](scenes/README.md) apart.
+- **You want something to build on:** start from [a glowing scene](scenes/README.md). You need Node, make, and GBDK or RGBDS.
+
+  ```sh
+  node kit/lamplit.js doctor
+  node kit/lamplit.js init ../my-game --scene campfire
+  cd ../my-game
+  make dev
+  ```
+
+  `make dev` opens the project in the light editor, at an address only your computer can reach. Save a source file, and it builds the game and shows the new one.
 - **You want to see how it's done:** read [the garden](example/). The lines marked `>>> LIGHT` are everything the light needs.
 
 ## Your first lamp
@@ -267,9 +276,14 @@ leaves out the first 64 bytes, which are implicitly zero.
 | `node kit/lamplit.js bundle <game.gbc> [file.table] -o out.lamplit [--name my_game]` | Packs a `.gbc` ROM and optional normalized 132-byte `.table` into a versioned `.lamplit` v1 JSON bundle (`format: "lamplit-bundle"`, `version: 1`, `name`, `title`, `cgb`, `romSize`, `romSha256`, base64 `rom`, optional `tableSize`, `tableSha256`, base64 `table`) |
 | `node kit/lamplit.js bundle verify <file.lamplit> [--json]` | Validates magic, version, safe name (no path traversal), base64, sizes, SHA-256 digests, CGB header match, and table bytes |
 | `node kit/lamplit.js bundle unpack <file.lamplit> -o <dir>` | Safely verifies and extracts `<name>.gbc` and optional `<name>.table` with atomic writes |
-| `node kit/lamplit.js init <dir> [--kit gbdk\|rgbds] [--name my_game]` | Scaffolds a starter project (refusing to overwrite an existing folder) with `light.{c,h}` or `light.asm`, `light.inc` and `light_table.inc`, minimal `main.c`/`main.asm`, `<name>_light.{h,inc}`, and a `Makefile` with `inspect`, `preview`, and `bundle` targets |
+| `node kit/lamplit.js init <dir> [--kit gbdk\|rgbds] [--scene name \| --blank] [--name my_game]` | Starts a project of its own from a glowing scene, with a `Makefile`, a `build.bat` and a README. It never writes over an existing folder. `init --list` shows the scenes. `--blank` gives one lamp and two walls |
+| `node kit/lamplit.js dev [game.gbc \| folder] [--port N] [--open] [--no-make]` | Opens the light editor on your game, for this computer only. When you save a source file it builds the game and shows the new one, or what went wrong. **Save into my project** in the editor writes the light table and keeps the version before as `.bak` |
+| `node kit/lamplit.js doctor` | Says whether Node, make, GBDK and RGBDS are here, and where to get what's missing |
+| `node kit/lamplit.js --version` | Prints the version, for bug reports |
 
-Run the CLI test suite with `node kit/test_lamplit.js`.
+`build.bat` is for Windows without make. We haven't tried it, or `dev`, on Windows yet.
+
+Run the CLI test suites with `node kit/test_lamplit.js` and `node kit/test_dev.js`.
 
 ### Start with a scene from Maker
 

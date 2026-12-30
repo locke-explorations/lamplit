@@ -51,12 +51,15 @@ function prepare(looks, most, mind) {
   while (D < Math.min(F, most) && got < all * 0.9995) got += values[D++];
   const axes = vectors.slice(0, D), T = new Float32Array(N * D);
   for (let n = 0; n < N; n++) { at(n, v); for (let d = 0; d < D; d++) { let s = 0; for (let f = 0; f < F; f++) s += (v[f] - mean[f]) * axes[d][f]; T[n * D + d] = s; } }
-  // a point rounded to colors the console has, in every look
-  const full = new Float64Array(F), round = (c, o) => {
-    for (let f = 0; f < F; f++) { let s = mean[f]; for (let d = 0; d < D; d++) s += axes[d][f] * c[o + d]; const e = EYE[f % 3]; full[f] = Math.round(clamp(s / e, 1) * 31) / 31 * e - mean[f]; }
+  return { T, w, D, mean, axes };
+}
+// gives a function that rounds a point to colors the console has, in every look
+function rounding({ D, mean, axes }) {
+  const F = mean.length, full = new Float64Array(F);
+  return (c, o) => {
+    for (let f = 0; f < F; f++) { let s = mean[f]; for (let d = 0; d < D; d++) s += axes[d][f] * c[o + d]; const e = EYE[f % 3]; full[f] = Math.round(Math.min(1, Math.max(0, s / e)) * 31) / 31 * e - mean[f]; }
     for (let d = 0; d < D; d++) { let s = 0; for (let f = 0; f < F; f++) s += axes[d][f] * full[f]; c[o + d] = s; }
   };
-  return { T, w, D, round };
 }
 function eigen(m) { // Jacobi, largest first
   const n = m.length, a = m.map(r => Float64Array.from(r)), v = a.map((r, i) => { const e = new Float64Array(n); e[i] = 1; return e; });
@@ -73,9 +76,11 @@ function eigen(m) { // Jacobi, largest first
   const o = [...a.keys()].sort((i, j) => a[j][j] - a[i][i]); return { values: o.map(i => a[i][i]), vectors: o.map(i => v[i]) };
 }
 
+// what a dot costs between two colors, at the best mix of them. a and b: how far it is from each, gap: how far they are from each other
+function cost(a, b, gap, lam) { const s = (a - b + gap) * 0.5; if (s <= 0) return a; if (s >= gap) return a - 2 * s + gap; const f = s / gap; return a - 2 * f * s + f * f * gap + lam * f * (1 - f) * gap; }
 // ---- first pass: which colors, and which palette for each tile. Dithering between two colors is part of the plan ------------
 function plan(pic, P, opt, rnd, start) {
-  const { T, w, D, round } = pic, S = steps(P), of = stepOf(P), lam = opt.grain, E = S * 16;
+  const { T, w, D } = pic, round = rounding(pic), S = steps(P), of = stepOf(P), lam = opt.grain, E = S * 16;
   let C = new Float32Array(E * D); const tile = new Uint8Array(360).fill(255), err = new Float32Array(360), pair = new Uint8Array(N), mix = new Float32Array(N), gap = new Float32Array(S * 4 * 6);
   const k0 = new Uint8Array(64), m0 = new Float32Array(64), k1 = new Uint8Array(64), m1 = new Float32Array(64), dist = new Float32Array(4);
   const NN = new Float64Array(S * 4 * 16), SS = new Float64Array(S * 4 * 4 * D), used = new Uint32Array(S * 4);
@@ -93,14 +98,15 @@ function plan(pic, P, opt, rnd, start) {
       for (let turn = 0; turn < 8; turn++) {
         let a = turn; if (was < 8) { if (turn === 0) a = was; else if (turn <= was) a = turn - 1; if (turn && !everything && rnd() > 0.3) continue; }
         let e = 0;
-        for (let y = 0; y < 8 && e < best; y++) {
+        look: for (let y = 0; y < 8; y++) {
           const i = of[(y0 + y) * 2 + (a >> 2)] * 4 + (a & 3), c = i * 4 * D, g = i * 6; let n = (y0 + y) * W + x0;
           for (let x = 0; x < 8; x++, n++) {
             const p = n * D; let d0 = 0, d1 = 0, d2 = 0, d3 = 0;
             for (let q = 0; q < D; q++) { const v = T[p + q]; let z = v - C[c + q]; d0 += z * z; z = v - C[c + D + q]; d1 += z * z; z = v - C[c + 2 * D + q]; d2 += z * z; z = v - C[c + 3 * D + q]; d3 += z * z; }
-            dist[0] = d0; dist[1] = d1; dist[2] = d2; dist[3] = d3; let be = 1e30, k = 0, u = 0;
-            for (let z = 0; z < 6; z++) { const gg = gap[g + z], da = dist[A[z]], s = (da - dist[B[z]] + gg) * 0.5; let f = s / gg; f = f < 0 ? 0 : f > 1 ? 1 : f; const v = da - 2 * f * s + f * f * gg + lam * f * (1 - f) * gg; if (v < be) { be = v; k = z; u = f; } }
-            if (be > 0) e += w[n] * be; k1[y * 8 + x] = k; m1[y * 8 + x] = u;
+            d0 = Math.fround(d0); d1 = Math.fround(d1); d2 = Math.fround(d2); d3 = Math.fround(d3); let k = 0, be = cost(d0, d1, gap[g], lam), v = cost(d0, d2, gap[g + 1], lam); if (v < be) { be = v; k = 1; }
+            v = cost(d0, d3, gap[g + 2], lam); if (v < be) { be = v; k = 2; } v = cost(d1, d2, gap[g + 3], lam); if (v < be) { be = v; k = 3; } v = cost(d1, d3, gap[g + 4], lam); if (v < be) { be = v; k = 4; } v = cost(d2, d3, gap[g + 5], lam); if (v < be) { be = v; k = 5; }
+            dist[0] = d0; dist[1] = d1; dist[2] = d2; dist[3] = d3;
+            if (be > 0) e += w[n] * be; if (e >= best) break look; const gg = gap[g + k]; k1[y * 8 + x] = k; m1[y * 8 + x] = Math.max(0, Math.min(1, (dist[A[k]] - dist[B[k]] + gg) * 0.5 / gg));
           }
         }
         if (e < best) { best = e; ba = a; k0.set(k1); m0.set(m1); }
@@ -155,27 +161,30 @@ class Dots {
     const D = this.D, g = this.g[n], X = this.X, K = this.K, y = Math.floor(n / W), x = n % W; for (let q = 0; q < D; q++) this.E[n * D + q] += d[q] * g;
     for (let q = 0; q < D; q++) { const v = d[q] * g; if (v === 0) continue; for (let j = 0, k = 0; j < KW; j++) { let o = ((y + j) * BW + x) * D + q; for (let i = 0; i < KW; i++, k++, o += D) X[o] += K[k] * v; } }
   }
-  gain(n, p, c) { // what replacing color p by color c at dot n would cost
-    const D = this.D, C = this.C, g = this.g[n], x = ((Math.floor(n / W) + R) * BW + n % W + R) * D, m = this.mu + this.nu, e = n * D; let s = 0, t = 0, u = 0;
-    for (let q = 0; q < D; q++) { const d = (C[c + q] - C[p + q]) * g; s += d * d; t += d * this.X[x + q]; u += d * (this.E[e + q] + (this.back ? this.back[e + q] : 0)); }
+  gain(n, p, c) { return this.change(n, p, c, this.X, ((Math.floor(n / W) + R) * BW + n % W + R) * this.D, this.E, n * this.D); }
+  change(n, p, c, X, x, E, e) { // what replacing color p by color c at dot n would cost. X from x on and E from e on: what is wrong there, blurred and as it is
+    const { D, C, back } = this, g = this.g[n], m = this.mu + this.nu; let s = 0, t = 0, u = 0;
+    for (let q = 0; q < D; q++) { const d = (C[c + q] - C[p + q]) * g; s += d * d; t += d * X[x + q]; u += d * (E[e + q] + (back ? back[n * D + q] : 0)); }
     return s * (this.K[R * KW + R] + m) + 2 * t + 2 * m * u;
   }
   set(n, p, c) { const D = this.D; for (let q = 0; q < D; q++) this.d[q] = this.C[c + q] - this.C[p + q]; this.add(n, this.d); }
   each() { let k = 0; const D = this.D; for (let n = 0; n < N; n++) { const b = this.color(n, this.tile[this.t(n)]), i = this.dots[n]; let be = -1e-7, z = i; for (let j = 0; j < 4; j++) if (j !== i) { const v = this.gain(n, b + i * D, b + j * D); if (v < be) { be = v; z = j; } } if (z !== i) { this.set(n, b + i * D, b + z * D); this.dots[n] = z; k++; } } return k; }
-  palettes() { // would another palette suit a tile better?
-    const D = this.D, X = this.X, E = this.E, L = 8 + 2 * R; let count = 0; const sx = new Float32Array(L * L * D), se = new Float32Array(64 * D), bx = new Float32Array(L * L * D), be = new Float32Array(64 * D), ni = new Uint8Array(64), bi = new Uint8Array(64);
-    const copy = (y0, x0, x, e, back) => { for (let j = 0; j < L; j++) { const o = ((y0 + j) * BW + x0) * D; if (back) X.set(x.subarray(j * L * D, (j + 1) * L * D), o); else x.set(X.subarray(o, o + L * D), j * L * D); } for (let j = 0; j < 8; j++) { const o = ((y0 + j) * W + x0) * D; if (back) E.set(e.subarray(j * 8 * D, (j + 1) * 8 * D), o); else e.set(E.subarray(o, o + 8 * D), j * 8 * D); } };
+  palettes() { // would another palette suit a tile better? Each is tried on a copy of the tile. Then the best one's steps are done for real
+    const { D, X, E, C, K } = this, sx = new Float32Array(64 * D), se = new Float32Array(64 * D), x = new Float32Array(64 * D), e = new Float32Array(64 * D), v = new Float64Array(D), ni = new Uint8Array(64); let count = 0;
     for (let t = 0; t < 360; t++) {
-      const y0 = Math.floor(t / 20) * 8, x0 = t % 20 * 8, a0 = this.tile[t]; let best = -1e-6, ba = -1; copy(y0, x0, sx, se);
+      const y0 = Math.floor(t / 20) * 8, x0 = t % 20 * 8, a0 = this.tile[t]; let best = -1e-6, ba = -1, way;
+      for (let j = 0; j < 8; j++) { const o = ((y0 + j + R) * BW + x0 + R) * D, i = ((y0 + j) * W + x0) * D; sx.set(X.subarray(o, o + 8 * D), j * 8 * D); se.set(E.subarray(i, i + 8 * D), j * 8 * D); }
       for (let a = 0; a < 8; a++) if (a !== a0) {
-        let tot = 0;
+        let tot = 0; const steps = []; x.set(sx); e.set(se);
         for (let pass = 0; pass < 2; pass++) for (let k = 0; k < 64; k++) {
-          const n = (y0 + (k >> 3)) * W + x0 + (k & 7), c = this.color(n, a), p = pass ? c + ni[k] * D : this.color(n, a0) + this.dots[n] * D; let e = 1e30, z = 0;
-          for (let j = 0; j < 4; j++) { const v = this.gain(n, p, c + j * D); if (v < e) { e = v; z = j; } } if (pass && e >= 0) continue; tot += e; this.set(n, p, c + z * D); ni[k] = z;
+          const n = (y0 + (k >> 3)) * W + x0 + (k & 7), c = this.color(n, a), p = pass ? c + ni[k] * D : this.color(n, a0) + this.dots[n] * D; let low = 1e30, z = 0;
+          for (let j = 0; j < 4; j++) { const f = this.change(n, p, c + j * D, x, k * D, e, k * D); if (f < low) { low = f; z = j; } } if (pass && low >= 0) continue; tot += low; ni[k] = z; steps.push(n, p, c + z * D, z);
+          for (let q = 0; q < D; q++) { v[q] = Math.fround(C[c + z * D + q] - C[p + q]) * this.g[n]; e[k * D + q] += v[q]; } // as set() does it, inside of the tile only
+          for (let j = Math.max(0, (k >> 3) - R); j <= Math.min(7, (k >> 3) + R); j++) for (let i = Math.max(0, (k & 7) - R), o = (j * 8 + i) * D; i <= Math.min(7, (k & 7) + R); i++) { const b = K[(j - (k >> 3) + R) * KW + i - (k & 7) + R]; for (let q = 0; q < D; q++, o++) x[o] += b * v[q]; }
         }
-        if (tot < best) { best = tot; ba = a; bi.set(ni); copy(y0, x0, bx, be); } copy(y0, x0, sx, se, true);
+        if (tot < best) { best = tot; ba = a; way = steps; }
       }
-      if (ba >= 0) { count++; this.tile[t] = ba; for (let k = 0; k < 64; k++) this.dots[(y0 + (k >> 3)) * W + x0 + (k & 7)] = bi[k]; copy(y0, x0, bx, be, true); }
+      if (ba >= 0) { count++; this.tile[t] = ba; for (let i = 0; i < way.length; i += 4) { this.set(way[i], way[i + 1], way[i + 2]); this.dots[way[i]] = way[i + 3]; } }
     }
     return count;
   }
@@ -205,14 +214,26 @@ const DEFAULTS = { every: 2, tries: 4, rounds: 160, grain: 0.6, blur: 1.5, exact
 // looks: pictures that share their tiles. fitOn: indexes of the looks the tiles are made for (all of them if left out).
 // Returns { every, dots (N), tile (360), colors: [Uint16Array(steps * 16) for each look] }
 function bake(looks, options, fitOn, say) {
-  const opt = Object.assign({}, DEFAULTS, options), P = opt.every, on = fitOn || looks.map((_, i) => i), pic = prepare(on.map(i => looks[i]), opt.axes, opt.mind); say = say || (() => {});
-  let best = null; for (let t = 0; t < (opt.start ? 1 : opt.tries); t++) { const f = plan(pic, P, opt, random(opt.seed + t), opt.start); if (!best || f.error < best.error) best = f; say((t + 1) / (opt.tries + 2)); }
-  const d = new Dots(pic, P, opt, best, opt.before).run(opt.touch), list = d.members(); say((opt.tries + 1) / (opt.tries + 2));
+  const b = begin(looks, options, fitOn), tried = [];
+  while (tried.length < b.tries) { tried.push(attempt(b.share, tried.length)); if (say) say(tried.length / (b.tries + 2)); }
+  return finish(b, tried, say);
+}
+// The same in steps, to spread the work: no try needs another one, so attempt(share, 0), attempt(share, 1)... can run side by side.
+// share and what attempt() gives can be sent to a worker and back. finish() wants all of them, in order
+function begin(looks, options, fitOn) {
+  const opt = Object.assign({}, DEFAULTS, options), on = fitOn || looks.map((_, i) => i), pic = prepare(on.map(i => looks[i]), opt.axes, opt.mind), { every, rounds, grain, seed, start } = opt;
+  return { by: 'Glow', tries: start ? 1 : opt.tries, share: { pic, opt: { every, rounds, grain, seed, start } }, looks, opt };
+}
+const attempt = ({ pic, opt }, t) => plan(pic, opt.every, opt, random(opt.seed + t), opt.start);
+function finish({ share: { pic }, tries, looks, opt }, tried, say) {
+  const P = opt.every, best = tried.reduce((a, b) => b.error < a.error ? b : a); say = say || (() => {});
+  const d = new Dots(Object.assign({ round: rounding(pic) }, pic), P, opt, best, opt.before).run(opt.touch), list = d.members(); say((tries + 1) / (tries + 2));
   // the tiles are done. Now the best colors for every look
   const out = { every: P, dots: d.dots, tile: d.tile, colors: [], planned: d.C, left: d.left(), axes: pic.D };
   let weights = null, last = null;
   looks.forEach(p => {
-    const one = { T: Float32Array.from(p, (v, i) => v * EYE[i % 3]), w: pic.w, D: 3, round: (c, o) => { for (let q = 0; q < 3; q++) c[o + q] = Math.round(Math.min(1, Math.max(0, c[o + q] / EYE[q])) * 31) / 31 * EYE[q]; } };
+    const T = new Float32Array(N * 3); for (let i = 0; i < T.length; i++) T[i] = p[i] * EYE[i % 3];
+    const one = { T, w: pic.w, D: 3, round: (c, o) => { for (let q = 0; q < 3; q++) c[o + q] = Math.round(Math.min(1, Math.max(0, c[o + q] / EYE[q])) * 31) / 31 * EYE[q]; } };
     const C = new Float32Array(steps(P) * 48); list.forEach((m, i) => { if (!m.length) { if (last) for (let q = 0; q < 3; q++) C[i * 3 + q] = last[i * 3 + q]; return; } let s = 0; for (const n of m) { s += pic.w[n]; for (let q = 0; q < 3; q++) C[i * 3 + q] += pic.w[n] * one.T[n * 3 + q]; } for (let q = 0; q < 3; q++) C[i * 3 + q] /= s; one.round(C, i * 3); });
     const e = new Dots(one, P, Object.assign({}, opt, { calm: 0 }), { colors: C, tile: d.tile, dots: d.dots }); weights = weights || list.map(m => m.length ? e.weigh(m) : 0);
     for (let i = 0; i < 14; i++) if (e.recolor(list, weights) < 8) break;
@@ -229,5 +250,5 @@ function show(b, look) {
 // 5760 bytes of tiles, then 360 of attributes
 function tiles(b) { const o = new Uint8Array(6120); for (let n = 0; n < N; n++) { const y = Math.floor(n / W), x = n % W, t = (y >> 3) * 20 + (x >> 3), v = b.dots[n], at = t * 16 + (y & 7) * 2, bit = 0x80 >> (x & 7); if (v & 1) o[at] |= bit; if (v & 2) o[at + 1] |= bit; } o.set(b.tile, 5760); return o; }
 function colors(b, look) { const c = b.colors[look || 0], o = new Uint8Array(c.length * 2); c.forEach((v, i) => { o[i * 2] = v & 255; o[i * 2 + 1] = v >> 8; }); return o; }
-return { W, H, N, steps, bake, show, tiles, colors, DEFAULTS };
+return { W, H, N, steps, bake, begin, attempt, finish, show, tiles, colors, DEFAULTS };
 });

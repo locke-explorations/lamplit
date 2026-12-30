@@ -386,11 +386,11 @@ async function runTests() {
       assert.match(runCli(['bundle', 'verify', badCgb], true).stderr, /CGB flag mismatch/);
     });
 
-    await check('init scaffolds gbdk and rgbds projects and refuses existing dir', async () => {
-      const gbdkDir = path.join(tmp, 'proj-gbdk');
-      const rgbdsDir = path.join(tmp, 'proj-rgbds');
+    for (const blank of [['--blank'], []]) await check(`init scaffolds gbdk and rgbds projects and refuses existing dir ${blank.length ? '(empty starter)' : '(from the first scene)'}`, async () => {
+      const gbdkDir = path.join(tmp, 'proj-gbdk' + blank.length);
+      const rgbdsDir = path.join(tmp, 'proj-rgbds' + blank.length);
 
-      runCli(['init', gbdkDir, '--kit', 'gbdk', '--name', 'torch_quest']);
+      runCli(['init', gbdkDir, '--kit', 'gbdk', '--name', 'torch_quest', ...blank]);
       for (const f of ['light.c', 'light.h', 'torch_quest_light.h', 'main.c', 'Makefile']) {
         assert.ok(fs.existsSync(path.join(gbdkDir, f)), `missing ${f} in gbdk project`);
       }
@@ -404,7 +404,7 @@ async function runTests() {
       assert.match(gbdkMk, /preview:/);
       assert.match(gbdkMk, /-Wm-yC/);
 
-      runCli(['init', rgbdsDir, '--kit', 'rgbds', '--name', 'lantern_run']);
+      runCli(['init', rgbdsDir, '--kit', 'rgbds', '--name', 'lantern_run', ...blank]);
       for (const f of ['light.asm', 'light.inc', 'light_table.inc', 'lantern_run_light.inc', 'main.asm', 'Makefile']) {
         assert.ok(fs.existsSync(path.join(rgbdsDir, f)), `missing ${f} in rgbds project`);
       }
@@ -419,7 +419,7 @@ async function runTests() {
 
       const asm = fs.readFileSync(path.join(rgbdsDir, 'main.asm'), 'utf8');
       // The BC counter test overwrites A on every iteration.
-      assert.match(asm, /^\.clearMap\s+xor a\s+ld \[hl\+\], a/m);
+      if (blank.length) assert.match(asm, /^\.clearMap\s+xor a\s+ld \[hl\+\], a/m);
       for (const mk of [gbdkMk, rgbdsMk]) {
         assert.match(mk, /^\.DELETE_ON_ERROR:$/m);
         assert.match(mk, /^LAMPLIT \?= node "\$\(LAMPLIT_CLI\)"$/m);
