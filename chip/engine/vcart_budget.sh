@@ -3,6 +3,7 @@
 # Copyright (C) 2026 locke-explorations
 # Sweeps simulated virtual-cartridge PSRAM contention against the light engine relocated to BASE=$200000
 # (leaving $400000..$77FFFF free for ChromatiX's Virtual Cartridge, with vcart given higher priority).
+# The traffic is made up at steady rates. It is not measured from a game.
 # Prints a Markdown table of frame time, margin vs the 33.49 ms budget, PSRAM share, and pixel accuracy.
 #   ./vcart_budget.sh            (uses Verilator 5 and g++; builds obj/base20_vcart once)
 set -e
@@ -88,17 +89,17 @@ PY
 }
 
 run_case "Baseline (no vcart)"          128    0 1
-run_case "Light gameplay (64 B)"         64 3840 1
-run_case "Light gameplay (128 B)"       128 3840 1
-run_case "Normal gameplay (64 B)"        64 1536 1
-run_case "Normal gameplay (128 B)"      128 1536 1
-run_case "Active bank-switch (128 B)"   128 1024 1
-run_case "Heavy bank-switch (64 B)"      64  512 1
-run_case "Heavy bank-switch (128 B)"    128  640 1
-run_case "Heavy bank-switch (128 B)"    128  512 1
-run_case "Heavy thrashing (128 B)"      128  384 1
-run_case "Extreme thrashing (128 B)"    128  320 1
-run_case "Extreme thrashing (256 B)"    256  512 1
-run_case "Extreme thrashing (256 B)"    256  320 1
-run_case "Extreme thrashing (128 B)"    128  160 1
+run_case "Light traffic (64 B)"         64 3840 1
+run_case "Light traffic (128 B)"       128 3840 1
+run_case "Normal traffic (64 B)"        64 1536 1
+run_case "Normal traffic (128 B)"      128 1536 1
+run_case "Active traffic (128 B)"   128 1024 1
+run_case "Heavy traffic (64 B)"      64  512 1
+run_case "Heavy traffic (128 B)"    128  640 1
+run_case "Heavy traffic (128 B)"    128  512 1
+run_case "Heavy traffic (128 B)"      128  384 1
+run_case "Extreme traffic (128 B)"    128  320 1
+run_case "Extreme traffic (256 B)"    256  512 1
+run_case "Extreme traffic (256 B)"    256  320 1
+run_case "Extreme traffic (128 B)"    128  160 1
 run_case "Comparison: FIFO (128 B)"     128  640 0
