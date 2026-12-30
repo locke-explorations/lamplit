@@ -423,7 +423,7 @@ static inline uint32_t brightness(uint32_t v)
 static void compose(const light_t *l, const field_t *f, const uint8_t *mark, unsigned from, unsigned until, uint8_t *out)
 {
     static const uint8_t dither[4] = {0, 2, 3, 1};
-    const uint8_t *ambient = l->table + LIGHT_AMBIENT - LIGHT_FIRST;
+    const uint8_t *ambient = l->table + (LIGHT_AMBIENT - LIGHT_FIRST);
     bool on = is_on(l);
     for (unsigned at = from; at < until; at++) {
         unsigned x = at % LIGHT_WIDTH, y = at / LIGHT_WIDTH, c = l->px[at];
