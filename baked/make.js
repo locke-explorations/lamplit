@@ -75,6 +75,7 @@ const picture = f => {
   if (fs.statSync(f).isDirectory()) fail(`${f} is a folder, not a PNG`);
   let p; try { p = Png.read(fs.readFileSync(f)); } catch (e) { fail(e.message === 'not a PNG file' ? `${f} isn't a PNG. Save it as a PNG of 160x144 dots, or open it in maker.html, which takes any picture` : `${f} can't be read as a PNG: ${e.message}`); }
   if (p.width !== 160 || p.height !== 144) fail(`${f} is ${p.width}x${p.height}, it has to be 160x144`);
+  p.alpha.forEach((a, n) => { if (a < 255) for (let q = n * 3; q < n * 3 + 3; q++) p.rgb[q] = Math.round(p.rgb[q] * a / 255); }); // see-through parts lie on black, as in maker.html
   return p;
 };
 const say = (() => { let last = -1; return f => { const p = Math.round(f * 100); if (p !== last && process.stderr.isTTY) process.stderr.write(`\rbaking ${p}%  `); last = p; if (f === 1 && process.stderr.isTTY) process.stderr.write('\n'); }; })();

@@ -571,6 +571,21 @@ try {
     assert.strictEqual(res.status, 0, res.stderr); assert.match(res.stdout, /^same$/m);
   });
 
+  test('see-through parts of a picture lie on black', () => {
+    // the same white dots with alpha 0, 26 and 255, and a picture without alpha that shows what they have to look like
+    const alpha = [0, 26, 255], raw = Buffer.alloc((160 * 4 + 1) * 144, 255), rgb = new Uint8Array(160 * 144 * 3);
+    for (let y = 0; y < 144; y++) {
+      const a = alpha[Math.floor(y / 48)]; raw[y * 641] = 0; rgb.fill(a, y * 480, y * 480 + 480);
+      for (let x = 0; x < 160; x++) raw[y * 641 + 4 + x * 4] = a;
+    }
+    const files = { seen: buildPng({ width: 160, height: 144, colorType: 6, raw }), wanted: Png.write(160, 144, rgb) }, made = {};
+    for (const name in files) {
+      const file = path.join(tmpRoot, name, 'dots.png'); fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(file, files[name]);
+      const res = runNode(MAKE_JS, [file]); assert.strictEqual(res.status, 0, res.stderr); made[name] = fs.readFileSync(path.join(tmpRoot, name, 'out/dots.gbc'));
+    }
+    assert.ok(made.seen.equals(made.wanted), 'the hidden color of a see-through dot is in the cartridge');
+  });
+
   test('end-to-end PNG list build with --time and --half', () => {
     const picDir = path.join(tmpRoot, 'e2e-pics');
     const outDir = path.join(tmpRoot, 'e2e-pics-out');
