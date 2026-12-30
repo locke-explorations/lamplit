@@ -12,12 +12,14 @@ function reach(lamp, walls) {
   for (const s of lamp.spots) {
     const r = Math.max(1, s.r || 2), power = s.power === undefined ? 1 : s.power, points = [];
     for (let k = 0; k < 12; k++) { const a = k * 2.399963, d = r * Math.sqrt((k + 0.5) / 12); points.push([s.x + Math.cos(a) * d, s.y + Math.sin(a) * d]); }
+    // the lamp's own dots don't stop its light. That is the same for every ray, so it goes into the table once
+    const open = pass.map((v, i) => Math.hypot(i % W - s.x, Math.floor(i / W) - s.y) > r + 1 ? v : 1);
     const half = new Float32Array((W / 2 + 2) * (H / 2 + 2)), HW = W / 2 + 2;
     for (let cy = 0; cy < H / 2 + 2; cy++) for (let cx = 0; cx < HW; cx++) {
       const x = cx * 2 - 1, y = cy * 2 - 1; let light = 0;
       for (const [px, py] of points) {
         const dx = x - px, dy = y - py, d = Math.hypot(dx, dy), n = Math.floor(d - 3); let t = 1; // the last 3 pixels don't count: the face of a wall is lit
-        if (!s.through) for (let i = 1; i <= n && t > 0.004; i++) { const u = i / d, ix = Math.round(px + dx * u), iy = Math.round(py + dy * u); if (ix >= 0 && iy >= 0 && ix < W && iy < H && Math.hypot(ix - s.x, iy - s.y) > r + 1) t *= pass[iy * W + ix]; }
+        if (!s.through) for (let i = 1; i <= n && t > 0.004; i++) { const u = i / d, ix = Math.round(px + dx * u), iy = Math.round(py + dy * u); if (ix >= 0 && iy >= 0 && ix < W && iy < H) t *= open[iy * W + ix]; }
         light += t;
       }
       const d = Math.hypot(x - s.x, y - s.y); half[cy * HW + cx] = light / points.length * power * (d <= r ? 1 : Math.asin(r / d) * 2 / Math.PI);
