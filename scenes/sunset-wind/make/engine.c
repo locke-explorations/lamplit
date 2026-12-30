@@ -12,5 +12,5 @@ void lit(light_t *l, const uint16_t *px, const uint8_t *mark, const uint8_t *amb
     ROUND_RAY(r, g, b, l->cells[y].r[x], l->cells[y].g[x], l->cells[y].b[x]);
   }
   l->stage = 0; run_stages(l, STAGES);
-  for (int y = 0; y < 144; y++) { memcpy(l->table + LIGHT_AMBIENT - LIGHT_FIRST, amb + y * 3, 3); compose(l, &l->next, l->mark, y * 160, y * 160 + 160, out); }
+  for (int y = 0; y < 144; y++) { memcpy(l->table + (LIGHT_AMBIENT - LIGHT_FIRST), amb + y * 3, 3); compose(l, &l->next, l->mark, y * 160, y * 160 + 160, out); }
 }
