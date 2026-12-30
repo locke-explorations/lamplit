@@ -38,6 +38,15 @@ One moment, three views. The film shows the built-in demo on one ModRetro Chroma
 | **Download** | The editor packs it for your game: your light, the code and the steps in one .zip | **[GB Studio starter kit](https://github.com/locke-explorations/lamplit/raw/5681efc331e9d80001a81dafc3a129b7c637f2b5/baked/player/gbstudio/lamplit-gb-studio-starter-1.1.0.zip)** (0.2 MB) |
 | **Read** | [The kit guide, with your first lamp in nine steps](kit/README.md#your-first-lamp) | [Scene maker guide](baked/README.md) |
 
+<p align="center">
+<picture>
+<source media="(prefers-reduced-motion: reduce)" srcset="media/editor-still.webp">
+<img src="media/editor.webp" width="840" alt="The light editor in a browser, with a campfire game in flat colors. One click on Light it for me turns it to night and the fire glows. The moon is clicked and lights the sky, the fire starts to flicker, and a line slides across the picture to compare it with the game before">
+</picture>
+</p>
+
+A game without light, and the light editor in a browser: **Light it for me,** then a click on the moon and one on the fire.
+
 **Five small games to build on,** with fires that flicker, fireworks, fireflies and a sun that sets. [Play them in your browser](https://locke-explorations.github.io/lamplit/index.html#examples), change their light, or [take the code](kit/scenes/README.md) in C or assembly. The art is yours to use too.
 
 <p align="center">
