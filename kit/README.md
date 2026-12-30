@@ -1,9 +1,11 @@
 # Light kit
 
-Give your Game Boy Color game real light. You say which colors shine and which block light. A console with the light
-part does the rest: the light spreads, mixes and casts soft shadows, for one lamp or a hundred. It costs your game
+Give your Game Boy Color game live light. You say which colors shine and which block light. The light part, in our
+emulator or in a changed chip, does the rest: the light spreads, mixes and casts soft shadows, for one lamp or a hundred. It costs your game
 about 300 bytes of ROM, no working memory and next to no processor time. On an ordinary Game Boy Color, the game
 is designed to keep its usual appearance. We have no test result on Nintendo hardware.
+
+**You can't play your own lit game on a console yet.** That needs a changed chip, and the chip file for it isn't public. You see it in the editor and in the player.
 
 You don't need a special console to start. [The light editor](https://locke-explorations.github.io/lamplit/kit/editor.html), `editor.html` in this folder, has the light part inside and shows what it would draw.
 On a real console, the light part is a change to the chip of the ModRetro Chromatic. It has run on
@@ -205,7 +207,7 @@ INCLUDE "effects.inc"
 
 - `clock` is a byte of your own that goes up by one every picture. A wave takes 256 pictures, a little over 4 seconds, and starts again.
 - Two lamps with the same clock move together. Add a different number for each, such as `clock + 90`, and they don't.
-- What a mark blocks stays the same. The waves take 320 bytes of ROM and no working memory.
+- What a mark blocks stays the same. The waves and their code take about 400 bytes of ROM in assembly, 450 in C, and no working memory.
 - For one firework burst, start a clock at 0 when it goes off and stop at 124. It is dark by then.
 - **Keep big flashes to three a second or fewer.** Faster ones can cause seizures in people with photosensitive epilepsy. Stop a burst from starting when the one before is still fresh, and don't let quick presses switch a large light on and off faster than that.
 

@@ -2,7 +2,7 @@ Lamplit developer kit 2.0.0
 ===========================
 
 Live light for your own Game Boy Color game: lamps that glow, walls that cast shadows, fires that flicker, an evening
-that passes. You say which colors shine and which block light. The light part of the console or the emulator does the rest.
+that passes. You say which colors shine and which block light. The light part, in our emulator or a changed chip, does the rest.
 On a console without it, your game is made to look as it does now.
 
 For now you see your own game lit in the editor and in the player on our website, not on a console. That needs a changed
@@ -59,11 +59,11 @@ It stays on your computer.
 GOOD TO KNOW
 
 - The light costs your game about 300 bytes of ROM and next to no processor time. Lights that move take another
-  320 bytes. An evening sky costs more.
+  400 to 450 bytes. An evening sky costs more.
 - Tested in emulators, with GBDK 4.4.0 and 4.5.0 and RGBDS 1.0.1 and 1.0.4. Moving lights and the scenes: with
   GBDK 4.5.0 and RGBDS 1.0.4.
 - Please don't put chip files you find or build on a console with a cartridge you care about.
-- For light on every Game Boy Color, without a changed console, there is baked light:
+- Baked light needs no changed console. It's made for any Game Boy Color, but not yet tried on a Nintendo one:
   https://locke-explorations.github.io/lamplit/maker.html
 
 
