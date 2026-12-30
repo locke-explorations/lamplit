@@ -1,4 +1,4 @@
-Lamplit developer kit 1.2.0
+Lamplit developer kit 1.3.0
 ===========================
 
 Real light for your own Game Boy Color game: lamps that glow, walls that cast shadows, an evening that passes.

@@ -35,7 +35,7 @@ One moment, three views. The film shows the built-in demo on one ModRetro Chroma
 | **What you use** | C (GBDK) or assembly (RGBDS) | GB Studio, C, assembly, or no code at all |
 | **What it costs your game** | About 300 bytes and almost no processor time | 6 KB for a scene, 2.3 KB for each state of its lamps, and a third to two thirds of the processor while it shows |
 | **Open** | **[The light editor](https://locke-explorations.github.io/lamplit/kit/editor.html)** | **[The scene maker](https://locke-explorations.github.io/lamplit/maker.html)** |
-| **Download** | **[Developer kit 1.2](https://github.com/locke-explorations/lamplit/releases/download/v1.2/lamplit-dev-kit-1.2.0.zip)** (0.4 MB) | **[GB Studio starter kit](https://github.com/locke-explorations/lamplit/raw/5681efc331e9d80001a81dafc3a129b7c637f2b5/baked/player/gbstudio/lamplit-gb-studio-starter-1.1.0.zip)** (0.2 MB) |
+| **Download** | **[Developer kit 1.3](https://github.com/locke-explorations/lamplit/releases/download/v1.3/lamplit-dev-kit-1.3.0.zip)** (0.4 MB) | **[GB Studio starter kit](https://github.com/locke-explorations/lamplit/raw/5681efc331e9d80001a81dafc3a129b7c637f2b5/baked/player/gbstudio/lamplit-gb-studio-starter-1.1.0.zip)** (0.2 MB) |
 | **Read** | [Your first lamp in nine steps](kit/README.md#your-first-lamp) | [Scene maker guide](baked/README.md) |
 
 <!-- editor film -->
@@ -187,7 +187,7 @@ The light works and glows on a real console. We'd love your help to make it some
 | Watch films | [`media/`](media/README.md) |
 | Know what may come next | [ROADMAP.md](ROADMAP.md) |
 
-**Keeping an offline copy?** Replace a `maker.html` from 1.0 before opening scene files, because [version 1.1](https://github.com/locke-explorations/lamplit/releases/tag/v1.1) made that safe. [Version 1.2](https://github.com/locke-explorations/lamplit/releases/tag/v1.2) has the newest pages, four small ZIPs and their checksums.
+**Keeping an offline copy?** Replace a `maker.html` from 1.0 before opening scene files, because [version 1.1](https://github.com/locke-explorations/lamplit/releases/tag/v1.1) made that safe. [Version 1.3](https://github.com/locke-explorations/lamplit/releases/tag/v1.3) has the newest pages, four small ZIPs and their checksums.
 
 **Want all of it on your computer?** The two kits above are enough to make a game. For the whole project, choose **Code**, then **Download ZIP** (about 150 MB, mostly films), and unpack it.
 

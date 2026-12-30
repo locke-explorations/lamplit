@@ -8,8 +8,8 @@ python3 tools/package_kit.py list     shows what goes in
 The folders inside are the same as in the repository, so kit/lamplit.js finds what it needs. In the guides, a link to
 a file that isn't in the kit becomes a link to that file on GitHub, in the version this kit belongs to."""
 import io, os, pathlib, posixpath, re, subprocess, sys, tempfile, zipfile
-VERSION = '1.2.0'
-TAG = 'v1.2'
+VERSION = '1.3.0'
+TAG = 'v1.3'
 DATE = (2026, 12, 30, 0, 0, 0)
 NAME = f'lamplit-dev-kit-{VERSION}'
 HUB = 'https://github.com/locke-explorations/lamplit/'
