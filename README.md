@@ -31,7 +31,7 @@ One moment, three views. The film shows the built-in demo on one ModRetro Chroma
 | | Live light | Baked light |
 |---|---|---|
 | **What it does** | You say which colors glow and which block light. Everything can move: lamps, walls, shadows, the view, an evening that passes | Lamps switch, dim and flicker and water moves, but the lamps stay where they are |
-| **Where it shows** | In the emulator here, and on a ModRetro Chromatic with a changed chip. On an ordinary console your game is made to look as usual | Made for any Game Boy Color |
+| **Where it shows** | In the editor and the player here. A console needs a changed chip: for a ModRetro Chromatic there is [a demo with one game](chromatic/README.md), and nothing yet for your own games. On an ordinary console your game is made to look as usual | Made for any Game Boy Color |
 | **What you use** | C (GBDK) or assembly (RGBDS) | GB Studio, C, assembly, or no code at all |
 | **What it costs your game** | About 300 bytes and almost no processor time | 6 KB for a scene, 2.3 KB for each state of its lamps, and a third to two thirds of the processor while it shows |
 | **Open** | **[The light editor](https://locke-explorations.github.io/lamplit/kit/editor.html)** | **[The scene maker](https://locke-explorations.github.io/lamplit/maker.html)** |
@@ -57,7 +57,7 @@ A game without light, and the light editor in a browser: **Light it for me,** th
 <img src="kit/scenes/sunset/lit.png" width="19%" alt="The sun sets over the sea beside a lighthouse">
 </p>
 
-**Has the live light run on a real console?** On one so far. On 29 December 2026 games on a real cartridge showed it for the first time, on one Chromatic with an experimental chip file: the kit's small garden, then a full homebrew game. [What was seen](TESTED.md#has-it-run-from-a-real-cartridge). That file isn't public, and nobody else has tried it yet. The demo you can load yourself has [its own guide](chromatic/README.md).
+**Has the live light run on a real console?** On one so far. On 29 December 2026 games on a real cartridge showed it for the first time, on one Chromatic with an experimental chip file: the kit's small garden, then a full homebrew game. [What was seen](TESTED.md#has-it-run-from-a-real-cartridge). That file isn't public, and nobody else has tried it. **So you can't play your own lit game on a console yet.** The demo you can load yourself has [its own guide](chromatic/README.md).
 
 ## Start here
 

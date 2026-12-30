@@ -282,7 +282,7 @@ aside{container-type:inline-size}#one{scroll-margin:1rem}
       </details>
       <p id="copyNote" class="soft" role="status" aria-atomic="true"></p>
     </section>
-    <p class="soft">What you see here is a simulation. The light needs a console with the light part. On an ordinary Game Boy Color the game is meant to look as it always did.</p>
+    <p class="soft">What you see here is a simulation. A console needs a changed chip for this light, and the chip file for your own games isn’t public. So for now your game glows here and in <a href="https://locke-explorations.github.io/lamplit/play.html">the player</a>. On an ordinary Game Boy Color the game is meant to look as it always did.</p>
   </aside>
 </main>
 <script>/*LIGHTCORE*/</script>
@@ -1210,8 +1210,10 @@ Your game has to be marked as a Game Boy Color game${c ? ': that is -Wm-yC above
 
 What to expect
 --------------
-The light needs a console or an emulator with the light part. On an ordinary Game Boy Color these calls
-do nothing and your game is meant to look as it always did. We have not tested that on Nintendo hardware.
+For now your lit game glows in the editor and in the player,
+https://locke-explorations.github.io/lamplit/play.html. A console needs a changed chip for this light, and the
+chip file for your own games is not public. On an ordinary Game Boy Color these calls do nothing and your game
+is meant to look as it always did. We have not tested that on Nintendo hardware.
 
 To change the light later, open your newest build in the editor, change it, and replace ${label() + ext()}.
 ${moving(saved()).length ? 'Keep the lines from the steps above: the editor cannot read them back from your game.\n' : ''}The editor: https://locke-explorations.github.io/lamplit/kit/editor.html

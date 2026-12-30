@@ -1,12 +1,12 @@
-Lamplit developer kit 1.3.0
+Lamplit developer kit 2.0.0
 ===========================
 
 Real light for your own Game Boy Color game: lamps that glow, walls that cast shadows, fires that flicker, an evening
 that passes. You say which colors shine and which block light. The light part of the console or the emulator does the rest.
 On a console without it, your game is made to look as it does now.
 
-You see the light in the editor, in the player on our website, and on a changed ModRetro Chromatic. On a real
-cartridge it has been seen on one Chromatic so far, with an experimental chip file that isn't public.
+For now you see your own game lit in the editor and in the player on our website, not on a console. That needs a changed
+chip. Two games on a real cartridge have glowed on one ModRetro Chromatic, with an experimental chip file that isn't public.
 
 
 FIVE MINUTES, NOTHING TO INSTALL
