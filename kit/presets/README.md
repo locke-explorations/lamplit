@@ -88,7 +88,7 @@ For the four 132-byte presets, tiles and sprites with attribute bit 4 (`$10`, `L
 
 ## Regenerating and verifying
 
-All six `.table` files are generated deterministically from [`presets.json`](presets.json) by [`build_and_verify.py`](build_and_verify.py), which compiles [`verify_presets.c`](verify_presets.c) against [`emulator/core/light.c`](../../emulator/core/light.c) with `-O2 -std=c99 -Wall -Wextra -Werror -fsanitize=address,undefined`.
+All six `.table` files are generated deterministically from [`presets.json`](presets.json) by [`build_and_verify.py`](build_and_verify.py), which compiles [`verify_presets.c`](verify_presets.c) against [`emulator/core/light.c`](../../emulator/core/light.c) with `-O2 -std=c99 -Wall -Wextra -Werror -fsanitize=address,undefined`. The developer kit has the finished tables only, so run these in the repository:
 
 ```sh
 python3 kit/presets/build_and_verify.py              # regenerate and verify all 6 presets
