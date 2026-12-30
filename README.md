@@ -35,7 +35,7 @@ One moment, three views. The film shows the built-in demo on one ModRetro Chroma
 | **What you use** | C (GBDK) or assembly (RGBDS) | GB Studio, C, assembly, or no code at all |
 | **What it costs your game** | A 132-byte table, about 300 bytes with its code, and almost no processor time for still lights. Moving lights add about 450 bytes, an evening sky 8 to 13% of the processor | 6 KB for a scene, 2.3 KB for each state of its lamps, and a third to two thirds of the processor while it shows |
 | **Open** | **[The light editor](https://locke-explorations.github.io/lamplit/kit/editor.html)** | **[The scene maker](https://locke-explorations.github.io/lamplit/maker.html)** |
-| **Download** | The editor packs it for your game: your light, the code and the steps in one .zip | **[GB Studio starter kit](https://github.com/locke-explorations/lamplit/raw/5681efc331e9d80001a81dafc3a129b7c637f2b5/baked/player/gbstudio/lamplit-gb-studio-starter-1.1.0.zip)** (0.2 MB) |
+| **Download** | **[Developer kit 2.0](https://github.com/locke-explorations/lamplit/raw/0615712f5b3922f14a279b583afa42d9d551fc53/kit/download/lamplit-dev-kit-2.0.0.zip)** (0.7 MB): the editor, the code, five small games and a command-line tool | **[GB Studio starter kit](https://github.com/locke-explorations/lamplit/raw/5681efc331e9d80001a81dafc3a129b7c637f2b5/baked/player/gbstudio/lamplit-gb-studio-starter-1.1.0.zip)** (0.2 MB) |
 | **Read** | [The kit guide, with your first lamp in nine steps](kit/README.md#your-first-lamp) | [Scene maker guide](baked/README.md) |
 
 <p align="center">
@@ -68,12 +68,12 @@ Playing, making a scene and lighting a game all work in your browser, with nothi
 1. **Play.** [Open the player](https://locke-explorations.github.io/lamplit/play.html) and choose a scene. The player starts muted. With reduced motion turned on, press **Play** to start. We checked phone-size layouts in Chromium on Linux. We still need results from physical phones.
 2. **Try an ordinary cartridge.** For games designed for Game Boy Color, try [the lakeside walk](scenes/lakeside-walk/lakeside-walk.gbc),
    [be the firefly](scenes/firefly/firefly.gbc) and [the turning island](scenes/turning-island/turning-island.gbc) (4 MB each), [sunset by the lake](baked/sunset-water/sunset.gbc) (1 MB) and [lanterns by a pond](baked/pond/pond.gbc) (256 KB).
-   Writing one to a rewritable cartridge replaces its game and may erase its save. [Browse all scenes](scenes/README.md) or [get the cartridge collection](https://github.com/locke-explorations/lamplit/releases/tag/v1.1) (8 MB, with checksums).
+   Writing one to a rewritable cartridge replaces its game and may erase its save. [Browse all scenes](scenes/README.md) or [get the cartridge collection](https://github.com/locke-explorations/lamplit/raw/0615712f5b3922f14a279b583afa42d9d551fc53/scenes/lamplit-cartridges.zip) (8 MB, [checksum](kit/download/SHA256SUMS.txt)).
 3. **Make your own.** Open [the scene maker](https://locke-explorations.github.io/lamplit/maker.html), choose **Example: lanterns** or open a picture, hang lamps and press **Make the cartridge**.
    Leave moving water off for the [GB Studio plugin](baked/player/gbstudio/README.md) or GBDK C. For waves, choose **Tap the water**, tap the pond and build again. Use the cartridge or follow the [assembly guide](baked/README.md).
    New to this? The [GB Studio starter kit for 4.3.3](https://github.com/locke-explorations/lamplit/raw/5681efc331e9d80001a81dafc3a129b7c637f2b5/baked/player/gbstudio/lamplit-gb-studio-starter-1.1.0.zip) is a small finished game to take apart.
 4. **Light a game you're writing.** Open it in [the light editor](https://locke-explorations.github.io/lamplit/kit/editor.html) and choose **Light it for me**. That is a first guess. Click a lamp or a wall to change it, then choose **Download everything for my game** and add the few lines it shows you. [The guide has your first lamp in nine steps](kit/README.md#your-first-lamp).
-   No game yet? Start from one of the five above. In a copy of this repository, `node kit/lamplit.js init ../my-game --scene campfire` makes a project of its own, and `make dev` there shows every change as you save. [What you need](kit/README.md#three-ways-to-start)
+   No game yet? Start from one of the five above. In the unpacked developer kit, `node kit/lamplit.js init my-game --scene campfire` makes a project of its own, and `make dev` there shows every change as you save. [What you need](kit/README.md#three-ways-to-start)
 5. **See the live light on a Chromatic.** [Read all five steps first](chromatic/README.md). The demo runs one built-in game with the cartridge slot empty. The film shows the demo after a direct load with openFPGALoader. The current Mac script has been tested with stand-ins only.
 
 > [!WARNING]
@@ -206,9 +206,9 @@ The light has glowed on one real console. We'd love your help to make it somethi
 | Watch films | [`media/`](media/README.md) |
 | Know what may come next | [ROADMAP.md](ROADMAP.md) |
 
-**Keeping an offline copy?** Replace the 1.0 `maker.html` before opening scene files. [Version 1.1](https://github.com/locke-explorations/lamplit/releases/tag/v1.1) fixes how the maker opens scenes. The release has three small ZIPs and their checksums. The v1.1 source archive contains the older page controls.
+**Keeping an offline copy?** Replace a `maker.html` from 1.0 before opening scene files, because 1.1 made that safe. [The newest release](https://github.com/locke-explorations/lamplit/releases/latest) links to the ZIPs, and [here are their checksums](kit/download/SHA256SUMS.txt).
 
-**Want all of it on your computer?** The GB Studio kit or the light editor is enough to make a game. For the whole project, choose **Code**, then **Download ZIP** (about 150 MB, mostly films), and unpack it.
+**Want all of it on your computer?** The two kits above are enough to make a game. For the whole project, choose **Code**, then **Download ZIP** (about 150 MB, mostly films), and unpack it.
 
 `maker.html`, `kit/editor.html` and `play.html` work offline. Keep `play/` beside `play.html`. If a scene script fails to load from disk, the player tries the project website. The maker’s **Play the finished scenes** link also goes to the website. Open `play.html` directly to use the local player.
 
