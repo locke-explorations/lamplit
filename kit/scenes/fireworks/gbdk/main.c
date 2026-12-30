@@ -64,9 +64,11 @@ static void walk(void) {
 
 // A shell goes up from where you stand. If all three are in the air, the oldest makes room
 static void launch(void) {
-    uint8_t high = clock & 3;
+    uint8_t high = clock & 3, next = newest + 1;
     wait = 0;
-    if (++newest == SHELLS) newest = 0;
+    if (next == SHELLS) next = 0;
+    if (time[next] && time[next] < RISE + 32) return; // it hasn't been seen to burst yet
+    newest = next;
     time[newest] = 1;
     shell_x[newest] = x;
     shell_y[newest] = 112;

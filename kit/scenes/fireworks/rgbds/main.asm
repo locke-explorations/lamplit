@@ -232,12 +232,20 @@ Launch:
     jr   nz, .same
     xor  a
 .same
-    ldh  [hNext], a
+    ld   c, a
     add  a
     add  a
     add  LOW(wShells)
     ld   l, a
     ld   h, HIGH(wShells)
+    ld   a, [hl]
+    and  a
+    jr   z, .free
+    cp   RISE + 32                          ; it hasn't been seen to burst yet
+    ret  c
+.free
+    ld   a, c
+    ldh  [hNext], a
     ld   a, 1
     ld   [hl+], a
     ldh  a, [hX]

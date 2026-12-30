@@ -58,7 +58,7 @@ example in assembly, [`scenes/lakeside/`](../scenes/lakeside/README.md) one in C
 ## Using a binary table in RGBDS
 
 The editor's `my_light.inc` already works with `LightSet`. To save a binary table, choose
-**Other files → Save a .table file**. **Save night colors** produces a separate fallback palette.
+**Single files and other formats → Save a .table file**. **Save night colors** produces a separate fallback palette.
 Both [table sizes](../SPEC.md) end at `$C3`.
 
 | File | Starts at | Second set of marks |

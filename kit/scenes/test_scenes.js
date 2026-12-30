@@ -44,6 +44,10 @@ function check(id, rom) {
     assert(there.some((s, i) => different(s.plain, with_[i].plain) > 20 || different(s.lit, with_[i].lit) > 2000), `${id}: ${name} does nothing`);
     assert(here.some((s, i) => different(s.lit, without[i].lit) > 12), `${id}: ${name} does nothing without the light part`);
   }
+  if (id == 'fireworks') { // a child presses A as fast as it goes: shells still have to burst
+    const calm = play(rom, true, f => f % 6 < 3 ? 16 : 0), sky = s => { let n = 0; for (let i = 0; i < 60 * 160 * 4; i += 4) n += s.lit[i] + s.lit[i + 1] + s.lit[i + 2] > s.plain[i] + s.plain[i + 1] + s.plain[i + 2]; return n; };
+    assert(calm.filter(s => sky(s) > 1500).length >= 3, 'fireworks: no burst while A is pressed quickly');
+  }
   return lit;
 }
 

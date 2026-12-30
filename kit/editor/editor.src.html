@@ -18,151 +18,186 @@ html main{display:block}
 main noscript a{color:var(--ink)}
 </style></noscript>
 <style>
-:root{color-scheme:dark;--ground:#14302a;--panel:#1d4038;--line:#3d6b5e;--ink:#fff6df;--soft:#c3d6c6;--hat:#ff8266;--hatink:#2a0d06}
+/* Colors, type and spacing for the whole page. Change them here. */
+:root{color-scheme:light;
+  --paper:#fff;--ink:#26272b;--gray:#686a70;--line:#8c8e94;--hair:#dcdde0;--blue:#1d43d8;--bluer:#1636b4;--glass:#1f2024;--code:#f6f6f7;
+  --font:"Helvetica Neue",Helvetica,Arial,sans-serif;--mono:ui-monospace,Menlo,Consolas,monospace;
+  --small:.9375rem;--side:clamp(1.25rem,5vw,6rem);--gap:clamp(2rem,5vw,5.5rem);--round:.375rem}
 *{box-sizing:border-box;min-width:0}
-html,body{height:100%}
-body{margin:0;background:var(--ground);color:var(--ink);font:16px/1.5 "Avenir Next",Avenir,"Segoe UI",Nunito,system-ui,sans-serif;overflow-x:clip}
-h1{font-size:30px;line-height:1.05;margin:0;font-weight:700}
-h2{font-size:19px;line-height:1.2;margin:0 0 8px;font-weight:700}
-p{margin:0 0 10px;max-width:60ch}
-header{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center;padding:16px clamp(16px,3vw,40px) 14px}
-header h1{margin-right:auto}
-main{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(320px,1fr);gap:24px;padding:0 clamp(16px,3vw,40px) 40px;max-width:1320px;margin:auto}
-#stage{position:relative;width:100%;aspect-ratio:160/144;background:#000;border-radius:6px;overflow:hidden;touch-action:manipulation}
+html{background:var(--paper);color:var(--ink);font:400 1.0625rem/1.5 var(--font);height:100%}
+body{margin:0;min-height:100%;overflow-x:clip}
+h1{font-size:2.25rem;line-height:1.14;font-weight:500;letter-spacing:-.022em;margin:0 0 .75rem;text-wrap:balance;overflow-wrap:anywhere}
+h2{font-size:1.25rem;line-height:1.3;font-weight:500;letter-spacing:-.01em;margin:0 0 .5rem}
+p{margin:0 0 .75rem;max-width:34rem}
+a{color:var(--blue);text-underline-offset:.2em}
+header{display:flex;flex-wrap:wrap;gap:.5rem .75rem;align-items:center;padding:1.25rem var(--side)}
+header>a{margin-right:auto;color:var(--ink);text-decoration:none;font-weight:500;min-height:2.75rem;display:inline-flex;align-items:center}
+#examples{flex-basis:100%;display:flex;flex-wrap:wrap;gap:0 1.25rem;justify-content:flex-end;border-top:1px solid var(--hair);padding-top:.25rem}
+#examples button{border:0;padding:0 .1rem;color:var(--blue);font-weight:400;min-width:44px}
+#examples button:hover{color:var(--ink);text-decoration:underline}
+main{display:grid;grid-template-columns:minmax(0,6fr) minmax(0,5fr);gap:var(--gap);padding:.5rem var(--side) 5rem;max-width:100rem;margin:auto;align-items:start}
+@media(min-width:861px) and (min-height:760px){#hero:not(:has(details[open])){position:sticky;top:1rem}}
+#stage{position:relative;width:100%;max-width:calc((100vh - 11rem)*160/144);min-width:min(100%,20rem);aspect-ratio:160/144;background:#000;overflow:clip;touch-action:manipulation}
 #stage canvas{position:absolute;inset:0;width:100%;height:100%;image-rendering:pixelated}
 #marks{pointer-events:none}
-#stage[aria-describedby]{border-radius:0;overflow:clip}
+#dropHere{display:none}
+.drop #dropHere{position:absolute;inset:0;margin:0;max-width:none;z-index:3;display:flex;align-items:center;justify-content:center;background:#fffffff2;border:3px solid var(--blue);font-size:1.5rem;font-weight:500;text-align:center;padding:1rem;pointer-events:none}
 #cursor{position:absolute;pointer-events:none;transform:translate(-50%,-50%);width:18px;height:18px;border:2px solid white;outline:2px solid black;border-radius:50%;forced-color-adjust:none}
 #cursor::after{content:"";position:absolute;inset:5px;background:white;outline:1px solid black;border-radius:50%}
-#position:empty,#copyNote:empty{margin:0}
+#position:empty,#copyNote:empty,#saved:empty,#guess:empty,#say:empty,#whose:empty{margin:0}
 @media(max-height:520px){
-  #position{position:sticky;bottom:0;background:var(--ground);pointer-events:none}
+  #position{position:sticky;bottom:0;background:var(--paper);pointer-events:none}
   #cursor{scroll-margin-bottom:4em}
 }
 #stage.frozen{cursor:crosshair;touch-action:none}
 #splitHandle{position:absolute;top:0;bottom:0;width:24px;margin-left:-12px;cursor:ew-resize;touch-action:none;z-index:2;display:flex;align-items:center;justify-content:center;forced-color-adjust:none}
-#splitHandle::before{content:"";position:absolute;top:0;bottom:0;left:50%;width:2px;margin-left:-1px;background:#fff;box-shadow:0 0 0 1px #000}
-#splitHandle::after{content:"";width:18px;height:18px;border-radius:50%;background:var(--ink);border:2px solid #000;box-shadow:0 1px 4px #0008;z-index:1}
-#splitHandle:focus-visible{outline:3px solid var(--hat);outline-offset:-2px;border-radius:4px}
-.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
-.under{margin-top:12px;justify-content:space-between}
-.moment{margin-top:8px}
-.moment button{min-height:36px;padding:4px 12px;font-size:15px}
-button,.file{min-height:44px;padding:8px 16px;border:1px solid var(--line);border-radius:6px;background:var(--panel);color:var(--ink);font:inherit;font-weight:600;cursor:pointer;display:inline-flex;align-items:center}
+#splitHandle::before{content:"";position:absolute;top:0;bottom:0;left:50%;width:2px;margin-left:-1px;background:#fff;outline:1px solid #000}
+#splitHandle::after{content:"";width:20px;height:20px;border-radius:50%;background:var(--blue);border:2px solid #fff;outline:1px solid #000;z-index:1}
+#splitHandle:focus-visible{outline:3px solid var(--blue);outline-offset:-2px}
+.row{display:flex;flex-wrap:wrap;gap:.5rem;align-items:center}
+.under{margin-top:.75rem;justify-content:space-between}
+button,.file{min-height:2.75rem;padding:.4rem 1.1rem;border:1px solid var(--line);border-radius:var(--round);background:var(--paper);color:var(--ink);font:inherit;font-weight:500;cursor:pointer}
+button,.file{display:inline-flex;align-items:center;justify-content:center;text-align:center}
 button:hover,.file:hover{border-color:var(--ink)}
-button.main,.file.main{background:var(--hat);border-color:var(--hat);color:var(--hatink)}
-button:disabled{opacity:.45;cursor:default}
-#undo[aria-disabled=true]{color:var(--soft);cursor:default}
-:focus-visible,.file:focus-within{outline:3px solid var(--ink);outline-offset:2px}
+.main{background:var(--blue);border-color:var(--blue);color:#fff}
+button.main:hover,.file.main:hover{background:var(--bluer);border-color:var(--bluer)}
+button:disabled,#undo[aria-disabled=true]{color:var(--gray);border-color:var(--hair);cursor:default;background:var(--paper)}
+:focus-visible,.file:focus-within{outline:3px solid var(--blue);outline-offset:3px}
 .file input{position:absolute;opacity:0;width:1px;height:1px}
-.pick{display:inline-flex;border:1px solid var(--line);border-radius:6px;overflow:hidden}
-.pick label{position:relative;min-height:44px;padding:8px 14px;display:flex;align-items:center;cursor:pointer;font-weight:600;text-align:center}
-.pick label+label{border-left:1px solid var(--line)}
+.pick{display:inline-flex;border:1px solid var(--line);border-radius:var(--round);overflow:hidden}
+.pick label{position:relative;min-height:2.75rem;padding:.4rem .9rem;display:flex;align-items:center;justify-content:center;cursor:pointer;text-align:center}
+.pick label+label{border-left:1px solid var(--hair)}
 /* Keep native selection and focus wherever :has() is unavailable. */
 @supports selector(label:has(:checked)){.pick input{position:absolute;opacity:0}}
-.pick label:has(:checked){background:var(--ink);color:var(--ground)}
-.pick label:has(:focus-visible){outline:3px solid currentColor;outline-offset:-3px}
-#which{display:grid;grid-template-columns:1fr 1fr;width:100%;margin-bottom:8px}#which label{justify-content:center}#split{margin-bottom:12px}#split p{margin:0}
-.tick{display:flex;gap:10px;align-items:center;min-height:44px;cursor:pointer}.tick input{width:20px;height:20px;accent-color:var(--hat);flex:none;margin:0}
+.pick label:has(:checked){background:var(--ink);color:var(--paper)}
+.pick label:has(:focus-visible){outline:3px solid var(--blue);outline-offset:-3px}
+.pick label:has(:checked):has(:focus-visible){outline-color:#fff}
+#which,#kind,#moves{display:grid;grid-template-columns:1fr 1fr;width:100%;margin-bottom:.5rem}
+#kind label:nth-child(3){border-left:0}#kind label:nth-child(n+3),#moves label:nth-child(n+4){border-top:1px solid var(--hair)}
+#moves{grid-template-columns:1fr 1fr 1fr}#moves label:nth-child(4){border-left:0}
+#split{margin-bottom:.75rem}#split p{margin:0}
+.tick{display:flex;gap:.6rem;align-items:center;min-height:2.75rem;cursor:pointer}.tick input,#gameLight{width:20px;height:20px;accent-color:var(--blue);flex:none;margin:0}
+#gameLightChoice{display:flex;gap:.6rem;align-items:center;min-height:2.75rem;margin-bottom:.5rem}
 #copy[aria-disabled=true],#boxes button[aria-disabled=true]{cursor:progress}
-#boxes h3{font-size:16px;margin:0;font-weight:600}#boxes .head{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:14px}#boxes button{min-height:36px;padding:4px 12px;font-size:15px;flex:none}
-#kind{display:grid;grid-template-columns:1fr 1fr;width:100%}
-#kind label{justify-content:center}#kind label:nth-child(3){border-left:0}#kind label:nth-child(n+3){border-top:1px solid var(--line)}
-section{border-top:1px solid var(--line);padding:18px 0}
+#boxes h3{font-size:1rem;margin:0;font-weight:500}#boxes .head{display:flex;justify-content:space-between;align-items:center;gap:.6rem;margin-top:1.25rem}#boxes button{padding:.3rem .8rem;font-size:var(--small);flex:none}
+section{border-top:1px solid var(--hair);padding:1.75rem 0}
 aside section:first-child{border-top:0;padding-top:0}
-.who{display:flex;gap:12px;align-items:center;margin-bottom:12px}
-.who i{width:44px;height:44px;border-radius:6px;border:2px solid var(--ink);flex:none}
-.who b{display:block;line-height:1.25}
-.who span{color:var(--soft);font-size:15px}
-.slide{display:grid;grid-template-columns:7.2em 1fr 2em;gap:10px;align-items:center;min-height:44px}
+.who{display:flex;gap:.75rem;align-items:center;margin-bottom:.75rem}
+.who i{width:44px;height:44px;border:1px solid var(--line);flex:none;forced-color-adjust:none}
+.who b{display:block;line-height:1.25;font-weight:500}
+.who span{color:var(--gray);font-size:var(--small)}
+.slide{display:grid;grid-template-columns:6.5em 1fr 2em;gap:.6rem;align-items:center;min-height:2.75rem}
 .slide output{text-align:right;font-variant-numeric:tabular-nums}
-input[type=range]{width:100%;accent-color:var(--hat);height:32px;margin:0}
-input[type=text]{min-height:44px;font:inherit;color:var(--ink);background:var(--ground);border:1px solid var(--line);border-radius:6px;padding:8px 12px;width:100%}
-.note{background:var(--panel);border-radius:6px;padding:12px 14px;margin-top:12px}
+input[type=range]{width:100%;accent-color:var(--blue);height:2rem;margin:0}
+input[type=text]{min-height:2.75rem;font:inherit;color:var(--ink);background:var(--paper);border:1px solid var(--line);border-radius:var(--round);padding:.4rem .8rem;width:100%}
+.note{border-left:3px solid var(--ink);padding:.1rem 0 .1rem 1rem;margin:1rem 0}
 .note p:last-child{margin:0}
-.note .row{margin-top:8px}
-pre{overflow-x:auto;background:#0d221d;border-radius:6px;padding:12px 14px;font:13.5px/1.5 ui-monospace,Menlo,Consolas,monospace;margin:8px 0;tab-size:4}
-.soft{color:var(--soft)}
-#grid{display:grid;grid-template-columns:max-content repeat(8,minmax(max-content,1fr));overflow-x:auto;padding:5px;scroll-padding-inline:5px;gap:3px;font-size:14px;align-items:center}
-#grid b{grid-column:span 4;font-weight:600;padding-left:4px}
-#grid button{min-width:max(44px,2.2em);min-height:30px;padding:0 4px;scroll-margin-block:6px;border-radius:3px;justify-content:center;font-size:13px;border:1px solid #0004;font-weight:700}
+.note .row{margin-top:.5rem}
+.note b{font-weight:600}
+pre{overflow-x:auto;background:var(--code);padding:.75rem .9rem;font:.8125rem/1.6 var(--mono);margin:.5rem 0;tab-size:4}
+.soft{color:var(--gray);font-size:var(--small)}
+#found{list-style:none;margin:.75rem 0 0;padding:0}
+#found li{display:grid;grid-template-columns:7.5em 1fr;gap:.5rem;align-items:center;border-top:1px solid var(--hair);padding:.4rem 0}
+#found li:last-child{border-bottom:1px solid var(--hair)}
+#found .row{gap:.4rem}
+#found button{width:44px;padding:0;border-radius:0;forced-color-adjust:none}
+#grid{display:grid;grid-template-columns:max-content repeat(8,minmax(max-content,1fr));overflow-x:auto;padding:6px;scroll-padding-inline:6px;gap:3px;font-size:.8125rem;align-items:center}
+#grid b{grid-column:span 4;font-weight:500;padding-left:4px}
+#grid button{min-width:max(44px,2.2em);min-height:30px;padding:0 4px;scroll-margin-block:6px;border-radius:0;font-size:.8125rem;border:1px solid #0004;forced-color-adjust:none}
 #grid button:focus-visible{position:relative}
 #grid button:focus-visible::after{content:"";position:absolute;inset:1px;border:2px dashed currentColor;pointer-events:none}
-#grid button.on{outline:3px solid var(--ink);outline-offset:0;z-index:1}
+#grid button.on{outline:3px solid var(--blue);outline-offset:0;z-index:1}
 #pad{display:none}
-#say{min-height:1.5em;color:var(--soft)}
-#say,#unsavedname,#save,#saved{overflow-wrap:anywhere}
-summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:600}
-summary::before{content:"+";width:1.2em}details[open]>summary::before{content:"\2212"}
-.drop #stage{outline:4px dashed var(--hat)}
-@media(max-width:860px){main{grid-template-columns:minmax(0,1fr)}}
-@media(pointer:coarse){#pad{display:grid;grid-template-columns:repeat(3,48px) minmax(0,1fr) repeat(2,minmax(56px,max-content));gap:4px;margin-top:12px;touch-action:none;user-select:none}#pad button{padding:0;justify-content:center;-webkit-user-select:none}}
+#say,#unsavedname,#save,#saved,#whose{overflow-wrap:anywhere}
+#say{margin-top:.75rem}
+details{border-top:1px solid var(--hair)}
+details:last-of-type{border-bottom:1px solid var(--hair)}
+details[open]{padding-bottom:1rem}
+summary{cursor:pointer;min-height:2.75rem;display:flex;align-items:center;color:var(--blue);list-style:none}
+summary::-webkit-details-marker{display:none}
+summary::before{content:"+";width:1.2em;flex:none}details[open]>summary::before{content:"\2212"}
+#take{margin-top:1rem}
+#take .main,#take #zip{width:100%}
+@media(max-width:860px){
+  main{grid-template-columns:minmax(0,1fr);gap:1.5rem;padding-top:0}
+  #stage{max-width:none}
+  h1{font-size:1.75rem}
+  header{padding-block:.75rem}
+  #examples{justify-content:flex-start}
+}
+@media(pointer:coarse){#areaHelp{display:none}#pad{display:grid;grid-template-columns:repeat(3,48px) minmax(0,1fr) repeat(2,minmax(56px,max-content));gap:4px;margin-top:12px;touch-action:none;user-select:none}#pad button{padding:0;min-width:44px;-webkit-user-select:none}}
 [hidden]{display:none!important}
+@media(max-width:480px){#openGame{width:100%}}
 @media(max-width:420px){
   #which,#kind{grid-template-columns:1fr}
-  #which label+label,#kind label+label{border-left:0;border-top:1px solid var(--line)}
+  #which label+label,#kind label+label{border-left:0;border-top:1px solid var(--hair)}
   .slide{grid-template-columns:minmax(0,1fr) max-content}
   .slide label{grid-column:1/-1}
-  .slide input[type=range]{width:100%;min-width:0}
 }
 aside{container-type:inline-size}
 @container(max-width:18em){
   .slide{grid-template-columns:minmax(0,1fr) max-content}
   .slide label{grid-column:1/-1}
+  #moves{grid-template-columns:1fr}
+  #moves label+label{border-left:0;border-top:1px solid var(--hair)}
+  #found li{grid-template-columns:1fr}
 }
 @container(max-width:480px){
   #evening{display:grid}
-  #evening label{justify-content:center}
-  #evening label+label{border-left:0;border-top:1px solid var(--line)}
+  #evening label+label{border-left:0;border-top:1px solid var(--hair)}
 }
 @container(max-width:22em){
   #kit{display:grid}
-  #kit label{justify-content:center}
-  #kit label+label{border-left:0;border-top:1px solid var(--line)}
+  #kit label+label{border-left:0;border-top:1px solid var(--hair)}
 }
 @media(pointer:coarse) and (max-width:350px){
   /* Use half of the side padding so Select and Start can grow with the text. */
-  #pad{margin-inline:-8px;grid-template-columns:repeat(3,44px) minmax(0,1fr) minmax(52px,max-content) minmax(56px,max-content)}
+  #pad{margin-inline:-10px;grid-template-columns:repeat(3,44px) minmax(0,1fr) minmax(52px,max-content) minmax(56px,max-content)}
 }
 @media(forced-colors:active){
   button[aria-pressed=true],.pick label:has(:checked){text-decoration:underline 2px;text-underline-offset:.16em}
+  .main{border:3px solid ButtonText}
 }
 </style></head><body>
 <header>
-  <h1>Lamplit: light your game</h1>
+  <a href="https://locke-explorations.github.io/lamplit/">Lamplit</a>
   <button id="undo" disabled>Undo</button>
-  <button id="sample">Open the garden example</button>
-  <label class="file main">Open game or marks<input type="file" id="rom" accept=".gbc,.gb,.cgb,.lamplit,.h,.inc"></label>
+  <button id="sample" aria-expanded="false" aria-controls="examples">Examples</button>
+  <label class="file" id="openGame">Open your game<input type="file" id="rom" accept=".gbc,.gb,.cgb,.lamplit,.table,.h,.inc"></label>
+  <div id="examples" role="group" aria-label="Examples" hidden><button data-scene="garden">Garden</button><button data-scene="campfire">Campfire</button><button data-scene="fireflies">Fireflies</button><button data-scene="fireworks">Fireworks</button><button data-scene="lanterns">Lantern street</button><button data-scene="sunset">Sunset water</button></div>
 </header>
 <main>
   <noscript>The light editor needs JavaScript. You can still <a href="https://github.com/locke-explorations/lamplit/blob/main/kit/README.md">read the editor guide</a>.</noscript>
-  <div>
-    <div id="stage" role="group" aria-label="Game screen" tabindex="-1"><canvas id="pic" width="160" height="144" aria-label="The game"></canvas><canvas id="marks" aria-hidden="true" width="960" height="864"></canvas><span id="cursor" hidden aria-hidden="true"></span><div id="splitHandle" role="slider" tabindex="0" aria-label="Compare plain and lit" aria-valuemin="0" aria-valuemax="160" aria-valuenow="80" hidden></div></div>
+  <div id="hero">
+    <div id="stage" role="group" aria-label="Game screen" tabindex="-1"><canvas id="pic" width="160" height="144" aria-label="The game"></canvas><canvas id="marks" aria-hidden="true" width="960" height="864"></canvas><span id="cursor" hidden aria-hidden="true"></span><div id="splitHandle" role="slider" tabindex="0" aria-label="Compare plain and lit" aria-valuemin="0" aria-valuemax="160" aria-valuenow="80" hidden></div><p id="dropHere">Drop it to open it</p></div>
     <p id="position" role="status" aria-atomic="true"></p>
     <div class="row under">
-      <button id="freeze" class="main">Freeze the picture</button>
+      <button id="freeze">Freeze the picture</button>
       <button id="area" hidden aria-describedby="areaHelp">Select area</button>
       <div class="pick" id="view" role="radiogroup" aria-label="Show">
-        <label><input type="radio" name="view" value="lit" checked>With the light</label>
-        <label><input type="radio" name="view" value="plain">Without the light</label>
+        <label><input type="radio" name="view" value="lit" checked>Lit</label>
+        <label><input type="radio" name="view" value="plain">Unlit</label>
         <label><input type="radio" name="view" value="split">Split</label>
       </div>
     </div>
-    <div class="row moment">
-      <button id="pin" disabled>Pin moment</button>
-      <button id="back" disabled>Back to moment</button>
-    </div>
-    <p id="areaHelp" hidden>Choose Select area. Arrows move one pixel, or eight with Shift. Enter or Space sets each corner. Escape cancels.</p>
+    <p id="areaHelp" class="soft" style="margin-top:.75rem" hidden>Choose Select area. Arrows move one pixel, or eight with Shift. Enter or Space sets each corner. Escape cancels.</p>
     <div id="pad">
       <span></span><button data-k="4" aria-label="Up">&#9650;</button><span></span><span></span><span></span><span></span>
       <button data-k="2" aria-label="Left">&#9664;</button><span></span><button data-k="1" aria-label="Right">&#9654;</button><span></span><button data-k="32">B</button><button data-k="16">A</button>
       <span></span><button data-k="8" aria-label="Down">&#9660;</button><span></span><span></span><button data-k="64" aria-label="Select">Sel</button><button data-k="128" aria-label="Start">Start</button>
     </div>
-    <p id="keys" class="soft" style="margin-top:10px">Using a keyboard? Escape on a button, choice or slider sends keys back to the game. Arrow keys walk. X is A, Z is B, Enter is Start. Tap Shift for Select or hold Backspace to keep it down. Space freezes the picture.</p>
     <p id="say" role="status"></p>
-    <p id="whose" class="soft"></p>
+    <div class="note" id="build" role="alert" hidden><p><b>Your last build stopped.</b> Fix it and save. The game here is the one before.</p><pre id="buildtext" tabindex="0" aria-label="What the build said"></pre></div>
     <div class="note" id="unsaved" role="group" aria-labelledby="unsavedPrompt" tabindex="-1" hidden><p id="unsavedPrompt"><b id="unsavedname"></b> is ready to open, but you have marks you haven’t saved.</p>
-      <div class="row"><button id="keepmarks" class="main">Open it and keep my marks</button><button id="dropmarks">Open it without them</button><button id="stay">Don’t open it</button></div></div>
+      <div class="row"><button id="keepmarks">Open it and keep my marks</button><button id="dropmarks">Open it without them</button><button id="stay">Don’t open it</button></div></div>
+    <p id="whose" class="soft" style="margin-top:.75rem"></p>
+    <details id="more"><summary>Keys, and coming back to a moment</summary>
+      <p id="keys" class="soft">Arrow keys walk. X is A, Z is B, Enter is Start. Tap Shift for Select or hold Backspace to keep it down. Space freezes the picture. On a button, choice or slider, Escape sends keys back to the game.</p>
+      <div class="row moment">
+        <button id="pin" disabled>Pin moment</button>
+        <button id="back" disabled>Back to moment</button>
+      </div>
+    </details>
     <details id="all"><summary>Every color in the game</summary>
       <p class="soft">G gives light, B blocks light, P is plain. The second set is for tiles and sprites with bit 4 set in their attribute byte.</p>
       <p class="soft">Scroll sideways to see more colors. Tab and Shift+Tab move between colors. Press Enter to edit one.</p>
@@ -170,7 +205,13 @@ aside{container-type:inline-size}
     </details>
   </div>
   <aside>
-    <section id="hello"><h2>Click what should glow</h2><p>Play to a scene, freeze it, then click a lamp, a wall or a text box in the picture. For several tiles at once, drag a box around them.</p></section>
+    <section id="start"><h1>Light your game</h1>
+      <p id="lead">Drop your <b style="font-weight:500">.gbc</b> file anywhere on this page. It stays on your computer.</p>
+      <button id="auto">Light it for me</button>
+      <p id="guess" role="status" class="soft" style="margin-top:.75rem"></p>
+      <ul id="found" aria-label="What the guess marked" hidden></ul>
+    </section>
+    <section id="hello"><h2>Click what should glow</h2><p>Click a lamp, a wall or a text box in the picture. For several tiles at once, drag a box around them.</p></section>
     <section id="one" hidden>
       <div class="who"><i id="swatch"></i><div><b id="name"></b><span id="count"></span></div></div>
       <div id="split"><div class="pick" id="which" role="radiogroup" aria-label="What to change">
@@ -187,39 +228,48 @@ aside{container-type:inline-size}
       <div class="slide" id="blockrow"><label for="block">Blocks</label><input type="range" id="block" min="0" max="14"><output id="blockout"></output></div>
       <label class="tick" id="tickrow"><input type="checkbox" id="tick"><span id="ticksay"></span></label>
       <p id="kindnote" class="soft"></p>
+      <div id="movesrow">
+        <p id="moveslabel" style="margin:.75rem 0 .4rem">Moves like</p>
+        <div class="pick" id="moves" role="radiogroup" aria-labelledby="moveslabel"><label><input type="radio" name="moves" value="0" checked>Steady</label><label><input type="radio" name="moves" value="1">Fire</label><label><input type="radio" name="moves" value="2">Candle</label><label><input type="radio" name="moves" value="3">Pulse</label><label><input type="radio" name="moves" value="4">Firefly</label><label><input type="radio" name="moves" value="5">Flash</label></div>
+        <p id="movesnote" class="soft" hidden></p>
+        <button id="motion" hidden>Show it moving</button>
+      </div>
     </section>
     <section>
       <h2>Light that is everywhere</h2>
-      <div class="row" id="moods" style="margin-bottom:8px"><button data-m="255,255,255">Day</button><button data-m="92,52,46">Dusk</button><button data-m="9,12,26">Night</button><button data-m="0,0,0">Pitch dark</button></div>
-      <div class="slide"><label for="r">Red</label><input type="range" id="r" min="0" max="255"><output></output></div>
-      <div class="slide"><label for="g">Green</label><input type="range" id="g" min="0" max="255"><output></output></div>
-      <div class="slide"><label for="b">Blue</label><input type="range" id="b" min="0" max="255"><output></output></div>
+      <div class="row" id="moods" style="margin-bottom:.75rem"><button data-m="255,255,255">Day</button><button data-m="92,52,46">Dusk</button><button data-m="9,12,26">Night</button><button data-m="0,0,0">Pitch dark</button></div>
+      <details id="mix"><summary>Mix your own</summary>
+        <div class="slide"><label for="r">Red</label><input type="range" id="r" min="0" max="255"><output></output></div>
+        <div class="slide"><label for="g">Green</label><input type="range" id="g" min="0" max="255"><output></output></div>
+        <div class="slide"><label for="b">Blue</label><input type="range" id="b" min="0" max="255"><output></output></div>
+      </details>
+      <details id="eveningmore"><summary>Let evening fall while the game runs</summary>
+        <p class="soft">The light moves from day through sunset to night. Draw your colors as they look by day.</p>
+        <div class="pick" id="evening" role="radiogroup" aria-label="Evening"><label><input type="radio" name="evening" value="off" checked>Off</label><label><input type="radio" name="evening" value="flat">Seen from above</label><label><input type="radio" name="evening" value="sky">Sky above a horizon</label></div>
+        <div id="eveningset" style="margin-top:.75rem" hidden>
+          <div class="slide"><label for="hour">Hour</label><input type="range" id="hour" min="0" max="31" value="13"><output>13</output></div>
+          <div class="slide" id="horizonrow"><label for="horizon">Horizon line</label><input type="range" id="horizon" min="16" max="136" step="8" value="80"><output>80</output></div>
+          <p id="eveningNote" class="soft" role="status"></p>
+          <button id="saveevening">Save the evening</button>
+        </div>
+      </details>
     </section>
-    <section>
-      <h2>Evening</h2>
-      <p class="soft">Let the light move from day through sunset to night while your game runs. Draw your colors as they look by day.</p>
-      <div class="pick" id="evening" role="radiogroup" aria-label="Evening"><label><input type="radio" name="evening" value="off" checked>Off</label><label><input type="radio" name="evening" value="flat">Seen from above</label><label><input type="radio" name="evening" value="sky">Sky above a horizon</label></div>
-      <div id="eveningset" style="margin-top:12px" hidden>
-        <div class="slide"><label for="hour">Hour</label><input type="range" id="hour" min="0" max="31" value="13"><output>13</output></div>
-        <div class="slide" id="horizonrow"><label for="horizon">Horizon line</label><input type="range" id="horizon" min="16" max="136" step="8" value="80"><output>80</output></div>
-        <p id="eveningNote" class="soft" role="status"></p>
-        <button id="saveevening">Save the evening</button>
-      </div>
-    </section>
-    <section>
+    <section id="take">
       <h2>Put it in your game</h2>
-      <div class="row" style="margin-bottom:10px">
+      <div class="row" style="margin-bottom:.75rem">
         <div class="pick" id="kit" role="radiogroup" aria-label="Your toolkit"><label><input type="radio" name="kit" value="gbdk" checked>GBDK (C)</label><label><input type="radio" name="kit" value="rgbds">RGBDS (assembly)</label></div>
       </div>
-      <label for="label">Name of this scene's light</label>
-      <input type="text" id="label" value="my_light" spellcheck="false" autocomplete="off">
-      <div class="row" style="margin-top:10px"><button id="save" class="main">Save the light table</button><button id="copy">Copy table</button></div>
+      <label for="label">Name of this scene’s light</label>
+      <input type="text" id="label" value="my_light" spellcheck="false" autocomplete="off" style="margin:.25rem 0 1rem">
+      <button id="project" class="main" hidden style="margin-bottom:.5rem">Save into my project</button>
+      <button id="zip">Download everything for my game</button>
+      <p class="soft" id="zipNote" style="margin-top:.75rem">One .zip with your light, the kit’s code and the steps. Your game isn’t in it.</p>
       <p class="note" id="placeNote" role="status" hidden></p>
-      <p class="soft" id="splitNote" role="status" hidden>Save the .h or .inc to reopen “Only this” marks with this game. To use them in play, apply the lines in step 2 and rebuild. A .table or .lamplit alone leaves out the placements.</p>
-      <p id="saved" class="soft" role="status" style="margin-top:8px"></p>
-      <p id="copyNote" class="soft" role="status" aria-atomic="true"></p>
-      <div id="boxes"></div>
-      <details><summary>Other files</summary>
+      <p class="note" id="splitNote" role="status" hidden>Save the .h or .inc to reopen “Only this” marks with this game. To use them in play, apply the lines in step 2 and rebuild. A .table or .lamplit alone leaves out the placements.</p>
+      <p id="saved" class="soft" role="status"></p>
+      <details id="linesmore" open><summary>The lines to add to your code</summary><div id="boxes"></div></details>
+      <details id="files"><summary>Single files and other formats</summary>
+        <div class="row" style="margin-bottom:.75rem"><button id="save">Save the light table</button><button id="copy">Copy table</button></div>
         <p class="soft">A .table file contains lighting only. A .lamplit bundle includes the whole game. Share it only if you can share the game. Night colors are for ordinary consoles. A pinned moment stays in this editor.</p>
         <p class="soft" id="bundleNote" role="status"></p>
         <label id="gameLightChoice" hidden><input type="checkbox" id="gameLight" aria-describedby="bundleNote"> Keep the game’s own lighting and leave out my table</label>
@@ -230,11 +280,14 @@ aside{container-type:inline-size}
           <label class="file">Open a .table<input type="file" id="tablefile" accept=".table,.lamplit"></label>
         </div>
       </details>
+      <p id="copyNote" class="soft" role="status" aria-atomic="true"></p>
     </section>
+    <p class="soft">What you see here is a simulation. The light needs a console with the light part. On an ordinary Game Boy Color the game is meant to look as it always did.</p>
   </aside>
 </main>
 <script>/*LIGHTCORE*/</script>
 <script>const GARDEN='/*GARDEN*/'</script>
+<script type="application/json" id="kitfiles">/*KITFILES*/</script>
 <script>
 {
 const $ = id => document.getElementById(id), W = 160, H = 144
@@ -245,6 +298,8 @@ let imported = null, origin = null, readId = 0 // original table bytes, bundle m
 let past = [], shot = null                    // undo steps. the picture being shown
 let color = true                              // is it a Game Boy Color game?
 let dirty = false, waiting = null, hush = 0   // marks not saved yet. a file waiting to be opened. hides the outline while you judge the light
+let moves = new Map(), clock = 0, still = null  // table place -> how that glow moves (1 fire ... 5 flash). pictures since the start. null: follow the reduced motion setting
+let dev = null                                // what lamplit.js dev told us, if it serves this page
 let romBytes = null, pinned = null, pinnedView = null, splitX = W / 2, draggingSplit = null
 
 /* ---- the table: what the game wrote, or a moonlit night, with your changes on top */
@@ -255,7 +310,7 @@ function table() { // as you see it now
   if (!(t[131] & 2)) t.fill(PLAIN, 0, 64) // the game doesn't use the second set yet
   if (edits.size || splits.size) t[131] |= 3
   // your changes stand, except where the game has changed a mark since: a lamp it switches off goes off here too
-  for (const [at, v] of edits) if (!base || own[at] == base[at] || own[at] == seen.get(at)) t[at] = v
+  for (const [at, v] of edits) if (!base || own[at] == base[at] || own[at] == seen.get(at) || busy(at)) t[at] = v
   return t
 }
 function saved() { // as it goes in the file: the table the game handed over, with your changes, but not what the game did since
@@ -277,18 +332,27 @@ const outputBytes = () => imported && !edits.size && !splits.size ? imported.sli
 const brought = own => own.some(v => v) // the game handed over a table
 /* after every picture: did the game hand over a table, or only change a few marks? A table is in its ROM, byte for byte */
 let base = null, marksWere = '', rom = '', again = false
+/* a mark the game changes again and again, such as its own flickering fire. There your change stands, or it would flicker with it */
+const changed = new Map(), busy = at => (changed.get(at)?.n || 0) > 3
+function countChanges(marks) {
+  for (let i = 0; i < 128; i++) if (marks[i] != marksWere[i]) {
+    const was = changed.get(i), near = was && clock - was.at < 90
+    changed.set(i, {n: near ? was.n + 1 : busy(i) ? was.n : 1, at: clock})
+  }
+}
 function follow() {
   const own = gb.getTable(); if (!brought(own)) { base = null; marksWere = ''; return }
   const all = String.fromCharCode(...own), marks = all.slice(0, 128)
   if (again) { again = false; base = own.slice() } // the picture may have ended halfway through the table
   if (marks == marksWere) return
   let n = 0; for (let i = 0; i < 128; i++) n += marks[i] != marksWere[i]
+  if (n < 16 && marksWere) countChanges(marks)
   marksWere = marks
   if (!base || n > 15 || rom.includes(all) || !(own[131] & 2) && rom.includes(all.slice(64))) { base = own.slice(); again = true }
 }
 let seen = new Map()                         // game value at the time of an edit
 // The same glow chosen at a different game value can change later frames.
-const editKey = () => JSON.stringify([imported && [...imported], Array.from(edits, ([at, v]) => [at, v, seen.get(at)]), [...splits]])
+const editKey = () => JSON.stringify([imported && [...imported], Array.from(edits, ([at, v]) => [at, v, seen.get(at)]), [...splits], [...moves]])
 let cleanKey = editKey()
 const edit = (at, v) => { edits.set(at, v); seen.set(at, gb.getTable()[at]) }
 /* a color is its label: palette*4 + color, +32 for a sprite, +64 in the second set. Its place in the table: */
@@ -302,11 +366,42 @@ function updateUndo(keyboard = false) {
 }
 $('undo').onblur = () => updateUndo()
 function remember() {
-  past.push([new Map(edits), new Map(splits), selected, clicked && {...clicked}, new Map(seen), imported])
+  past.push(Object.assign([new Map(edits), new Map(splits), selected, clicked && {...clicked}, new Map(seen), imported], {moves: new Map(moves), guessed}))
   if (past.length > 200) past.shift()
   dirty = true
   updateUndo()
 }
+
+/* ---- lights that move: the same waves as effects.c and effects.asm. One step every 4 pictures */
+const WAVES = [
+  0,0,-1,-1,-2,-2,0,0,1,1,0,0,-2,-1,0,0,-2,-3,-3,-3,-2,-1,0,-1,-1,0,-1,1,1,1,0,-1, // fire
+  -2,-1,0,0,-1,-2,-2,0,-1,-1,0,-2,-2,0,-3,-2,-2,-2,-1,-1,-3,-1,0,1,1,1,0,-2,-1,-1,-2,0,
+  0,0,0,0,0,0,0,0,0,-1,-1,0,0,0,0,0,0,-1,-2,-1,0,0,0,0,0,0,0,0,0,0,-1,0, // candle
+  0,0,0,0,0,0,0,0,0,-1,-1,-2,-3,-1,0,0,0,0,0,0,0,0,0,0,-1,-1,0,0,0,0,0,0,
+  0,0,0,0,0,0,0,0,-1,-1,-1,-1,-1,-1,-2,-2,-2,-2,-2,-3,-3,-3,-3,-3,-3,-4,-4,-4,-4,-4,-4,-4, // pulse
+  -4,-4,-4,-4,-4,-4,-4,-4,-3,-3,-3,-3,-3,-3,-2,-2,-2,-2,-2,-1,-1,-1,-1,-1,-1,0,0,0,0,0,0,0,
+  -15,-15,-15,-15,-15,-15,-9,-6,-4,-2,-1,0,0,0,0,-1,-2,-3,-4,-5,-6,-7,-8,-9,-11,-13,-15,-15,-15,-15,-15,-15, // firefly
+  -15,-15,-15,-15,-15,-15,-8,-5,-3,-2,-2,-3,-4,-5,-6,-7,-8,-9,-11,-13,-15,-15,-15,-15,-15,-15,-15,-15,-15,-15,-15,-15,
+  2,3,2,1,0,-1,-1,-2,-2,-3,-3,-4,-4,-5,-5,-6,-6,-7,-7,-8,-8,-9,-9,-10,-10,-11,-11,-12,-12,-13,-14,-15, // flash
+  -15,-15,-15,-15,-15,-15,-15,-15,-15,-15,-15,-15,-15,-15,-15,-15,-15,-15,-15,-15,-15,-15,-15,-15,-15,-15,-15,-15,-15,-15,-15,-15
+] /* end of WAVES */
+const WAVE_NAMES = ['FIRE', 'CANDLE', 'PULSE', 'FIREFLY', 'FLASH']
+function waveMark(wave, clock, mark) { // light_wave() in the kit
+  const glow = mark >> 4; if (!glow) return mark
+  const m = mark & 15 | Math.max(0, Math.min(15, glow + WAVES[wave * 64 + (clock >> 2 & 63)])) << 4
+  return m == PLAIN ? 14 : m
+}
+/* [place in the table, wave, clock offset]. The colors of one lamp move together, and another lamp has a clock of its own */
+function moving(t = table()) {
+  const lamps = [], out = []
+  for (const [at, move] of moves) if (move && t[at] != PLAIN && t[at] >> 4) {
+    if (!lamps.includes(at >> 2)) lamps.push(at >> 2)
+    out.push([at, move - 1, lamps.indexOf(at >> 2) * 90 & 255])
+  }
+  return out
+}
+function moved(t) { const now = t.slice(); for (const [at, wave, offset] of moving(t)) now[at] = waveMark(wave, clock + offset & 255, t[at]); return now }
+const holdStill = () => still ?? reducedMotion.matches
 
 /* ---- which tile or sprite made a pixel */
 function scene() {
@@ -395,9 +490,9 @@ function draw() {
   // Reconstruct pixels only when a table, edit or selection changes the lighting.
   const withoutLight = () => pinnedView ? pinnedView.plain : gb.plain()
   const withLight = () => {
-    if (eveningOn()) return eveningPicture(shot.colors, shot.labels, table())
-    if (!hasExternal()) return pinnedView ? pinnedView.frame : gb.lit()
-    const t = table()
+    if (eveningOn()) return eveningPicture(shot.colors, shot.labels, moved(table()))
+    if (!hasExternal() && !moves.size) return pinnedView ? pinnedView.frame : gb.lit()
+    const t = moved(table())
     return (t[131] & 1) ? core.render(shot.colors, shot.labels, t) : withoutLight()
   }
   let rgba
@@ -460,6 +555,7 @@ function panel() {
     $('kind').querySelector(`[value=${kind}]`).checked = true
     $('glowrow').hidden = kind != 'glow'; $('blockrow').hidden = kind != 'block' && kind != 'glow'
     slider('glow', m >> 4 || 8); slider('block', m == PLAIN ? 0 : m & 15)
+    movesPanel(t)
     const n4 = others(kind).length
     $('tickrow').hidden = !n4 || kind == 'none'; $('tick').checked = together(kind)
     $('ticksay').textContent = kind == 'plain' ? `The other ${n4 > 1 ? n4 + ' colors' : 'color'} of this palette too` : `Its other ${n4 > 1 ? n4 + ' colors' : 'color'} too`
@@ -467,8 +563,24 @@ function panel() {
     $('kindnote').textContent = kind == 'glow' && strongest < 9 ? 'This color is almost black, so it hardly shines. Click the bright part of the lamp instead.' : NOTE[kind]
     splitPanel()
   }
-  grid(t); outline(); eveningPanel(); code(); whose()
+  grid(t); outline(); eveningPanel(); code(); whose(); nextStep(); foundPanel(t)
 }
+/* the glowing colors of the selected palette row: one lamp, as far as the marks can tell */
+const lampPlaces = t => [0, 1, 2, 3].map(c => place((selected & ~3) + c)).filter(at => t[at] != PLAIN && t[at] >> 4)
+function movesPanel(t) {
+  const here = lampPlaces(t), on = here.includes(place(selected)), move = on ? moves.get(place(selected)) || 0 : 0
+  $('movesrow').hidden = !on
+  $('moves').querySelector(`[value="${move}"]`).checked = true
+  $('movesnote').hidden = !move; $('motion').hidden = !move || !frozen
+  $('motion').textContent = holdStill() ? 'Show it moving' : 'Hold it still'
+  if (move) $('movesnote').textContent = 'Needs a line in your game for every picture. It is in the steps and in the download.' + (move == 5 ? ' This one repeats here every 4 seconds.' : '')
+}
+$('moves').onchange = e => {
+  remember(); quiet()
+  for (const at of lampPlaces(table())) +e.target.value ? moves.set(at, +e.target.value) : moves.delete(at)
+  refresh()
+}
+$('motion').onclick = () => { still = !holdStill(); refresh() }
 /* the other colors of the thing you clicked that had the same mark as this one when you clicked, so they can change with it */
 function others(kind) {
   if (!clicked) return []
@@ -679,13 +791,26 @@ function steps() {
   const row = pal + (sprite ? 8 : 0)
   const off = lit.map(o => c ? `light_mark(${name(o)}, 0);` : `    ld   b, ${name(o)}\n    ld   c, 0\n    call LightMark`)
   const on = lit.map(o => c ? `light_mark(${name(o)}, ${n}.${second ? 'second' : 'first'}[${row}][${o}]);` : `    ld   b, ${name(o)}\n    ld   a, [${n} + ${second ? '' : '64 + '}${row}*4 + ${o}]\n    ld   c, a\n    call LightMark`)
+  const go = moving(t), move = go.length ? movingLines(go) : null
+  const files = [c ? 'light.c' : 'light.asm', ...move ? [c ? 'effects.c' : 'effects.asm'] : [], ...eveningOn() ? [c ? eveningStyle() == 'sky' ? 'evening_sky.c' : 'evening.c' : 'evening.asm'] : []]
+  const objects = files.map(f => f.replace('.asm', '.o')).join(' ')
   return [
-    ...lit.length ? [[`To switch ${second || sprite ? 'this lamp' : 'this color'} while your game runs`, [`${k} off`, ...off, '', `${k} on again, as bright as in the table`, ...on].join('\n'), true]] : [],
-    ['At the top of your file', c ? `#include "light.h"\n#include "${n}.h"` : `INCLUDE "light.inc"\nINCLUDE "${n}.inc"`],
+    ...lit.length ? [[`To switch ${second || sprite ? 'this lamp' : 'this color'} while your game runs`, [`${k} off`, ...off, '', `${k} on again, as bright as in the table`, ...on, ...move && go.some(([at]) => at >> 2 == place(selected) >> 2) ? ['', `${k} leave out its ${c ? 'light_wave' : 'LightWave'} lines while it is off`] : []].join('\n'), true]] : [],
+    ['At the top of your file', c ? `#include "light.h"${move ? '\n#include "effects.h"' : ''}\n#include "${n}.h"${move ? '\n\nstatic uint8_t light_clock; // one more every picture' : ''}` : `INCLUDE "light.inc"${move ? '\nINCLUDE "effects.inc"' : ''}\nINCLUDE "${n}.inc"${move ? '\n\nPUSHS\nSECTION "Light clock", WRAM0\nwLightClock: ds 1 ; one more every picture\nPOPS' : ''}`],
     sceneInstructions(),
+    ...move ? [['Once per picture, to make the lights move', move]] : [],
     ...eveningSteps(),
-    ['Where you build it, with your own names', c ? 'lcc -Wm-yC -o game.gbc main.c light.c' : 'rgbasm -o main.o main.asm\nrgbasm -o light.o light.asm\nrgblink -o game.gbc main.o light.o\nrgbfix -v -C -p 0xFF game.gbc'],
+    ['Where you build it, with your own names', c ? `lcc -Wm-yC -o game.gbc main.c ${files.join(' ')}` : `rgbasm -o main.o main.asm\n${files.map(f => `rgbasm -o ${f.replace('.asm', '.o')} ${f}\n`).join('')}rgblink -o game.gbc main.o ${objects}\nrgbfix -v -C -p 0xFF game.gbc`],
   ]
+}
+function movingLines(go) {
+  const n = label(), c = kit() == 'gbdk', out = c ? ['// right after vsync()', 'light_clock++;'] : ['    ; first thing in VBlank', '    ld   hl, wLightClock', '    inc  [hl]']
+  for (const [at, wave, offset] of go) {
+    const second = at < 64, row = at >> 2 & 15, o = at & 3, sprite = row > 7, w = 'LIGHT_' + WAVE_NAMES[wave]
+    if (c) out.push(`light_mark(LIGHT_${sprite ? 'SPRITE' : 'BKG'}(${row & 7}, ${o})${second ? ' + LIGHT_SECOND_MARKS' : ''},`, `    light_wave(${w}, light_clock${offset ? ' + ' + offset : ''}, ${n}.${second ? 'second' : 'first'}[${row}][${o}]));`)
+    else out.push('', `    ld   a, [${n} + ${second ? '' : '64 + '}${row}*4 + ${o}] ; its usual brightness`, '    ld   c, a', `    ld   b, ${w}`, '    ld   a, [wLightClock]', ...offset ? [`    add  ${offset}`] : [], '    call LightWave', `    ld   b, LIGHT_${sprite ? 'OBJ' : 'BG'}${second ? ' + LIGHT_SECOND_MARKS' : ''} + ${row & 7}*4 + ${o}`, '    call LightMark')
+  }
+  return out.join('\n')
 }
 let boxes = ''
 function code() {
@@ -753,7 +878,7 @@ function bundleNote() {
   $('gameLightChoice').hidden = !has
   if (!has) $('gameLight').checked = false
   const note = includeTable()
-    ? 'This bundle includes a fixed light table. It overrides in-game changes such as switching a lamp off.'
+    ? 'This bundle includes a fixed light table. It overrides in-game changes such as switching a lamp off.' + (moving().length ? ' Lights that move stand still in it.' : '')
     : has ? 'Game only. This download leaves out your lighting edits.'
     : 'Game only. Your game keeps its lighting controls. Change a mood or import a table to include fixed lighting.'
   if ($('bundleNote').textContent !== note) $('bundleNote').textContent = note
@@ -774,13 +899,14 @@ function whose() {
   if (splits.size && !globalThis.crypto?.subtle) $('splitNote').textContent = 'This browser can save instructions but cannot restore “Only this” marks. Apply the lines in step 2 and rebuild your game.'
   if (!color) { $('whose').textContent = ''; return }
   if (imported) say.push('Using your imported light table.' + (saved()[131] & 1 ? '' : ' Its light is off. Editing a mark or mood turns it on.'))
-  else if (!has) say.push(edits.size || splits.size ? 'Your edits add live lighting over the game’s own colors.' : 'Showing the game as it runs. Choose a mood or mark a light to preview a new lighting effect.')
+  else if (!has) say.push(edits.size || splits.size ? 'Your edits add live lighting over the game’s own colors.' : 'This game has no light yet. Choose Light it for me, or click a lamp.')
   else if (!(own[131] & 1)) say.push(`This game has the light switched off here, or it never calls ${set}.`)
   else say.push('This game brings its own light table.')
   if (!imported && !has && shot && shot.second.size) say.push(`Some tiles already ask for the second set, so a call to ${set} may be missing.`)
-  if (!imported && base && own.some((v, i) => v != base[i])) say.push('It has changed the light since, by switching a lamp or fading, say. Saving keeps the table as it was handed over, with your changes.')
+  if (!imported && base && own.some((v, i) => v != base[i] && !busy(i))) say.push('It has changed the light since, by switching a lamp or fading, say. Saving keeps the table as it was handed over, with your changes.')
   if (!imported && frozen && base && base[131] & 2) for (let p = 0; p < 16; p++) if (base.subarray(p * 4, p * 4 + 4).some(m => m != PLAIN && m) && !shot.second.has(p * 4))
     say.push(`The table has marks for ${p < 8 ? 'tiles' : 'sprites'} split off from ${p < 8 ? 'background' : 'sprite'} palette ${p & 7}, but none are in this picture. If one should be, its lines from step 2 are missing in your game, or they run before the map is drawn.`)
+  if (!imported && [...changed.keys()].some(busy)) say.push('It moves some of its lights itself.')
   if (dirty) say.push('Your changes aren\u2019t saved yet.')
   $('whose').textContent = say.join(' ')
 }
@@ -794,10 +920,130 @@ function nightText() {
     : `; Night colors for consoles without the light part, written by editor.html.\n; 64 colors: background palettes 0 to 7, then sprite palettes 0 to 7.\n${n}:\n${rows}\n`
 }
 
+/* ---- a first guess at what glows and what blocks light, from the picture on show. It only knows colors and shapes */
+function guessMarks(shot) {
+  const {labels, colors, s} = shot, all = W * H, info = new Map()
+  const bright = v => (.21 * (v & 31) + .72 * (v >> 5 & 31) + .07 * (v >> 10 & 31)) // 0 to 31
+  for (let i = 0; i < all; i++) {
+    const l = labels[i]; let o = info.get(l)
+    if (!o) info.set(l, o = {l, n: 0, v: colors[i], pieces: [], frame: 0})
+    o.n++; if (i % W == 0 || i % W == W - 1 || i < W) o.frame++
+  }
+  // pieces of one color that touch
+  const seen = new Uint8Array(all)
+  for (let i = 0; i < all; i++) if (!seen[i]) {
+    const l = labels[i], todo = [i], dots = []; seen[i] = 1
+    let x0 = W, x1 = 0, y0 = H, y1 = 0
+    while (todo.length) {
+      const k = todo.pop(), x = k % W, y = k / W | 0; dots.push(k)
+      x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y)
+      for (const [a, b] of [[x - 1, y], [x + 1, y], [x, y - 1], [x, y + 1]]) if (a >= 0 && b >= 0 && a < W && b < H && !seen[b * W + a] && labels[b * W + a] == l) { seen[b * W + a] = 1; todo.push(b * W + a) }
+    }
+    info.get(l).pieces.push({n: dots.length, x0, x1, y0, y1})
+  }
+  const marks = new Map([...info.keys()].map(l => [l, 0]))
+  // the ground is the color most of the picture has
+  const amount = new Map(); for (const o of info.values()) amount.set(o.v, (amount.get(o.v) || 0) + o.n)
+  const ground = [...amount].sort((a, b) => b[1] - a[1])[0][0], light = bright(ground)
+
+  // Text: the window layer, or a band at the top or bottom, with colors that stay inside it and two strong tones
+  const band = inside => {
+    const count = new Map(); let n = 0, own = 0
+    for (let i = 0; i < all; i++) if (inside(i % W, i / W | 0)) { n++; count.set(labels[i], (count.get(labels[i]) || 0) + 1) }
+    const mine = [...count].filter(([l, k]) => k > info.get(l).n * .97 && !(l & 32)); for (const [, k] of mine) own += k
+    if (!n || n > all * .45 || own < n * .85) return null
+    const tones = new Map(); for (const [l, k] of mine) tones.set(info.get(l).v, (tones.get(info.get(l).v) || 0) + k)
+    const [a, b] = [...tones].sort((p, q) => q[1] - p[1])
+    return b && a[1] + b[1] > n * .7 && b[1] > n * .04 && Math.abs(bright(a[0]) - bright(b[0])) > 11 ? mine.map(([l]) => l) : null
+  }
+  const bands = []
+  if (s.lcdc & 32 && s.wy < H && s.wx < 167) bands.push((x, y) => y >= s.wy && x >= s.wx - 7)
+  for (let h = 1; h < 6; h++) bands.push((x, y) => y >= H - h * 8, (x, y) => y < h * 8)
+  for (const b of bands) for (const l of band(b) || []) marks.set(l, PLAIN)
+
+  // Light: a small bright piece with a warm or strong color, clearly brighter than the ground
+  for (const o of info.values()) {
+    if (marks.get(o.l)) continue
+    const [r, g, b] = [o.v & 31, o.v >> 5 & 31, o.v >> 10 & 31], most = Math.max(r, g, b), strong = (most - Math.min(r, g, b)) / (most || 1), sprite = o.l & 32
+    const big = o.pieces.filter(p => p.n > 3), whole = big.reduce((n, p) => n + p.n, 0), biggest = Math.max(...o.pieces.map(p => p.n))
+    const skin = r >= g && g >= b && strong < .62 && r - g > 4 && !(r > 28 && g > 25)
+    const redOnly = r > 2 * g && g < 14
+    if (most < 25 || o.l % 4 == 0 && !sprite && o.n > 400) continue
+    if (skin || redOnly && !sprite) continue
+    if (strong < (sprite ? .4 : .28) || bright(o.v) < light + (sprite ? 7 : 9)) continue
+    if (biggest > (sprite ? 120 : 260) || o.n > (sprite ? 260 : 700) || big.length > (biggest < 80 ? 14 : 6)) continue
+    if (whole < o.n * .6) continue // specks, such as flowers in the grass
+    if (big.some(p => p.x1 - p.x0 > 40 || p.y1 - p.y0 > 40)) continue // a line or a frame
+    marks.set(o.l, sprite ? 7 << 4 : 9 << 4)
+  }
+
+  const inLines = l => { // dots in straight runs of 24 or more, along or down
+    const hit = new Set()
+    for (const [m, n, step, next] of [[H, W, 1, W], [W, H, W, 1]]) for (let j = 0; j < m; j++) for (let i = 0, run = 0; i <= n; i++) {
+      const k = j * next + i * step
+      if (i < n && labels[k] == l) { run++; continue }
+      if (run > 23) for (let q = 1; q <= run; q++) hit.add(k - q * step)
+      run = 0
+    }
+    return hit.size
+  }
+  // Walls and trees: background colors darker than the ground, in lumps. On dark ground: the lighter colors that keep to large shapes
+  const rows = new Map(); for (const o of info.values()) if (!(o.l & 32)) { const k = o.l & ~3; rows.set(k, [...rows.get(k) || [], o]) }
+  for (const list of rows.values()) {
+    const rest = list.filter(o => !marks.get(o.l) && o.v != ground), n = rest.reduce((n, o) => n + o.n, 0)
+    if (n < 100 || n > all * .5) continue
+    const blue = rest.filter(o => (o.v >> 10 & 31) > (o.v & 31) + 6 && (o.v >> 10 & 31) >= (o.v >> 5 & 31)).reduce((n, o) => n + o.n, 0)
+    if (blue > n * .4) continue // water, sky
+    const lumps = o => o.pieces.reduce((k, p) => k + (p.n > 15 ? p.n : 0), 0) > o.n * .5
+    if (light > 9) {
+      const dark = rest.filter(o => bright(o.v) < light * .72), k = dark.reduce((n, o) => n + o.n, 0)
+      // a long straight dark edge belongs to a wall, whatever its lit side looks like
+      if (dark.some(o => o.n > 90 && inLines(o.l) > o.n * .5)) { for (const o of rest) if (o.l & 3 || o.n > 200) marks.set(o.l, 10); continue }
+      if (k < n * .22 || k < 60 || rest.filter(lumps).reduce((n, o) => n + o.n, 0) < n * .4) continue
+      const high = rest.some(o => bright(o.v) >= light * .72 && o.n > n * .2) // a wall has a lit side, leaves mostly don't
+      for (const o of rest) if (bright(o.v) < light * 1.35) { const [r, g, b] = [o.v & 31, o.v >> 5 & 31, o.v >> 10 & 31]; marks.set(o.l, g > r && g > b || !high && g >= r ? 4 : 10) }
+    } else for (const o of rest) {
+      const [r, g, b] = [o.v & 31, o.v >> 5 & 31, o.v >> 10 & 31], most = Math.max(r, g, b)
+      if (lumps(o) && o.n > 200 && most < 24 && most - Math.min(r, g, b) < 12 && bright(o.v) > light + 2) marks.set(o.l, 10)
+    }
+  }
+  return marks
+}
+let guessed = null, foundWas = '' // the colors of the last guess, listed by what they do now
+function forgetGuess(before = null) { if (guessed && !before) $('guess').textContent = ''; guessed = before }
+function foundPanel(t) {
+  const kinds = [['Gives light', 'glow'], ['Blocks light', 'block'], ['Always plain', 'plain']], colors = gb.palettes()
+  const lists = guessed ? kinds.map(([what, kind]) => [what, guessed.filter(l => kindOf(t[place(l)]) == kind).sort((a, b) => a - b).map(l => [l, css(colors[l & 63])])]).filter(([, list]) => list.length) : []
+  $('found').hidden = !lists.length
+  const now = JSON.stringify(lists); if (now == foundWas) return; foundWas = now
+  $('found').replaceChildren(...lists.map(([what, list]) => {
+    const li = document.createElement('li'), name = document.createElement('span'), row = document.createElement('div'); name.textContent = what; row.className = 'row'
+    row.append(...list.map(([l, c]) => { const b = document.createElement('button'); b.style.background = c; b.setAttribute('aria-label', `${what}: ${nameOf(l)}`); b.onclick = e => choose(l, e.detail === 0); return b }))
+    li.append(name, row); return li
+  }))
+}
+$('auto').onclick = () => {
+  if (!gb || !shot) return
+  if (!color) { $('guess').textContent = 'This isn\u2019t marked as a Game Boy Color game, so the light can\u2019t work in it.'; return }
+  look()
+  const marks = guessMarks(shot), of = test => [...marks].filter(([, m]) => test(m)).map(([l]) => l)
+  const glow = of(m => m >> 4), block = of(m => m && m < 15), plain = of(m => m == PLAIN)
+  if (new Set(shot.colors).size < 4 && !glow.length) { $('guess').textContent = 'This looks like an empty or a text screen. Play on to a scene, then try again.'; return }
+  remember(); quiet(); eveningOff()
+  for (const [l, m] of marks) { edit(place(l), m); moves.delete(place(l)) }
+  // Without a lamp a dark night would only be dark.
+  ;(glow.length ? [16, 20, 40] : [70, 66, 92]).forEach((v, i) => edit(128 + i, v))
+  selected = clicked = null; guessed = [...marks.keys()].filter(l => marks.get(l))
+  refresh()
+  $('guess').textContent = (glow.length ? 'A first guess from the colors and shapes in this picture. ' : `I found nothing here that looks like a lamp. I dimmed the picture${guessed.length ? ' and marked what may block light' : ''}. Click what should glow. `)
+    + (guessed.length ? 'Click a color to change it. ' : '') + 'Undo takes it all back.'
+  $('stage').scrollIntoView({block: 'nearest'}) // on a phone the picture is further up
+}
+
 /* ---- saving and copying */
 function save(name, data) {
   const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([data])); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1e4)
-  $('saved').textContent = `Saved ${name} to your downloads. ${name.endsWith('.table') || name.endsWith('.lamplit') ? '' : 'Move it next to your source files.'}`
+  $('saved').textContent = `Saved ${name} to your downloads. ${/\.(table|lamplit|zip)$/.test(name) ? '' : 'Move it next to your source files.'}`
 }
 const copyTimers = new WeakMap()
 function legacyCopy(text) {
@@ -861,6 +1107,12 @@ function closeCleanPrompt() {
   if (focused) $('rom').focus()
 }
 const kept = () => { cleanKey = editKey(); dirty = false; closeCleanPrompt(); whose() }
+/* the one blue button is the next thing to do: open a game, light it, take the light along */
+let ownGame = false
+function nextStep() {
+  const lit = !!(edits.size || splits.size || moves.size), now = lit ? dev ? 'project' : 'zip' : ownGame ? 'auto' : 'openGame'
+  for (const id of ['openGame', 'auto', 'zip', 'project']) $(id).classList.toggle('main', id == now)
+}
 /* Keep "Only this" placements in ordinary source comments. No game or runtime format changes. */
 const sourceHash = text => sha256Hex(new TextEncoder().encode(text))
 function placementText(reopenable = !!globalThis.crypto?.subtle, missing = checkPlaces(splits.values()).missing) {
@@ -880,46 +1132,127 @@ function placementText(reopenable = !!globalThis.crypto?.subtle, missing = check
     if (!seen.has(at)) throw Error('Missing game value for a placement')
     out.push(['@mark', at, value, seen.get(at)].join(' '))
   }
+  for (const [at, move] of moves) if (move) out.push(['@move', at, move, 0].join(' '))
   for (const o of splits.values()) out.push(['@only', o.at ?? o.sprite, o.tile, o.attribute].join(' '))
   return notes()
 }
-async function saveSource() {
-  const name = label() + ext(), text = tableText()
-  if (!splits.size) { save(name, text); kept(); return }
-  const source = gb, decision = waiting, prefix = kit() === 'gbdk' ? '// ' : '; '
-  const {missing} = checkPlaces(splits.values()), notes = placementText(undefined, missing)
+/* The light table as a source file, with its placements when there are any. now() tells if it is still what you see */
+async function sourceFile() {
+  const text = tableText(), source = gb, key = editKey(), decision = waiting, n = label(), k = kit()
+  const now = () => gb === source && n === label() && k === kit() && key === editKey() && text === tableText() && (!splits.size || notes === placementText(undefined, missing)) && (!waiting || waiting === decision)
+  let notes = '', missing = []
+  if (!splits.size) return {name: n + ext(), text, now, same: true}
+  const prefix = k === 'gbdk' ? '// ' : '; '
+  missing = checkPlaces(splits.values()).missing; notes = placementText(undefined, missing)
   const body = text.replace('To change it, build your game and open it there again.', 'See the placement notes below.') + '\n' + notes
-  if (!globalThis.crypto?.subtle) {
-    save(name, body)
-    $('saved').textContent = 'Source and placement instructions only. This browser cannot save reopenable marks.'
-    return
-  }
+  if (!globalThis.crypto?.subtle) return {name: n + ext(), text: body, now, manual: true, same: true}
   const [game, content] = await Promise.all([sha256Hex(romBytes), sourceHash(body)])
-  if (gb !== source) return
-  save(name, body + prefix + '@end ' + game + ' ' + content + '\n')
-  if (name === label() + ext() && text === tableText() && splits.size && notes === placementText(undefined, missing) && (!waiting || waiting === decision)) {
+  return {name: n + ext(), text: body + prefix + '@end ' + game + ' ' + content + '\n', now, placed: true, same: gb === source}
+}
+async function saveSource() {
+  const f = await sourceFile()
+  if (!f.same) return
+  save(f.name, f.text)
+  if (f.manual) { $('saved').textContent = 'Source and placement instructions only. This browser cannot save reopenable marks.'; return }
+  if (!f.placed) { kept(); return }
+  if (f.now()) {
     kept()
-    $('saved').textContent = name + ' includes placement instructions. To edit again, open the same game, then this file. After you build your game with these lines, open the new game and then this file to check them.'
+    $('saved').textContent = f.name + ' includes placement instructions. To edit again, open the same game, then this file. After you build your game with these lines, open the new game and then this file to check them.'
   } else $('saved').textContent = 'Downloaded the earlier marks. Save again for the latest changes.'
 }
+/* ---- everything in one .zip, stored without packing */
+const KITFILES = (() => { try { return JSON.parse($('kitfiles').textContent) } catch { return {} } })()
+function crc32(bytes) {
+  let c = -1
+  for (const b of bytes) { c ^= b; for (let i = 0; i < 8; i++) c = c >>> 1 ^ (c & 1 ? 0xedb88320 : 0) }
+  return ~c >>> 0
+}
+function zip(files) { // [name, text] pairs. Names are plain letters
+  const parts = [], central = [], now = new Date()
+  const time = now.getHours() << 11 | now.getMinutes() << 5 | now.getSeconds() >> 1, day = Math.max(0, now.getFullYear() - 1980) << 9 | now.getMonth() + 1 << 5 | now.getDate()
+  let at = 0
+  for (const [name, text] of files) {
+    const n = new TextEncoder().encode(name), data = new TextEncoder().encode(text)
+    const common = [[2, 20], [2, 0], [2, 0], [2, time], [2, day], [4, crc32(data)], [4, data.length], [4, data.length], [2, n.length], [2, 0]]
+    const pack = fields => { const out = []; for (const [size, v] of fields) for (let i = 0; i < size; i++) out.push(v / 2 ** (8 * i) & 255); return Uint8Array.from(out) }
+    const head = pack([[4, 0x04034b50], ...common])
+    parts.push(head, n, data)
+    central.push(pack([[4, 0x02014b50], [2, 20], ...common, [2, 0], [2, 0], [2, 0], [4, 0], [4, at]]), n)
+    at += head.length + n.length + data.length
+    parts.pack = pack
+  }
+  const size = central.reduce((sum, p) => sum + p.length, 0)
+  return new Blob([...parts, ...central, parts.pack([[4, 0x06054b50], [2, 0], [2, 0], [2, files.length], [2, files.length], [4, size], [4, at], [2, 0]])], {type: 'application/zip'})
+}
+function kitFiles() { // [[name, text]] of the kit code this light needs
+  const c = kit() == 'gbdk', from = c ? 'gbdk/' : 'rgbds/', sky = eveningStyle() == 'sky'
+  const names = [...c ? ['light.c', 'light.h'] : ['light.asm', 'light.inc'], ...moving(saved()).length ? c ? ['effects.c', 'effects.h'] : ['effects.asm', 'effects.inc'] : [],
+    ...eveningOn() ? c ? [sky ? 'evening_sky.c' : 'evening.c', 'evening.h'] : ['evening.asm'] : []]
+  return names.map(n => [n, KITFILES[from + n]])
+}
+function startHere(files) {
+  const c = kit() == 'gbdk', own = files.map(([n]) => n)
+  const all = steps().filter(s => !s[2]).map(([where, lines], i) => `${i + 2}. ${where}\n\n${lines.split('\n').map(l => '    ' + l).join('\n').replace(/[ ]+$/gm, '')}`)
+  return `Light for your game, made with the Lamplit light editor
+=======================================================
+
+1. Copy these files next to your source files
+
+    ${own.join('\n    ')}
+
+${all.join('\n\n')}
+
+${all.length + 2}. Build your game and open the new .gbc in the editor
+
+    It then says that your game brings its own light table.
+
+Your game has to be marked as a Game Boy Color game${c ? ': that is -Wm-yC above.' : ': that is -C above.'}
+
+What to expect
+--------------
+The light needs a console or an emulator with the light part. On an ordinary Game Boy Color these calls
+do nothing and your game is meant to look as it always did. We have not tested that on Nintendo hardware.
+
+To change the light later, open your newest build in the editor, change it, and replace ${label() + ext()}.
+${moving(saved()).length ? 'Keep the lines from the steps above: the editor cannot read them back from your game.\n' : ''}The editor: https://locke-explorations.github.io/lamplit/kit/editor.html
+The guide:  https://github.com/locke-explorations/lamplit/blob/main/kit/README.md
+
+License: MIT, see LICENSE.txt. You may use all of this in games you sell.
+`
+}
+async function saveEverything() {
+  if (!gb) return
+  const code = kitFiles(), evening = eveningOn() ? [[label() + '_evening' + ext(), eveningText()]] : []
+  if (code.some(([, text]) => !text) || !KITFILES.LICENSE) { $('saved').textContent = 'This copy of the editor has no kit code inside. Save the light table alone, under Single files.'; return }
+  const about = startHere([[label() + ext()], ...evening, ...code]), n = label()
+  const f = await sourceFile()
+  if (!f.same) return
+  save(n + '.zip', zip([['START-HERE.txt', about], [f.name, f.text], ...evening, ...code, ['LICENSE.txt', KITFILES.LICENSE]].map(([name, text]) => [n + '/' + name, text])))
+  if (f.now()) { if (!f.manual) kept(); $('saved').textContent = `Saved ${n}.zip to your downloads. Unpack it and read START-HERE.txt.` + (f.placed ? ` To edit again, open the same game, then ${f.name}.` : '') }
+  else $('saved').textContent = 'Downloaded the earlier marks. Download again for the latest changes.'
+}
+$('zip').onclick = () => saveEverything().catch(() => { $('saved').textContent = 'Couldn\u2019t make the .zip. Your edits are still here.' })
 function decodePlacements(lines) {
   const isByte = n => Number.isInteger(n) && n >= 0 && n <= 255
   const first = lines.shift().match(/^@lamplit 1 ([A-Za-z_]\w*)$/)
   if (!first) throw Error()
-  const changes = new Map(), old = new Map(), only = new Map()
+  const changes = new Map(), old = new Map(), only = new Map(), moves = new Map()
   let data = null
   if (lines[0]?.startsWith('@base ')) {
     data = base64ToBytes(lines.shift().slice(6))
     if (!data || ![68, 132].includes(data.length) || data[data.length - 1] > 3) throw Error()
   }
   for (const line of lines) {
-    const m = line.match(/^@(mark|only) (\d+) (\d+) (\d+)$/)
+    const m = line.match(/^@(mark|move|only) (\d+) (\d+) (\d+)$/)
     if (!m) throw Error()
     const [at, a, b] = m.slice(2).map(Number)
     if (!isByte(a) || !isByte(b)) throw Error()
     if (m[1] === 'mark') {
       if (at > 130 || changes.has(at)) throw Error()
       changes.set(at, a); old.set(at, b)
+    } else if (m[1] === 'move') {
+      if (at > 127 || moves.has(at) || a < 1 || a > 5 || b) throw Error()
+      moves.set(at, a)
     } else {
       const tile = at >= 0x9800 && at < 0xa000, key = (tile ? 'tile ' : 'sprite ') + at
       if ((!tile && at >= 40) || only.has(key)) throw Error()
@@ -927,7 +1260,7 @@ function decodePlacements(lines) {
     }
   }
   if (!only.size) throw Error()
-  return {name: first[1], changes, old, only, data}
+  return {name: first[1], changes, old, only, moves, data}
 }
 /* A source file from an earlier build: report what reached this one. Nothing in the editor changes. */
 function checkBuild(parsed) {
@@ -974,7 +1307,7 @@ function applySource(request) {
   const {source: parsed} = request
   remember()
   past[past.length - 1].push({name: $('label').value, cleanKey, gameLight: $('gameLight').checked})
-  edits = parsed.changes; seen = parsed.old; splits = parsed.only; imported = parsed.data
+  edits = parsed.changes; seen = parsed.old; splits = parsed.only; moves = parsed.moves; imported = parsed.data
   selected = clicked = null
   $('label').value = parsed.name; saveName(); $('gameLight').checked = false
   freeze(true); kept()
@@ -1084,6 +1417,7 @@ function applyTableBytes(raw, {recordUndo = true, markDirty = true, name = ''} =
   selected = clicked = null
   edits = new Map()
   splits = new Map()
+  moves = new Map()
   seen.clear()
   if (!markDirty) { dirty = false; cleanKey = editKey(); past = []; updateUndo() }
   else dirty = editKey() !== cleanKey
@@ -1218,6 +1552,7 @@ $('undo').onclick = e => {
   if (p[6]) { cleanKey = p[6].cleanKey; $('label').value = p[6].name; $('gameLight').checked = p[6].gameLight; saveName() }
   const same = !replaced && frozen && clicked && p[3] && clicked.key == p[3].key
   ;[edits, splits, , , seen, imported] = p
+  moves = p.moves; forgetGuess(p.guessed)
   updateUndo(e.detail === 0)
   dirty = editKey() !== cleanKey
   closeCleanPrompt()
@@ -1294,10 +1629,12 @@ $('grid').addEventListener('focusin', e => {
 })
 $('grid').onclick = e => {
   const l = e.target.dataset.l
-  if (l == null) return
-  freeze(true); selected = +l; clicked = null; hush = 0; panel()
+  if (l != null) choose(+l, e.detail === 0)
+}
+function choose(l, keyboard) {
+  freeze(true); selected = l; clicked = null; hush = 0; panel()
   $('one').scrollIntoView({block: 'nearest'})
-  if (e.detail === 0) $('kind').querySelector(':checked')?.focus()
+  if (keyboard) $('kind').querySelector(':checked')?.focus()
 }
 
 /* ---- playing */
@@ -1465,11 +1802,17 @@ let skyDrawn = 0
 function run(now) {
   requestAnimationFrame(run)
   owed = Math.min(owed + (now - last) * .0597275, 4); last = now
-  if (!gb || frozen || document.hidden) return
+  if (!gb || document.hidden) return
+  if (frozen) { // only the lights move
+    if (!moves.size || holdStill() || owed < 1) return
+    const was = clock; clock += owed | 0; owed %= 1
+    if (was >> 2 != clock >> 2 && moving().length && (eveningStyle() != 'sky' || now - skyDrawn > 250)) { skyDrawn = now; draw() }
+    return
+  }
   let moved = false
   while (owed >= 1) {
     if (tap) gb.setKeys(mask() | tap)
-    gb.frame()
+    gb.frame(); clock++
     if (tap) { tap = 0; gb.setKeys(mask()) }
     follow(); owed--; moved = true
   }
@@ -1486,7 +1829,7 @@ function open(bytes, name, keep, importedTable = null, bundleInfo = null) {
   const sameGame = keep && romBytes?.length === bytes.length && bytes.every((v, i) => v === romBytes[i])
   if (gb) gb.free()
   if (!keep) seen.clear()
-  gb = core({light: true}); gb.load(bytes, 1); base = null; marksWere = ''; again = false; color = !!(bytes[0x143] & 0x80)
+  gb = core({light: true}); gb.load(bytes, 1); base = null; marksWere = ''; again = false; changed.clear(); clock = 0; keep || forgetGuess(); color = !!(bytes[0x143] & 0x80)
   romBytes = bytes.slice(); pinned = null; pinnedView = null; draggingSplit = null; shown = ''
   $('pin').disabled = false; $('back').disabled = true; $('savebundle').disabled = false
   rom = ''; for (let i = 0; i < bytes.length; i += 8192) rom += String.fromCharCode(...bytes.subarray(i, i + 8192))
@@ -1496,14 +1839,14 @@ function open(bytes, name, keep, importedTable = null, bundleInfo = null) {
   $('gameLight').checked = false
   if (keep) {
     // Undo compares against the incoming game, never the last save of the old one.
-    cleanKey = JSON.stringify([importedTable && [...importedTable], [], []])
+    cleanKey = JSON.stringify([importedTable && [...importedTable], [], [], []])
     dirty = editKey() !== cleanKey
   } else {
     imported = null
-    edits = new Map(); splits = new Map(); past = []; dirty = false; cleanKey = editKey(); updateUndo()
+    edits = new Map(); splits = new Map(); moves = new Map(); past = []; dirty = false; cleanKey = editKey(); updateUndo()
     if (bundleInfo) { $('label').value = bundleInfo.name; code(); saveName() }
   }
-  for (let i = 0; i < 260; i++) { gb.frame(); follow() } // past the start-up logo
+  for (let i = 0; i < 260; i++) { gb.frame(); clock++; follow() } // past the start-up logo
   if (keep && !sameGame) {
     // Keeping marks on a different build is a new edit at its opening moment.
     // Save and Undo must use that game's observations as well.
@@ -1533,7 +1876,7 @@ async function openFile(f) {
   if (f.size < 0x8000 || f.size > 0x800000) { $('say').textContent = notRom(f.name); return }
   let bytes
   try { bytes = new Uint8Array(await f.arrayBuffer()) } catch { if (id === readId) $('say').textContent = `Couldn’t read ${f.name}.`; return }
-  if (id === readId) open(bytes, f.name)
+  if (id === readId) { ownGame = true; dev || setAddress(''); open(bytes, f.name) }
 }
 function acceptFile(keep) {
   if (!waiting) return
@@ -1546,16 +1889,99 @@ $('dropmarks').onclick = () => acceptFile(false)
 $('stay').onclick = () => { waiting = null; $('unsaved').hidden = true }
 addEventListener('beforeunload', e => { if (dirty) e.preventDefault() })
 $('rom').onchange = async e => { const input = e.target, f = input.files[0]; try { await openFile(f) } finally { input.value = '' } }
-$('sample').onclick = e => { open(Uint8Array.from(atob(GARDEN), c => c.charCodeAt(0)), 'The garden'); if (e?.detail > 0) $('sample').blur() }
+const openGarden = () => open(Uint8Array.from(atob(GARDEN), c => c.charCodeAt(0)), 'The garden')
+const EXAMPLES = ['campfire', 'fireflies', 'fireworks', 'lanterns', 'sunset']
+const setAddress = hash => { try { history.replaceState(null, '', location.pathname + location.search + hash) } catch {} }
+/* scenes/<id>/<id>.gbc beside this page */
+async function openScene(id) {
+  const read = beginRead(), name = id.replaceAll('-', ' ')
+  let bytes
+  try {
+    const answer = await fetch(new URL(`scenes/${id}/${id}.gbc`, location.href.split(/[?#]/)[0]), {credentials: 'same-origin', redirect: 'error'})
+    if (!answer.ok) throw Error()
+    bytes = new Uint8Array(await answer.arrayBuffer())
+  } catch {
+    if (read === readId) $('say').textContent = location.protocol == 'file:' ? `A page opened from your disk can\u2019t fetch other files. Choose Open your game and pick scenes/${id}/${id}.gbc, beside this page.`
+      : `Couldn\u2019t open the example \u201c${name}\u201d. It may not be here yet.`
+    return
+  }
+  if (read !== readId) return
+  ownGame = false; setAddress('#scene=' + id)
+  open(bytes, name[0].toUpperCase() + name.slice(1))
+}
+const showExamples = on => { $('examples').hidden = !on; $('sample').setAttribute('aria-expanded', String(on)) }
+$('sample').onclick = () => showExamples($('examples').hidden)
+$('examples').onclick = e => {
+  const id = e.target.dataset.scene
+  if (!core || !id) return
+  showExamples(false)
+  if (e.detail === 0) $('sample').focus() // the button you pressed is gone
+  if (id == 'garden') { ownGame = false; setAddress(''); openGarden() } else if (EXAMPLES.includes(id)) openScene(id)
+}
+/* editor.html#scene=campfire */
+function fromAddress() {
+  const id = location.hash.match(/^#scene=([a-z0-9-]{1,40})$/)?.[1]
+  if (id == 'garden') openGarden(); else if (id) openScene(id); else if (/^#(.*&)?dev(&|$)/.test(location.hash)) startDev()
+}
+addEventListener('hashchange', () => { if (core) fromAddress() })
+
+/* ---- lamplit.js dev: your newest build opens by itself, and the light goes straight into your project */
+async function startDev() {
+  if (dev || !['127.0.0.1', 'localhost'].includes(location.hostname)) return
+  try {
+    const answer = await fetch('dev/info', {credentials: 'same-origin'}), info = answer.ok && await answer.json()
+    if (!info || typeof info.token != 'string' || typeof info.name != 'string') return
+    dev = info
+  } catch { return }
+  const own = $('kit').querySelector(`[value=${dev.kit == 'rgbds' ? 'rgbds' : 'gbdk'}]`); own.checked = true
+  if (typeof dev.light == 'string' && /^[A-Za-z_]\w*$/.test(dev.light)) $('label').value = dev.light
+  saveName(); eveningPanel()
+  $('project').hidden = false
+  // Listen first: a build may finish while the game is being read.
+  const events = new EventSource('dev/events')
+  let lost = false
+  const problem = text => { $('build').hidden = !text; $('buildtext').textContent = text }
+  events.addEventListener('changed', () => { problem(''); devGame(false) })
+  events.addEventListener('build-failed', e => { let text = ''; try { text = JSON.parse(e.data).text } catch {} problem(text || 'The build stopped.') })
+  events.onerror = () => { lost = true; $('guess').textContent = 'Lost touch with lamplit.js dev. Start it again to get new builds.' }
+  events.onopen = () => { if (lost) { lost = false; $('guess').textContent = ''; devGame(false) } }
+  await devGame(true)
+}
+async function devGame(first) {
+  const read = beginRead()
+  let bytes
+  try { const answer = await fetch('dev/game.gbc', {cache: 'no-store', credentials: 'same-origin'}); if (!answer.ok) throw Error(); bytes = new Uint8Array(await answer.arrayBuffer()) }
+  catch { if (read === readId) $('say').textContent = 'No finished build yet. Build your game and it opens here.'; return }
+  if (read !== readId) return
+  ownGame = true
+  const name = dev.game || dev.name, was = romBytes
+  if (!first && was && was.length == bytes.length && bytes.every((v, i) => v === was[i])) return
+  open(bytes, name, first ? null : true)
+  if (first || romBytes === was) return
+  // Marks that are in the new build now are saved.
+  const own = base || gb.getTable()
+  if (!splits.size && [...edits].every(([at, v]) => own[at] == v)) { cleanKey = editKey(); dirty = false; whose() }
+  $('say').textContent = 'Opened your new build.' + (frozen ? ' Choose Play on to start.' : '')
+}
+$('project').onclick = async () => {
+  if (!dev || !gb) return
+  try {
+    const f = await sourceFile(); if (!f.same) return
+    const answer = await fetch('dev/table', {method: 'POST', credentials: 'same-origin', headers: {'X-Lamplit-Token': dev.token, 'Content-Type': 'text/plain; charset=utf-8'}, body: f.text})
+    if (!answer.ok) { const text = await answer.text(); let say = text; try { say = JSON.parse(text).error || text } catch {} throw Error(say.slice(0, 200)) }
+    if (f.now()) kept()
+    $('saved').textContent = 'Saved into your project. Build your game and the new version opens here.' + (moves.size || splits.size || eveningOn() ? ' The lines below still have to go into your code.' : '')
+  } catch (e) { $('saved').textContent = 'Couldn\u2019t save into your project. ' + (e.message || '') }
+}
 addEventListener('dragover', e => { e.preventDefault(); document.body.classList.add('drop') })
 addEventListener('dragleave', e => { if (!e.relatedTarget) document.body.classList.remove('drop') })
 addEventListener('drop', async e => { e.preventDefault(); document.body.classList.remove('drop'); await openFile(e.dataTransfer?.files?.[0]) })
 
 try { if (localStorage.lightKit) $('kit').querySelector(`[value=${localStorage.lightKit}]`).checked = true } catch {}
 saveName()
-createLightCore().then(c => { core = c; $('sample').onclick(); requestAnimationFrame(t => { last = t; run(t) }) })
+createLightCore().then(c => { core = c; openGarden(); fromAddress(); requestAnimationFrame(t => { last = t; run(t) }) })
   .catch(() => $('say').textContent = 'This browser is too old for the picture part. Chrome 91, Firefox 89 and Safari 16.4 or newer work.')
-window.desk = {state: () => ({edits, splits, selected, table: table(), gbTable: gb ? gb.getTable() : null, text: tableText(), how: steps().map(s => s.join('\n')).join('\n\n'), dirty, night: nightText(), evening: eveningOn() ? eveningText() : '', pinned: !!pinned, splitX, view: viewMode(), romSize: romBytes ? romBytes.length : 0}), step: n => { for (let i = 0; i < n; i++) { gb.frame(); follow() } if (n > 0) pinnedView = null; look(); draw() }, keys: k => gb.setKeys(k)}
+window.desk = {state: () => ({edits, splits, moves: [...moves], clock, shownTable: moved(table()), selected, table: table(), gbTable: gb ? gb.getTable() : null, text: tableText(), how: steps().map(s => s.join('\n')).join('\n\n'), dirty, night: nightText(), evening: eveningOn() ? eveningText() : '', pinned: !!pinned, splitX, view: viewMode(), romSize: romBytes ? romBytes.length : 0}), step: n => { for (let i = 0; i < n; i++) { gb.frame(); clock++; follow() } if (n > 0) pinnedView = null; look(); draw() }, keys: k => gb.setKeys(k)}
 }
 </script>
 </body></html>

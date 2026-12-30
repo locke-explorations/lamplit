@@ -3,6 +3,14 @@
 Each one is a finished little game that you can play, take apart and build on. All of them have been seen in an emulator.
 Without the light part they play there in their plain colors.
 
+<p align="center">
+<img src="campfire/lit.png" width="19%" alt="A campfire lights a clearing, a tent and a camper">
+<img src="fireflies/lit.png" width="19%" alt="Fireflies glow in a meadow by a pond">
+<img src="fireworks/lit.png" width="19%" alt="Pink fireworks over a harbor town">
+<img src="lanterns/lit.png" width="19%" alt="Colored paper lanterns light a street of old houses">
+<img src="sunset/lit.png" width="19%" alt="The sun sets over the sea beside a lighthouse">
+</p>
+
 | Scene | What it shows | Controls |
 |---|---|---|
 | [`campfire`](campfire) | three colors that flicker together, sparks, a sprite that throws a shadow | Left and right: walk. A: put wood on the fire |
