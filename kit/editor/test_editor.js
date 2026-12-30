@@ -1309,6 +1309,20 @@ const tests = {
     return 'campfire opens, bad names are never asked for';
   },
 
+  async 'a click in the picture shows its controls, on a laptop window and further down the page'(page, assert) {
+    await page.setViewportSize({ width: 940, height: 764 });
+    await page.click('#auto');
+    const inView = () => page.evaluate(() => { const b = document.getElementById('one').getBoundingClientRect(); return b.height > 0 && b.top >= 0 && b.bottom <= innerHeight; });
+    for (const down of [0, 500]) {
+      await page.evaluate(y => scrollTo(0, y), down);
+      const box = await page.locator('#stage').boundingBox();
+      await page.mouse.click(box.x + box.width / 2, box.y + box.height * .6);
+      assert(await inView(), `the controls are out of view after a click, ${down} pixels down`);
+      if (!down) { await page.click('#found button'); assert(await inView(), 'the controls are out of view after a click in the list'); }
+    }
+    return 'at 940 by 764';
+  },
+
   async 'lamplit.js dev: a new build opens with your marks, and the light goes into the project'(page, assert) {
     const { server, base, asked, dev } = await serve();
     try {
@@ -1319,7 +1333,7 @@ const tests = {
       await page.click('#moods button[data-m="92,52,46"]');
       await page.click('#project');
       await page.waitForFunction(() => document.getElementById('saved').textContent.startsWith('Saved into your project'));
-      assert(dev.saved.length === 1 && dev.saved[0].token === 'secret' && dev.saved[0].body.includes('db 92, 52, 46'), 'the table did not arrive');
+      assert(dev.saved.length === 1 && dev.saved[0].token === 'secret' && dev.saved[0].kit === 'rgbds' && dev.saved[0].body.includes('db 92, 52, 46'), 'the table did not arrive');
       assert(!(await page.evaluate(() => window.desk.state().dirty)), 'still unsaved');
       await page.click('#moods button[data-m="255,255,255"]');
       dev.fail();
@@ -1331,6 +1345,16 @@ const tests = {
       assert(s.table.slice(128, 131).join() === '255,255,255' && s.dirty, 'the unsaved change got lost with the new build');
       assert(await page.isHidden('#unsaved'), 'a rebuild asks a question');
       assert(await page.isHidden('#build'), 'the old build error stayed');
+      // A game alone in a folder: only the page knows the toolkit
+      dev.kit = null;
+      await page.goto('about:blank'); await page.goto(base + '/kit/editor.html#dev');
+      await page.waitForFunction(() => document.getElementById('project') && !document.getElementById('project').hidden && window.desk.state().romSize);
+      for (const kit of ['gbdk', 'rgbds']) {
+        const n = dev.saved.length;
+        await page.check(`#kit input[value=${kit}]`); await page.click('#project');
+        for (let i = 0; i < 80 && dev.saved.length === n; i++) await page.waitForTimeout(50);
+        assert(dev.saved[n]?.kit === kit && dev.saved[n].body.includes(kit === 'gbdk' ? 'const' : 'db '), `the chosen toolkit ${kit} does not arrive`);
+      }
     } finally { dev.end(); server.close(); }
     return 'reload keeps edits, the token is sent';
   },
@@ -1339,21 +1363,22 @@ const tests = {
 /* a small web server: the kit folder, a stand-in scene, and what lamplit.js dev answers */
 function serve() {
   const http = require('http'), asked = [], garden = path.join(__dirname, '../example/rgbds/garden.gbc'), listeners = [];
-  const dev = { saved: [], rom: fs.readFileSync(garden), fail: () => listeners.forEach(r => r.write('event: build-failed\ndata: {"text":"main.asm(3): oops"}\n\n')), change: () => listeners.forEach(r => r.write('event: changed\ndata: {}\n\n')), end: () => listeners.forEach(r => r.end()) };
+  const dev = { kit: 'rgbds', saved: [], rom: fs.readFileSync(garden), fail: () => listeners.forEach(r => r.write('event: build-failed\ndata: {"text":"main.asm(3): oops"}\n\n')), change: () => listeners.forEach(r => r.write('event: changed\ndata: {}\n\n')), end: () => listeners.forEach(r => r.end()) };
   const server = http.createServer((q, r) => {
     asked.push(q.url);
     const send = (body, type = 'application/octet-stream') => { r.writeHead(200, { 'Content-Type': type }); r.end(body); };
     if (q.url === '/kit/editor.html') send(fs.readFileSync(pagePath), 'text/html');
     else if (q.url === '/kit/scenes/campfire/campfire.gbc') send(fs.readFileSync(garden));
-    else if (q.url === '/kit/dev/info') send(JSON.stringify({ name: 'garden', game: 'garden.gbc', kit: 'rgbds', light: 'garden_light', token: 'secret' }), 'application/json');
+    else if (q.url === '/kit/dev/info') send(JSON.stringify({ name: 'garden', game: 'garden.gbc', kit: dev.kit, light: 'garden_light', token: 'secret' }), 'application/json');
     else if (q.url === '/kit/dev/game.gbc') send(dev.rom);
     else if (q.url === '/kit/dev/events') { r.writeHead(200, { 'Content-Type': 'text/event-stream' }); r.write(':\n\n'); listeners.push(r); }
-    else if (q.url === '/kit/dev/table' && q.method === 'POST') { let body = ''; q.on('data', d => { body += d; }); q.on('end', () => { dev.saved.push({ token: q.headers['x-lamplit-token'], body }); send('ok'); }); }
+    else if (q.url.startsWith('/kit/dev/table?') && q.method === 'POST') { let body = ''; q.on('data', d => { body += d; }); q.on('end', () => { dev.saved.push({ kit: q.url.split('kit=')[1], token: q.headers['x-lamplit-token'], body }); send('ok'); }); }
     else { r.writeHead(404); r.end(); }
   });
   return new Promise(done => server.listen(0, '127.0.0.1', () => done({ server, asked, dev, base: 'http://127.0.0.1:' + server.address().port })));
 }
 tests['the page starts simple: rare parts closed, and they open'].closed = true;
+tests['a click in the picture shows its controls, on a laptop window and further down the page'].closed = true;
 
 (async () => {
   const browser = await chromium.launch({ args: ['--no-sandbox'] });
