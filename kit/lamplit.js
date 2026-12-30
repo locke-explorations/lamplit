@@ -5,9 +5,13 @@
 // Copyright (C) 2026 locke-explorations
 'use strict';
 
+const childProcess = require('child_process');
 const crypto = require('crypto');
 const fs = require('fs');
+const http = require('http');
 const path = require('path');
+
+const VERSION = '1.3.0';
 
 const REPO_ROOT = path.resolve(__dirname, '..');
 const DEFAULT_CORE_PATH = path.join(REPO_ROOT, 'emulator/core/lightcore.js');
@@ -1221,6 +1225,201 @@ function makeStarterTable(name) {
   return bytes;
 }
 
+const DEFAULT_SCENE = 'campfire';
+const GBDK_URL = 'https://github.com/gbdk-2020/gbdk-2020/releases';
+const RGBDS_URL = 'https://rgbds.gbdev.io/install';
+
+const scenesRoot = (dir) => path.resolve(dir || process.env.LAMPLIT_SCENES || path.join(__dirname, 'scenes'));
+
+/* The scenes a project can start from: kit/scenes/scenes.json */
+function listScenes(scenesDir) {
+  const file = path.join(scenesRoot(scenesDir), 'scenes.json');
+  if (!fs.existsSync(file)) return [];
+  const list = JSON.parse(fs.readFileSync(file, 'utf8'));
+  if (!Array.isArray(list)) throw new Error(`${file} must hold a list of scenes`);
+  return list.filter((s) => s && typeof s.id === 'string' && /^[a-z0-9][a-z0-9_-]*$/.test(s.id));
+}
+
+/* Everything a scene needs, as [name in the project, bytes], with its paths and its light's name changed to fit */
+function readScene(id, kit, lightName, scenesDir) {
+  const root = scenesRoot(scenesDir);
+  const about = listScenes(scenesDir).find((s) => s.id === id);
+  if (!about) {
+    const ids = listScenes(scenesDir).map((s) => s.id);
+    throw new Error(`There is no scene "${id}". ${ids.length ? `Choose from: ${ids.join(', ')}` : 'This copy of the kit has no scenes. Use --blank for an empty starter'}`);
+  }
+  const from = path.join(root, id, kit);
+  if (!fs.existsSync(from)) throw new Error(`The scene "${id}" isn't written for ${kit} yet. Try --kit ${kit === 'gbdk' ? 'rgbds' : 'gbdk'}`);
+  const main = kit === 'gbdk' ? 'main.c' : 'main.asm';
+  const ident = `${id.replace(/-/g, '_')}_light`;
+  const isText = (f) => /\.(c|h|s|asm|inc)$/.test(f);
+  const adapt = (text) => text.replace(new RegExp(`\\b${ident}\\b`, 'g'), lightName).replace(/(["'])(?:\.\.\/)+art\//g, '$1art/');
+  const files = new Map();
+  const add = (rel, file) => files.set(rel, isText(rel) ? adapt(fs.readFileSync(file, 'utf8')) : fs.readFileSync(file));
+  const filesIn = (dir) => (fs.existsSync(dir) ? fs.readdirSync(dir).filter((f) => !f.startsWith('.') && fs.statSync(path.join(dir, f)).isFile()) : []);
+
+  for (const f of filesIn(from)) {
+    if (!isText(f) && !f.endsWith('.bin')) continue; // leaves the Makefile and what it built
+    add(f.replace(ident, lightName), path.join(from, f));
+  }
+  if (!files.has(main)) throw new Error(`The scene "${id}" has no ${kit}/${main}`);
+  for (const f of filesIn(path.join(root, id, 'art'))) if (/\.(bin|png|inc|h)$/.test(f)) add(`art/${f}`, path.join(root, id, 'art', f));
+
+  // The scene's own Makefile says which parts of the kit it is built with, and in how many banks.
+  const makefile = path.join(from, 'Makefile');
+  const recipe = fs.existsSync(makefile) ? fs.readFileSync(makefile, 'utf8') : '';
+  const ext = kit === 'gbdk' ? 'c' : 'asm';
+  const parts = new Set([`light.${ext}`]);
+  for (const [, f] of recipe.matchAll(new RegExp(`([\\w-]+)\\.(?:${ext}|o)\\b`, 'g'))) if (fs.existsSync(path.join(__dirname, kit, `${f}.${ext}`))) parts.add(`${f}.${ext}`);
+  for (const u of Array.isArray(about.uses) ? about.uses : []) if (/^[\w-]+$/.test(u) && fs.existsSync(path.join(__dirname, kit, `${u}.${ext}`))) parts.add(`${u}.${ext}`);
+  for (const f of parts) if (!files.has(f)) add(f, path.join(__dirname, kit, f));
+
+  if (kit === 'rgbds') add('light_table.inc', path.join(__dirname, kit, 'light_table.inc')); // for binary tables and presets, as in the empty starter
+  // Then whatever those files include, from the kit
+  const shelves = [path.join(__dirname, kit), path.join(__dirname, 'example', kit), path.join(root, 'shared', kit), path.join(root, 'shared'), root];
+  const todo = [...files.keys()].filter(isText);
+  while (todo.length) {
+    const user = todo.pop();
+    const text = String(files.get(user)).replace(kit === 'gbdk' ? /\/\/.*|\/\*[\s\S]*?\*\//g : /;.*/g, '');
+    for (const [, f] of text.matchAll(/(?:#\s*include|\bINCLUDE|\bINCBIN|INCBIN\s*\(\s*\w+\s*,)\s*"([^"]+)"/gi)) {
+      const name = path.basename(f);
+      if (files.has(f) || files.has(`art/${name}`) || files.has(name)) continue;
+      const shelf = shelves.find((dir) => fs.existsSync(path.join(dir, name)));
+      if (!shelf) throw new Error(`The scene "${id}" needs ${f}, and this copy of the kit doesn't have it`);
+      add(name, path.join(shelf, name));
+      if (isText(name)) todo.push(name);
+    }
+  }
+  const sources = [main, ...[...files.keys()].filter((f) => f !== main && !f.includes('/') && (parts.has(f) || f.endsWith(`.${ext}`) && fs.existsSync(path.join(from, f))))];
+  return { about, files, sources, flags: kit === 'gbdk' ? recipe.match(/-W[lm]-y(?![Cn])[\w-]+/g) || [] : [] };
+}
+
+function makefileText({ kit, name, lightName, cliRel, title, sources, needs, flags, art }) {
+  const gbdk = kit === 'gbdk';
+  const objects = sources.map((f) => f.replace(/\.asm$/, '.o'));
+  const tool = gbdk ? '$(LCC)' : '$(TOOLS)rgbasm';
+  const say = gbdk
+    ? [`GBDK was not found. Get it from ${GBDK_URL} and unpack it.`, 'Then say where it is: make GBDK_HOME=/path/to/gbdk']
+    : [`RGBDS was not found. Get it from ${RGBDS_URL}`, 'If it is not on your PATH, say where it is: make RGBDS=/path/to/rgbds/'];
+  return [
+    '# SPDX' + '-License-Identifier: MIT',
+    ...(gbdk
+      ? ['# If GBDK is not on your PATH: make GBDK_HOME=/path/to/gbdk', 'LCC ?= $(if $(GBDK_HOME),$(GBDK_HOME)/bin/lcc,lcc)']
+      : ['# If RGBDS is not on your PATH: make RGBDS=/path/to/rgbds/', 'RGBDS ?=', 'TOOLS = $(if $(RGBDS),$(patsubst %/,%,$(RGBDS))/)']),
+    '# After moving this folder, set LAMPLIT_CLI to the checkout\'s kit/lamplit.js.',
+    `LAMPLIT_CLI ?= ${cliRel}`,
+    'LAMPLIT ?= node "$(LAMPLIT_CLI)"',
+    'ifneq ($(OS),Windows_NT)',
+    `CHECK = @command -v "${tool}" >/dev/null 2>&1 || { echo '${say[0]}'; echo '${say[1]}'; exit 1; }`,
+    'endif',
+    '.DELETE_ON_ERROR:',
+    '# generated/ holds replaceable preview and bundle outputs. Save edits elsewhere.',
+    '.PHONY: inspect preview bundle dev clean',
+    `ROM = ${name}.gbc`,
+    '',
+    `$(ROM): ${[...sources, ...needs.filter((f) => !f.startsWith('art/'))].join(' ')}${art ? ' $(wildcard art/*)' : ''}`,
+    '\t$(CHECK)',
+    ...(gbdk
+      ? [`\t"$(LCC)" ${['-Wm-yC', `-Wm-yn"${title}"`, ...flags].join(' ')} -o $@ ${sources.join(' ')}`]
+      : [
+        ...sources.map((f, i) => `\t"$(TOOLS)rgbasm" ${art ? '-I art ' : ''}-o ${objects[i]} ${f}`),
+        `\t"$(TOOLS)rgblink" -o $@ ${objects.join(' ')}`,
+        `\t"$(TOOLS)rgbfix" -v -C -p 0xFF -t "${title}" $@`,
+      ]),
+    '',
+    'inspect: $(ROM)',
+    '\t$(LAMPLIT) inspect $(ROM)',
+    '',
+    'preview: $(ROM)',
+    '\t$(LAMPLIT) preview $(ROM) --mode split -o generated/preview.png',
+    '',
+    'bundle: $(ROM)',
+    `\t$(LAMPLIT) bundle $(ROM) -o generated/${name}.lamplit`,
+    '',
+    '# Opens the light editor on this game and rebuilds it when you save a file',
+    'dev:',
+    '\t$(LAMPLIT) dev .',
+    '',
+    'clean:',
+    `\trm -f ${gbdk ? '' : objects.join(' ') + ' '}$(ROM) generated/preview.png generated/${name}.lamplit`,
+    '',
+  ].join('\n');
+}
+
+/* For Windows without make */
+function buildBatText({ kit, name, title, sources, flags, art }) {
+  const plain = title.replace(/ /g, '_');
+  const stop = ' || exit /b 1';
+  const objects = sources.map((f) => f.replace(/\.asm$/, '.o'));
+  const lines = kit === 'gbdk' ? [
+    'set "LCC=lcc"',
+    'if defined GBDK_HOME set "LCC=%GBDK_HOME%\\bin\\lcc.exe"',
+    'if defined GBDK_HOME if not exist "%LCC%" goto missing',
+    'if not defined GBDK_HOME where /q lcc || goto missing',
+    `"%LCC%" ${['-Wm-yC', `-Wm-yn${plain}`, ...flags].join(' ')} -o "${name}.gbc" ${sources.join(' ')}${stop}`,
+  ] : [
+    'set "TOOLS=%RGBDS%"',
+    'if defined TOOLS if not "%TOOLS:~-1%"=="\\" if not "%TOOLS:~-1%"=="/" set "TOOLS=%TOOLS%\\"',
+    'if defined TOOLS if not exist "%TOOLS%rgbasm.exe" goto missing',
+    'if not defined TOOLS where /q rgbasm || goto missing',
+    ...sources.map((f, i) => `"%TOOLS%rgbasm" ${art ? '-I art ' : ''}-o ${objects[i]} ${f}${stop}`),
+    `"%TOOLS%rgblink" -o "${name}.gbc" ${objects.join(' ')}${stop}`,
+    `"%TOOLS%rgbfix" -v -C -p 0xFF -t ${plain} "${name}.gbc"${stop}`,
+  ];
+  return [
+    '@echo off',
+    'rem SPDX' + '-License-Identifier: MIT',
+    'rem Builds the game on Windows without make. With make, use the Makefile.',
+    'setlocal',
+    'cd /d "%~dp0"',
+    ...lines,
+    `echo Built ${name}.gbc`,
+    'exit /b 0',
+    ':missing',
+    ...(kit === 'gbdk'
+      ? [`echo GBDK was not found. Get it from ${GBDK_URL} and unpack it.`, 'echo Then say where it is: set GBDK_HOME=C:\\path\\to\\gbdk']
+      : [`echo RGBDS was not found. Get it from ${RGBDS_URL}`, 'echo If it is not on your PATH, say where it is: set RGBDS=C:\\path\\to\\rgbds']),
+    'exit /b 1',
+    '',
+  ].join('\r\n');
+}
+
+function projectReadme({ kit, name, lightName, cliRel, sources }, scene) {
+  const gbdk = kit === 'gbdk';
+  const table = `${lightName}.${gbdk ? 'h' : 'inc'}`;
+  return [
+    `# ${name}`,
+    '',
+    ...(scene ? [`Started from the Lamplit scene “${scene.about.title || scene.about.id}”.${scene.about.line ? ' ' + scene.about.line : ''}`, '',
+      ...(scene.about.controls ? [`Controls: ${scene.about.controls}`, ''] : [])] : []),
+    `From this folder, run \`make\` to build \`${name}.gbc\`. For a custom tool location, use`,
+    gbdk ? '`make GBDK_HOME="/path to/gbdk"`.' : '`make RGBDS="/path to/rgbds/bin/"`.',
+    `On Windows without make, run \`build.bat\`, after \`${gbdk ? 'set GBDK_HOME=C:\\path\\to\\gbdk' : 'set RGBDS=C:\\path\\to\\rgbds'}\` if it doesn't find the tools.`,
+    '',
+    '## Change it and watch',
+    '',
+    '`make dev` opens a page on this computer with the light editor and this game in it. Each time you save a source file,',
+    `the game is built again and the page shows the new one. The editor can save the light straight into \`${table}\`.`,
+    'The version before stays beside it, with `.bak` at the end of its name. Press Ctrl+C to stop.',
+    '',
+    `Your game is in \`${gbdk ? 'main.c' : 'main.asm'}\`, its light in \`${table}\`.`,
+    '',
+    '## Generated files',
+    '',
+    '`make preview` replaces `generated/preview.png`.',
+    `\`make bundle\` replaces \`generated/${name}.lamplit\` with the ROM and its built-in lighting.`,
+    'Keep editor downloads and original artwork outside `generated/`.',
+    `\`make clean\` removes those two outputs and \`${name}.gbc\`${gbdk ? '' : `, plus ${sources.map((f) => `\`${f.replace(/\.asm$/, '.o')}\``).join(' and ')}`}.`,
+    '',
+    'After moving this project, point Make at your copy of the CLI.',
+    '',
+    '```sh',
+    'make LAMPLIT_CLI="/path to/Lamplit/kit/lamplit.js" inspect preview bundle',
+    '```',
+    '',
+  ].join('\n');
+}
+
 function initProject(dirPath, options = {}) {
   const kit = String(options.kit || 'gbdk').toLowerCase();
   if (kit !== 'gbdk' && kit !== 'rgbds') {
@@ -1234,13 +1433,18 @@ function initProject(dirPath, options = {}) {
   const name = options.name ? assertValidIdentifier(options.name, 'project name') : sanitizeIdentifier(baseName, 'my_game');
   const lightName = `${name}_light`;
   const titleUpper = name.toUpperCase().replace(/_/g, ' ').slice(0, 15);
-  const cliRel = path.relative(targetDir, __filename) || 'lamplit.js';
+  const cliRel = (path.relative(targetDir, __filename) || 'lamplit.js').split(path.sep).join('/');
+  const scenes = listScenes(options.scenesDir);
+  const sceneId = options.blank ? null : options.scene || (scenes.some((s) => s.id === DEFAULT_SCENE) ? DEFAULT_SCENE : null);
+  // Read the scene before making the folder, so that a mistake leaves nothing behind.
+  const scene = sceneId ? readScene(sceneId, kit, lightName, options.scenesDir) : null;
   const starterTable = makeStarterTable(lightName);
 
   fs.mkdirSync(targetDir, { recursive: true });
   const created = [];
   const write = (rel, data) => {
     const full = path.join(targetDir, rel);
+    fs.mkdirSync(path.dirname(full), { recursive: true });
     fs.writeFileSync(full, data);
     created.push(rel);
   };
@@ -1251,7 +1455,9 @@ function initProject(dirPath, options = {}) {
   };
 
   // REUSE-IgnoreStart
-  if (kit === 'gbdk') {
+  if (scene) {
+    for (const [rel, data] of scene.files) write(rel, data);
+  } else if (kit === 'gbdk') {
     copy('kit/gbdk/light.c', 'light.c');
     copy('kit/gbdk/light.h', 'light.h');
     write(`${lightName}.h`, formatTable(starterTable, 'gbdk', { name: lightName }));
@@ -1295,33 +1501,6 @@ function initProject(dirPath, options = {}) {
       `        vsync();\n` +
       `    }\n` +
       `}\n`
-    );
-    write(
-      'Makefile',
-      `# SPDX-License-Identifier: MIT\n` +
-      `LCC ?= $(if $(GBDK_HOME),$(GBDK_HOME)/bin/lcc,lcc)\n` +
-      `# After moving this folder, set LAMPLIT_CLI to the checkout's kit/lamplit.js.\n` +
-      `LAMPLIT_CLI ?= ${cliRel}\n` +
-      `LAMPLIT ?= node "$(LAMPLIT_CLI)"\n` +
-      `.DELETE_ON_ERROR:\n` +
-      `# generated/ holds replaceable preview and bundle outputs. Save edits elsewhere.\n` +
-      `.PHONY: inspect preview bundle clean\n` +
-      `ROM = ${name}.gbc\n` +
-      `\n` +
-      `$(ROM): main.c light.c light.h ${lightName}.h\n` +
-      `\t"$(LCC)" -Wm-yC -Wm-yn"${titleUpper}" -o $@ main.c light.c\n` +
-      `\n` +
-      `inspect: $(ROM)\n` +
-      `\t$(LAMPLIT) inspect $(ROM)\n` +
-      `\n` +
-      `preview: $(ROM)\n` +
-      `\t$(LAMPLIT) preview $(ROM) --mode split -o generated/preview.png\n` +
-      `\n` +
-      `bundle: $(ROM)\n` +
-      `\t$(LAMPLIT) bundle $(ROM) -o generated/${name}.lamplit\n` +
-      `\n` +
-      `clean:\n` +
-      `\trm -f $(ROM) generated/preview.png generated/${name}.lamplit\n`
     );
   } else {
     copy('kit/rgbds/light.asm', 'light.asm');
@@ -1441,65 +1620,380 @@ function initProject(dirPath, options = {}) {
       `    dw (18 << 10) | (16 << 5) | 16\n` +
       `    dw (30 << 10) | (28 << 5) | 28\n`
     );
-    write(
-      'Makefile',
-      `# SPDX-License-Identifier: MIT\n` +
-      `RGBDS ?=\n` +
-      `# After moving this folder, set LAMPLIT_CLI to the checkout's kit/lamplit.js.\n` +
-      `LAMPLIT_CLI ?= ${cliRel}\n` +
-      `LAMPLIT ?= node "$(LAMPLIT_CLI)"\n` +
-      `.DELETE_ON_ERROR:\n` +
-      `# generated/ holds replaceable preview and bundle outputs. Save edits elsewhere.\n` +
-      `.PHONY: inspect preview bundle clean\n` +
-      `ROM = ${name}.gbc\n` +
-      `\n` +
-      `$(ROM): main.asm light.asm light.inc ${lightName}.inc\n` +
-      `\t"$(RGBDS)rgbasm" -o main.o main.asm\n` +
-      `\t"$(RGBDS)rgbasm" -o light.o light.asm\n` +
-      `\t"$(RGBDS)rgblink" -o $@ main.o light.o\n` +
-      `\t"$(RGBDS)rgbfix" -v -C -p 0xFF -t "${titleUpper}" $@\n` +
-      `\n` +
-      `inspect: $(ROM)\n` +
-      `\t$(LAMPLIT) inspect $(ROM)\n` +
-      `\n` +
-      `preview: $(ROM)\n` +
-      `\t$(LAMPLIT) preview $(ROM) --mode split -o generated/preview.png\n` +
-      `\n` +
-      `bundle: $(ROM)\n` +
-      `\t$(LAMPLIT) bundle $(ROM) -o generated/${name}.lamplit\n` +
-      `\n` +
-      `clean:\n` +
-      `\trm -f main.o light.o $(ROM) generated/preview.png generated/${name}.lamplit\n`
-    );
   }
-  write('README.md', [
-    `# ${name}`,
-    '',
-    `From this folder, run \`make\` to build \`${name}.gbc\`. For a custom tool location, use`,
-    kit === 'gbdk' ? '`make GBDK_HOME="/path to/gbdk"`.' : '`make RGBDS="/path to/rgbds/bin/"`.',
-    '',
-    '## Generated files',
-    '',
-    '`make preview` replaces `generated/preview.png`.',
-    `\`make bundle\` replaces \`generated/${name}.lamplit\` with the ROM and its built-in lighting.`,
-    'Keep editor downloads and original artwork outside `generated/`.',
-    `\`make clean\` removes those two outputs and \`${name}.gbc\`${kit === 'rgbds' ? ', plus `main.o` and `light.o`' : ''}.`,
-    '',
-    'After moving this project, point Make at your copy of the CLI.',
-    '',
-    '```sh',
-    'make LAMPLIT_CLI="/path to/Lamplit/kit/lamplit.js" inspect preview bundle',
-    '```',
-    '',
-  ].join('\n'));
+  const build = {
+    kit, name, lightName, cliRel, title: titleUpper,
+    sources: scene ? scene.sources : [kit === 'gbdk' ? 'main.c' : 'main.asm', kit === 'gbdk' ? 'light.c' : 'light.asm'],
+    needs: created.filter((f) => /\.(h|inc|bin)$/.test(f)),
+    flags: scene ? scene.flags : [],
+    art: Boolean(scene) && created.some((f) => f.startsWith('art/')),
+  };
+  write('Makefile', makefileText(build));
+  write('build.bat', buildBatText(build));
+  write('.gitignore', [`${name}.gbc`, 'generated/', '*.o', '*.sym', '*.map', '*.lst', '*.ihx', '*.noi', '*.bak', ''].join('\n'));
+  write('README.md', projectReadme(build, scene));
   // REUSE-IgnoreEnd
 
-  return { dir: targetDir, kit, name, lightName, files: created };
+  return { dir: targetDir, kit, name, lightName, scene: sceneId, cli: cliRel, files: created };
+}
+
+// ---------------------------------------------------------------------------
+// doctor: is everything here?
+// ---------------------------------------------------------------------------
+
+/* Where a program is, or null */
+function findProgram(command) {
+  const names = process.platform === 'win32' && !/\.\w+$/.test(command) ? [`${command}.exe`, `${command}.cmd`, `${command}.bat`] : [command];
+  const dirs = /[\\/]/.test(command) ? [''] : (process.env.PATH || '').split(path.delimiter).filter(Boolean);
+  for (const dir of dirs) for (const n of names) {
+    const file = dir ? path.join(dir, n) : n;
+    try {
+      if (!fs.statSync(file).isFile()) continue;
+      if (process.platform !== 'win32') fs.accessSync(file, fs.constants.X_OK);
+      return file;
+    } catch (_) {
+      // Not this one.
+    }
+  }
+  return null;
+}
+const lccCommand = () => process.env.LCC || (process.env.GBDK_HOME ? path.join(process.env.GBDK_HOME, 'bin', 'lcc') : 'lcc');
+const rgbasmCommand = () => (process.env.RGBDS ? path.join(process.env.RGBDS, 'rgbasm') : 'rgbasm');
+
+function checkSetup() {
+  const node = Number(process.versions.node.split('.')[0]) >= 18;
+  const make = findProgram('make');
+  const lcc = findProgram(lccCommand());
+  const rgbasm = findProgram(rgbasmCommand());
+  const version = rgbasm ? String(childProcess.spawnSync(rgbasm, ['--version'], { encoding: 'utf8', timeout: 5000 }).stdout || '').trim() : '';
+  const parts = [DEFAULT_CORE_PATH, DEFAULT_PNG_PATH, path.join(__dirname, 'editor.html')].filter((f) => !fs.existsSync(f));
+  const win = process.platform === 'win32';
+  const set = (name, value) => (win ? `set ${name}=${value}` : `export ${name}=${value}`);
+  const list = [
+    { what: 'Node.js', ok: node, found: process.version, fix: 'Lamplit needs Node 18 or newer: https://nodejs.org' },
+    { what: 'Lamplit', ok: !parts.length, found: VERSION, fix: `These files are missing, so get the whole kit again: ${parts.join(', ')}` },
+    { what: 'make', ok: Boolean(make), found: make, fix: win ? 'You can do without: use build.bat in your project' : process.platform === 'darwin' ? 'Run: xcode-select --install' : 'Install the package called make' },
+    { what: 'GBDK, for C', ok: Boolean(lcc), found: lcc, fix: `Get it from ${GBDK_URL} and unpack it. Then: ${set('GBDK_HOME', win ? 'C:\\path\\to\\gbdk' : '/path/to/gbdk')}` },
+    { what: 'RGBDS, for assembly', ok: Boolean(rgbasm), found: version ? `${version}, ${rgbasm}` : rgbasm, fix: `Get it from ${RGBDS_URL}. If it isn't on your PATH: ${set('RGBDS', win ? 'C:\\path\\to\\rgbds' : '/path/to/rgbds/')}` },
+  ];
+  return { list, ready: node && !parts.length && (Boolean(make) || win) && Boolean(lcc || rgbasm), gbdk: Boolean(lcc), rgbds: Boolean(rgbasm) };
+}
+
+function formatSetup({ list, ready, gbdk, rgbds }) {
+  const lines = list.map((c) => `${c.ok ? 'ok     ' : 'missing'}  ${c.what}${c.ok ? `: ${c.found}` : `\n         ${c.fix}`}`);
+  lines.push('', ready
+    ? `Ready to build games in ${gbdk && rgbds ? 'C and assembly' : gbdk ? 'C' : 'assembly'}.${gbdk && rgbds ? '' : ' You only need one of GBDK and RGBDS.'}`
+    : 'Not ready yet. You need one of GBDK and RGBDS, not both. The light editor works in a browser without any of this.');
+  return lines.join('\n');
+}
+
+// ---------------------------------------------------------------------------
+// dev: the light editor on this computer, following a game while you work on it
+// ---------------------------------------------------------------------------
+
+const MAX_TABLE_TEXT = 256 * 1024;
+const MAX_ROM_SIZE = 8 * 1024 * 1024;
+const DEV_TYPES = {
+  '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.json': 'application/json; charset=utf-8',
+  '.gbc': 'application/octet-stream', '.png': 'image/png', '.webp': 'image/webp',
+  '.c': 'text/plain; charset=utf-8', '.h': 'text/plain; charset=utf-8', '.asm': 'text/plain; charset=utf-8', '.inc': 'text/plain; charset=utf-8',
+};
+// Files a build makes. Everything else in the folder counts as a source.
+const BUILT_RE = /\.(gbc|gb|o|rel|sym|map|lst|ihx|noi|cdb|adb|lamplit|bak|tmp)$|^\.|~$/i;
+
+function findProject(target) {
+  const at = path.resolve(target || '.');
+  const stat = fs.statSync(at);
+  const folder = stat.isDirectory() ? at : path.dirname(at);
+  let game = stat.isDirectory() ? null : at;
+  const makefile = ['GNUmakefile', 'makefile', 'Makefile'].map((f) => path.join(folder, f)).find((f) => fs.existsSync(f)) || null;
+  if (!game) {
+    const named = makefile && /^ROM\s*[:?]?=\s*(\S+\.gbc)\s*$/m.exec(fs.readFileSync(makefile, 'utf8'));
+    const found = fs.readdirSync(folder).filter((f) => /\.gbc$/i.test(f));
+    if (named) game = path.join(folder, named[1]);
+    else if (found.length === 1) game = path.join(folder, found[0]);
+    else if (found.length) throw new Error(`There is more than one game in ${folder}. Name one: ${found.join(', ')}`);
+    else throw new Error(`There is no .gbc file in ${folder}, and no Makefile with a line like "ROM = my_game.gbc"`);
+  }
+  const name = sanitizeIdentifier(path.basename(game, path.extname(game)), 'my_game');
+  const has = (f) => fs.existsSync(path.join(folder, f));
+  const kit = has(`${name}_light.h`) || has('light.h') || has('main.c') ? 'gbdk' : has(`${name}_light.inc`) || has('light.inc') || has('main.asm') ? 'rgbds' : null;
+  return { folder, game, makefile, name, light: `${name}_light`, kit };
+}
+
+/* name -> time and size, for every source below a folder */
+function sourceTimes(folder) {
+  const out = new Map();
+  const walk = (dir, depth) => {
+    let entries;
+    try { entries = fs.readdirSync(dir, { withFileTypes: true }); } catch (_) { return; }
+    for (const e of entries) {
+      if (BUILT_RE.test(e.name) || out.size >= 5000) continue;
+      const file = path.join(dir, e.name);
+      if (e.isDirectory()) {
+        if (depth < 6 && !['node_modules', 'generated', 'build', 'obj'].includes(e.name)) walk(file, depth + 1);
+      } else if (e.isFile()) {
+        try { const s = fs.statSync(file); out.set(file, `${s.mtimeMs} ${s.size}`); } catch (_) { /* gone again */ }
+      }
+    }
+  };
+  walk(folder, 0);
+  return out;
+}
+const sameTimes = (a, b) => a.size === b.size && [...a].every(([k, v]) => b.get(k) === v);
+
+/* Resolves to {url, port, token, project, close()}. log gets one line at a time. */
+async function startDev(target, options = {}) {
+  const project = findProject(target);
+  const log = options.log || (() => {});
+  const every = options.interval || 250;
+  const editor = path.join(__dirname, 'editor.html');
+  const scenes = scenesRoot(options.scenesDir);
+  const port = Number(options.port || 0);
+  if (!Number.isInteger(port) || port < 0 || port > 65535) throw new Error(`--port must be a number from 0 to 65535 (got "${options.port}")`);
+  if (!fs.existsSync(editor)) throw new Error(`Missing ${editor}`);
+  const token = crypto.randomBytes(24).toString('hex');
+  const clients = new Set();
+  let failure = null;
+  let hosts;
+
+  const send = (event, data) => { for (const res of clients) res.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`); };
+
+  /* ---- answering the page */
+  const reply = (res, status, body, type = 'text/plain; charset=utf-8') => {
+    res.writeHead(status, {
+      'Content-Type': type, 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff',
+      'Cross-Origin-Resource-Policy': 'same-origin', 'Referrer-Policy': 'no-referrer',
+    });
+    res.end(body);
+  };
+  const json = (res, status, value) => reply(res, status, JSON.stringify(value) + '\n', DEV_TYPES['.json']);
+
+  function sceneFile(pathname) {
+    let rel;
+    try { rel = decodeURIComponent(pathname.slice('/scenes/'.length)); } catch (_) { return null; }
+    if (!rel || /[\\\0:]/.test(rel) || rel.split('/').some((p) => !p || p.startsWith('.'))) return null;
+    if (!DEV_TYPES[path.extname(rel).toLowerCase()]) return null;
+    try {
+      const root = fs.realpathSync(scenes);
+      const file = fs.realpathSync(path.join(root, rel)); // also where a link leads
+      return file.startsWith(root + path.sep) && fs.statSync(file).isFile() ? file : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  function saveTable(req, res, query) {
+    const sent = Buffer.from(String(req.headers['x-lamplit-token'] || ''));
+    if (sent.length !== token.length || !crypto.timingSafeEqual(sent, Buffer.from(token))) return json(res, 403, { error: 'Wrong or missing token' });
+    const kit = project.kit || query.get('kit');
+    if (kit !== 'gbdk' && kit !== 'rgbds') return json(res, 400, { error: 'Say which toolkit: kit=gbdk or kit=rgbds' });
+    if (project.kit && query.has('kit') && query.get('kit') !== project.kit) return json(res, 409, { error: `This project uses ${project.kit}` });
+    const tooBig = () => json(res, 413, { error: 'That is too big for a light table' });
+    if (Number(req.headers['content-length']) > MAX_TABLE_TEXT) { res.setHeader('Connection', 'close'); return tooBig(); }
+    const chunks = [];
+    let size = 0;
+    req.on('data', (c) => {
+      size += c.length;
+      if (size <= MAX_TABLE_TEXT) chunks.push(c);
+      else if (!res.headersSent) { chunks.length = 0; res.setHeader('Connection', 'close'); tooBig(); res.once('finish', () => req.destroy()); }
+    });
+    req.on('error', () => {});
+    req.on('end', () => {
+      if (res.headersSent) return;
+      const file = `${project.light}.${kit === 'gbdk' ? 'h' : 'inc'}`;
+      const full = path.join(project.folder, file);
+      const text = Buffer.concat(chunks);
+      try {
+        const table = kit === 'gbdk' ? parseGbdkTable(text.toString('utf8')) : parseRgbdsTable(text.toString('utf8'));
+        if (table.name !== project.light) throw new Error(`The table is called ${table.name || 'nothing'}, and this project's is ${project.light}`);
+      } catch (err) {
+        return json(res, 400, { error: err.message });
+      }
+      try {
+        // Only a plain file in this folder: a link could lead anywhere.
+        for (const f of [file, `${file}.bak`]) {
+          const there = fs.lstatSync(path.join(project.folder, f), { throwIfNoEntry: false });
+          if (there && !there.isFile()) return json(res, 409, { error: `${f} is a link or a folder, so nothing was saved. Put a plain file there` });
+        }
+        const old = fs.existsSync(full) ? fs.readFileSync(full) : null;
+        const same = old && old.equals(text);
+        if (!same) {
+          if (old) atomicWriteFile(`${full}.bak`, old);
+          atomicWriteFile(full, text);
+          log(`Saved ${file}${old ? `, and kept the one before as ${file}.bak` : ''}`);
+        }
+        json(res, 200, { file, backup: old && !same ? `${file}.bak` : null });
+      } catch (err) {
+        json(res, 500, { error: plainError(err) });
+      }
+    });
+  }
+
+  const server = http.createServer((req, res) => {
+    // Another website can point its own name at this address, or send a form here. Both show in these headers.
+    if (!hosts.has(String(req.headers.host || '').toLowerCase())) return reply(res, 403, 'Open the address that lamplit.js printed.\n');
+    const origin = req.headers.origin;
+    if (origin !== undefined ? !hosts.has(origin.replace(/^http:\/\//, '').toLowerCase()) || !origin.startsWith('http://') : req.method === 'POST') return reply(res, 403, 'Only the editor on this address may ask.\n');
+    let url;
+    try { url = new URL(req.url, 'http://127.0.0.1'); } catch (_) { return reply(res, 400, 'Bad address\n'); }
+    const at = url.pathname;
+    if (at === '/dev/table') return req.method === 'POST' ? saveTable(req, res, url.searchParams) : reply(res, 405, 'POST a table here\n');
+    if (req.method !== 'GET' && req.method !== 'HEAD') return reply(res, 405, 'Not here\n');
+    try {
+      if (at === '/') { res.writeHead(302, { Location: '/editor.html#dev' }); return res.end(); }
+      if (at === '/editor.html') return reply(res, 200, fs.readFileSync(editor), DEV_TYPES['.html']);
+      if (at === '/dev/info') {
+        return json(res, 200, {
+          name: project.name, light: project.light, game: path.basename(project.game), ready: fs.existsSync(project.game), kit: project.kit,
+          file: project.kit ? `${project.light}.${project.kit === 'gbdk' ? 'h' : 'inc'}` : null, version: VERSION, token,
+        });
+      }
+      if (at === '/dev/game.gbc') {
+        if (!fs.existsSync(project.game)) return reply(res, 404, 'The game isn\u2019t built yet\n');
+        if (fs.statSync(project.game).size > MAX_ROM_SIZE) return reply(res, 413, 'The game is over 8 MiB\n');
+        return reply(res, 200, fs.readFileSync(project.game), DEV_TYPES['.gbc']);
+      }
+      if (at === '/dev/events') {
+        if (req.method === 'HEAD') return reply(res, 200, '');
+        res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', 'Cross-Origin-Resource-Policy': 'same-origin' });
+        res.write('retry: 1000\n\n');
+        clients.add(res);
+        req.on('close', () => clients.delete(res));
+        if (failure) res.write(`event: build-failed\ndata: ${JSON.stringify({ text: failure })}\n\n`);
+        return undefined;
+      }
+      const file = at.startsWith('/scenes/') ? sceneFile(at) : null;
+      if (file) return reply(res, 200, fs.readFileSync(file), DEV_TYPES[path.extname(file).toLowerCase()]);
+      return reply(res, 404, 'Nothing here\n');
+    } catch (err) {
+      return reply(res, 500, plainError(err) + '\n');
+    }
+  });
+
+  /* ---- building and watching. It looks at file times, because folder events differ from system to system */
+  const bat = path.join(project.folder, 'build.bat');
+  let command = null;
+  if (options.make !== false) {
+    if (project.makefile && findProgram('make')) command = ['make', options.makeArgs || []];
+    else if (process.platform === 'win32' && fs.existsSync(bat)) command = [process.env.ComSpec || 'cmd.exe', ['/d', '/c', 'build.bat']];
+    else if (project.makefile) log('make was not found, so build the game yourself. This page follows it.');
+  }
+  let child = null;
+  let timer = null;
+  let closed = false;
+  let followUp = false; // this build was started by files that changed during the last one
+  const fingerprint = () => { try { return sha256Hex(fs.readFileSync(project.game)); } catch (_) { return ''; } };
+  const gameTime = () => { try { const s = fs.statSync(project.game); return `${s.mtimeMs} ${s.size}`; } catch (_) { return ''; } };
+  let shown = fingerprint();
+  let shownTime = gameTime();
+  let pendingTime = null;
+  let sources = command ? sourceTimes(project.folder) : null;
+  let pendingSources = null;
+
+  function announce(always) {
+    const now = fingerprint();
+    shownTime = gameTime(); pendingTime = null;
+    if (!now || now === shown && !always) return;
+    shown = now;
+    log(`New ${path.basename(project.game)}`);
+    send('changed', { name: project.name });
+  }
+  function build() {
+    const env = { ...process.env };
+    for (const k of ['MAKEFLAGS', 'MFLAGS', 'MAKELEVEL']) delete env[k]; // when "make dev" started this
+    let text = '';
+    const started = sourceTimes(project.folder);
+    const finish = (code) => {
+      if (!child || closed) return;
+      child = null;
+      const after = sourceTimes(project.folder);
+      // Something saved during the build gets one more build. A build that rewrites its own sources stops there.
+      const again = !sameTimes(started, after) && !followUp;
+      followUp = again;
+      sources = after; pendingSources = null;
+      if (code) {
+        failure = (text.trim() || `The build stopped with ${code}`).slice(-8000);
+        log(failure); log('The build failed. Fix it and save, and it starts again.');
+        send('build-failed', { text: failure });
+      } else {
+        const fixed = failure != null;
+        failure = null;
+        announce(fixed);
+      }
+      if (again) build();
+    };
+    child = childProcess.spawn(command[0], command[1], { cwd: project.folder, env, stdio: ['ignore', 'pipe', 'pipe'] });
+    const take = (d) => { text = (text + d).slice(-64 * 1024); };
+    child.stdout.on('data', take); child.stderr.on('data', take);
+    child.on('error', (err) => { text += plainError(err); finish(1); });
+    child.on('close', (code, signal) => finish(code == null ? signal || 1 : code));
+  }
+  function look() {
+    if (child) return;
+    if (command) {
+      const now = sourceTimes(project.folder);
+      if (!sameTimes(now, sources)) {
+        // Wait until the folder is quiet for one more look: editors save in several steps.
+        if (pendingSources && sameTimes(pendingSources, now)) { sources = now; pendingSources = null; build(); return; }
+        pendingSources = now;
+        return;
+      }
+      pendingSources = null;
+    }
+    const t = gameTime();
+    if (t === shownTime) { pendingTime = null; return; }
+    if (t && t === pendingTime) announce(false); else pendingTime = t;
+  }
+
+  await new Promise((resolve, reject) => {
+    server.once('error', reject);
+    server.listen(port, '127.0.0.1', resolve);
+  });
+  const real = server.address().port;
+  hosts = new Set([`127.0.0.1:${real}`, `localhost:${real}`]);
+  timer = setInterval(look, every);
+  const beat = setInterval(() => { for (const res of clients) res.write(': still here\n\n'); }, 20000);
+  if (command) build();
+
+  return {
+    url: `http://127.0.0.1:${real}/editor.html#dev`, port: real, token, project, builds: Boolean(command),
+    close() {
+      closed = true;
+      clearInterval(timer); clearInterval(beat);
+      if (child) child.kill();
+      for (const res of clients) res.end();
+      return new Promise((done) => { server.close(done); if (server.closeAllConnections) server.closeAllConnections(); });
+    },
+  };
+}
+
+function openBrowser(url) {
+  const [command, args] = process.platform === 'darwin' ? ['open', [url]] : process.platform === 'win32' ? ['rundll32', ['url.dll,FileProtocolHandler', url]] : ['xdg-open', [url]];
+  const child = childProcess.spawn(command, args, { stdio: 'ignore', detached: true });
+  child.on('error', () => process.stdout.write('No browser could be opened. Open the address above yourself.\n'));
+  child.unref();
+}
+
+/* System errors in plain words */
+function plainError(err) {
+  const file = err && err.path ? `"${err.path}"` : 'the file';
+  switch (err && err.code) {
+    case 'ENOENT': return err.syscall && err.syscall.startsWith('spawn') ? `Can't find the program ${file}` : `Can't find ${file}. Check the name, and the folder you are in: ${process.cwd()}`;
+    case 'EACCES': case 'EPERM': return err.syscall === 'listen' ? `Port ${err.port} needs special rights. Choose one above 1023` : `Not allowed to open or change ${file}`;
+    case 'EISDIR': return `${file === 'the file' ? 'That' : file} is a folder. Name a file in it`;
+    case 'ENOTDIR': return `Part of the path ${file} is a file, not a folder`;
+    case 'ENOSPC': return 'The disk is full';
+    case 'EADDRINUSE': return `Port ${err.port} is in use. Leave out --port to get a free one`;
+    default: return err && err.message ? err.message : String(err);
+  }
 }
 
 // ---------------------------------------------------------------------------
 // Argument Parsing & CLI Entry Point
 // ---------------------------------------------------------------------------
+
+const SWITCHES = new Set(['--json', '--open', '--no-make', '--blank', '--list', '--version']);
 
 function parseArgs(argv) {
   const positionals = [];
@@ -1512,8 +2006,8 @@ function parseArgs(argv) {
     }
     if (arg === '-h' || arg === '--help') {
       flags.help = true;
-    } else if (arg === '--json') {
-      flags.json = true;
+    } else if (SWITCHES.has(arg)) {
+      flags[arg.slice(2)] = true;
     } else if (arg === '-o' || arg === '--out') {
       if (i + 1 >= argv.length) throw new Error(`${arg} requires a value`);
       flags.out = argv[++i];
@@ -1543,7 +2037,11 @@ Usage:
   lamplit.js bundle <game.gbc> [file.table] -o out.lamplit [--name my_game]
   lamplit.js bundle verify <file.lamplit> [--json]
   lamplit.js bundle unpack <file.lamplit> -o <dir>
-  lamplit.js init <dir> [--kit gbdk|rgbds] [--name my_game]
+  lamplit.js init <dir> [--kit gbdk|rgbds] [--scene name | --blank] [--name my_game]
+  lamplit.js init --list
+  lamplit.js dev [game.gbc | folder] [--port N] [--open] [--no-make] [GBDK_HOME=/path | RGBDS=/path/]
+  lamplit.js doctor
+  lamplit.js --version
 
 Examples:
   node kit/lamplit.js inspect scenes/test-garden/glow.gbc
@@ -1551,6 +2049,7 @@ Examples:
   node kit/lamplit.js preview scenes/lakeside-night/lakeside.gbc --mode split -o preview.png
   node kit/lamplit.js bundle scenes/test-garden/glow.gbc -o glow.lamplit
   node kit/lamplit.js init my-game --kit gbdk
+  node kit/lamplit.js dev my-game --open
 `;
 
 function formatTableSummary(summary, filePath, name) {
@@ -1571,6 +2070,17 @@ function formatTableSummary(summary, filePath, name) {
 async function runCli(argv) {
   const { positionals, flags } = parseArgs(argv);
   const cmd = positionals[0];
+  if (flags.version) {
+    process.stdout.write(`${VERSION}\n`);
+    return 0;
+  }
+  if (cmd === 'init' && flags.list && !flags.help) {
+    const scenes = listScenes();
+    process.stdout.write(scenes.length
+      ? scenes.map((s) => `${s.id.padEnd(12)} ${s.title || ''}${s.line ? `: ${s.line}` : ''}\n`).join('') + '\nStart from one: lamplit.js init my-game --scene ' + scenes[0].id + '\n'
+      : 'This copy of the kit has no scenes.\n');
+    return 0;
+  }
   if (flags.help || !cmd) {
     process.stdout.write(HELP_TEXT);
     return 0;
@@ -1704,12 +2214,44 @@ async function runCli(argv) {
 
   if (cmd === 'init') {
     const dir = positionals[1];
-    if (!dir) throw new Error('Usage: lamplit.js init <dir> [--kit gbdk|rgbds] [--name my_game]');
-    const res = initProject(dir, { kit: flags.kit, name: flags.name });
+    if (!dir) throw new Error('Usage: lamplit.js init <dir> [--kit gbdk|rgbds] [--scene name | --blank] [--name my_game]');
+    if (flags.scene && flags.blank) throw new Error('Use --scene or --blank, not both');
+    const res = initProject(dir, { kit: flags.kit, name: flags.name, scene: flags.scene, blank: flags.blank });
+    const setup = checkSetup();
+    const win = process.platform === 'win32';
+    const make = win && !findProgram('make') ? 'build.bat' : 'make';
     process.stdout.write(
-      `Created ${res.kit} project "${res.name}" in ${res.dir}\n` +
-      res.files.map((f) => `  ${f}\n`).join('')
+      `Created ${res.kit} project "${res.name}" in ${res.dir}${res.scene ? ` from the scene ${res.scene}` : ''}\n` +
+      res.files.map((f) => `  ${f}\n`).join('') +
+      `\nNext:\n` +
+      `  cd "${path.relative(process.cwd(), res.dir) || '.'}"\n` +
+      `  ${make}\n` +
+      (process.platform === 'win32' ? `  node "${res.cli}" dev . --open\n` : '  make dev\n') +
+      (setup[res.kit] ? '' : `\n${res.kit === 'gbdk' ? 'GBDK' : 'RGBDS'} was not found on this computer. "node ${path.relative(process.cwd(), __filename)} doctor" says what to do.\n`)
     );
+    return 0;
+  }
+
+  if (cmd === 'doctor') {
+    const setup = checkSetup();
+    if (flags.json) process.stdout.write(JSON.stringify(setup, null, 2) + '\n');
+    else process.stdout.write(formatSetup(setup) + '\n');
+    return setup.ready ? 0 : 1;
+  }
+
+  if (cmd === 'dev') {
+    const rest = positionals.slice(1);
+    const isSetting = (a) => /^[A-Za-z_]\w*=/.test(a);
+    const targets = rest.filter((a) => !isSetting(a));
+    if (targets.length > 1) throw new Error('Usage: lamplit.js dev [game.gbc | folder] [--port N] [--open] [--no-make]');
+    const say = (line) => process.stdout.write(line + '\n');
+    const dev = await startDev(targets[0], { port: flags.port, make: !flags['no-make'], makeArgs: rest.filter(isSetting), log: say });
+    say(`${dev.builds ? 'Building and following' : 'Following'} ${dev.project.game}`);
+    say(`Open this in your browser: ${dev.url}`);
+    say('Only this computer can reach it. Press Ctrl+C to stop.');
+    if (flags.open) openBrowser(dev.url);
+    await new Promise((stop) => { process.once('SIGINT', stop); process.once('SIGTERM', stop); });
+    await dev.close();
     return 0;
   }
 
@@ -1720,12 +2262,18 @@ if (require.main === module) {
   runCli(process.argv.slice(2))
     .then((code) => process.exit(code))
     .catch((err) => {
-      process.stderr.write(`Error: ${err.message}\n`);
+      process.stderr.write(`Error: ${plainError(err)}\n`);
       process.exit(1);
     });
 }
 
 module.exports = {
+  VERSION,
+  listScenes,
+  checkSetup,
+  findProject,
+  startDev,
+  plainError,
   TABLE_FULL_SIZE,
   TABLE_SHORT_SIZE,
   BUNDLE_FORMAT,
