@@ -189,6 +189,7 @@ function pretend(name) {
       const info = await ask(P, { at: '/dev/info', headers: { Host: `localhost:${P}` } });
       assert.deepEqual(JSON.parse(info.body), { name: 'firefly', light: 'firefly_light', game: 'firefly.gbc', ready: true, kit: 'gbdk', file: 'firefly_light.h', version: '1.3.0', token: d.token });
       assert.equal(info.headers['access-control-allow-origin'], undefined);
+      for (const where of ['/', '/editor.html', '/dev/info']) assert.equal((await ask(P, { at: where })).headers['x-frame-options'], 'DENY', where);
     });
 
     await check('dev: saving a source builds again, and a mistake shows', async () => {
