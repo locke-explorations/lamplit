@@ -110,11 +110,12 @@ Your game has to be marked as a Game Boy Color game: `-Wm-yC` for GBDK's `lcc`, 
    or `ld a, LIGHT_OFF_TWO` and `call LightControl` in assembly. `light_set` or `LightSet` turns it on again.
 8. **Add `light.c` or `light.asm` to your build.** If a light moves, add `effects.c` or `effects.asm` too. The editor's last box
    has the command for your light. In a Makefile, also list `my_light` as something your game depends on,
-   so that a new light table gets built in. The indented lines start with a tab:
+   so that a new light table gets built in. The indented lines start with a tab. Write out where `lcc` is, even if it is on your PATH:
+   by its name alone it can't find the rest of GBDK.
 
 ```make
 game.gbc: main.c light.c light.h my_light.h
-	lcc -Wm-yC -o game.gbc main.c light.c
+	/path/to/gbdk/bin/lcc -Wm-yC -o game.gbc main.c light.c
 ```
 
 ```make

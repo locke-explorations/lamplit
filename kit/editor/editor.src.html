@@ -800,7 +800,7 @@ function steps() {
     sceneInstructions(),
     ...move ? [['Once per picture, to make the lights move', move]] : [],
     ...eveningSteps(),
-    ['Where you build it, with your own names', c ? `lcc -Wm-yC -o game.gbc main.c ${files.join(' ')}` : `rgbasm -o main.o main.asm\n${files.map(f => `rgbasm -o ${f.replace('.asm', '.o')} ${f}\n`).join('')}rgblink -o game.gbc main.o ${objects}\nrgbfix -v -C -p 0xFF game.gbc`],
+    ['Where you build it, with your own names', c ? `/path/to/gbdk/bin/lcc -Wm-yC -o game.gbc main.c ${files.join(' ')}` : `rgbasm -o main.o main.asm\n${files.map(f => `rgbasm -o ${f.replace('.asm', '.o')} ${f}\n`).join('')}rgblink -o game.gbc main.o ${objects}\nrgbfix -v -C -p 0xFF game.gbc`],
   ]
 }
 function movingLines(go) {
