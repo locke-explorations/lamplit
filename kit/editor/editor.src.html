@@ -852,13 +852,13 @@ function eveningText() {
   const n = label() + '_evening', c = kit() == 'gbdk', k = c ? '//' : ';', sky = eveningStyle() == 'sky', hours = Array.from({length: 32}, (_, h) => eveningLight(h).flat())
   const head = [`${k} The light of an evening, hour 0 (day) to 31 (night), written by editor.html.`, `${k} ${sky ? `Sky above a horizon at line ${$('horizon').value}: 18 bands of 8 lines for each hour` : 'Seen from above: one light for the screen for each hour'}, red green blue.`]
   const rows = hours.map(v => `    ${c ? '' : 'db '}${v.join(', ')}${c ? ',' : ''}`)
-  return (c ? [...head, `const uint8_t ${n}[${1 + hours.flat().length}] = {`, `    ${sky ? 18 : 1}, // bands`, ...rows, '};'] : [...head, `${n}:`, `    db ${sky ? 18 : 1} ; bands`, ...rows]).join('\n') + '\n'
+  return (c ? [...head, `const uint8_t ${n}[${1 + hours.flat().length}] = {`, `    ${sky ? 18 : 1}, // bands`, ...rows, '};'] : [...head, '; Include it once. It brings its own section.', 'PUSHS', `SECTION "Evening ${n}", ROM0`, `${n}:`, `    db ${sky ? 18 : 1} ; bands`, ...rows, 'POPS']).join('\n') + '\n'
 }
 function eveningSteps() {
   if (!eveningOn()) return []
   const n = label() + '_evening', c = kit() == 'gbdk', sky = eveningStyle() == 'sky', hour = $('hour').value
   return [['Evening: with your other files', c ? `#include "evening.h"\n#include "${n}.h" // in one .c file only\n// and add ${sky ? 'evening_sky.c' : 'evening.c'} where you build${sky ? ', in bank 0. It takes the place of evening.c' : ''}` : `INCLUDE "${n}.inc"\n; and assemble evening.asm like light.asm, and link evening.o` + (sky ? '\n\nSECTION "STAT handler", ROM0[$48]\n    jp   EveningLine' : '')],
-    ['Evening: after the light is on', c ? `evening_start(${n}, ${hour}); // the hour, 0 is day, 31 is night` : `    ld   hl, ${n}\n    ld   a, ${hour} ; the hour, 0 is day, 31 is night\n    call EveningStart`],
+    ['Evening: after the light is on', c ? `evening_start(${n}, ${hour}); // the hour, 0 is day, 31 is night` + (sky ? '\n// If you call set_interrupts() later, include LCD_IFLAG, or the sky has one color' : '') : `    ld   hl, ${n}\n    ld   a, ${hour} ; the hour, 0 is day, 31 is night\n    call EveningStart` + (sky ? '\n; EveningStart sets bit 1 of $FFFF. If your game writes $FFFF later, keep that bit, or the sky has one color' : '')],
     ['Evening: once per picture', c ? 'evening_frame(); // right after vsync()' + (sky ? ', in every picture\n// light_mark, light_set and light_ambient: only straight after it, or with interrupts off' : '') : '    call EveningFrame ; first thing in VBlank'],
     ['Evening: when your game\u2019s clock moves', c ? 'evening_hour(hour);' : '    ld   a, [wHour] ; your own clock, 0 to 31\n    call EveningHour']]
 }
@@ -1974,8 +1974,9 @@ $('project').onclick = async () => {
     const k = kit(), f = await sourceFile(); if (!f.same) return
     const answer = await fetch('dev/table?kit=' + k, {method: 'POST', credentials: 'same-origin', headers: {'X-Lamplit-Token': dev.token, 'Content-Type': 'text/plain; charset=utf-8'}, body: f.text})
     if (!answer.ok) { const text = await answer.text(); let say = text; try { say = JSON.parse(text).error || text } catch {} throw Error(say.slice(0, 200)) }
+    const written = await answer.json().catch(() => ({}))
     if (f.now()) kept()
-    $('saved').textContent = 'Saved into your project. Build your game and the new version opens here.' + (moves.size || splits.size || eveningOn() ? ' The lines below still have to go into your code.' : '')
+    $('saved').textContent = (written.unused ? `Saved ${written.file} into your project, but your game doesn\u2019t use that file yet. Include it in place of the light table you have now, and hand over ${label()}.` : 'Saved into your project. Build your game and the new version opens here.') + (moves.size || splits.size || eveningOn() ? ' The lines below still have to go into your code.' : '')
   } catch (e) { $('saved').textContent = 'Couldn\u2019t save into your project. ' + (e.message || '') }
 }
 addEventListener('dragover', e => { e.preventDefault(); document.body.classList.add('drop') })

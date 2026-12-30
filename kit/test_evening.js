@@ -73,7 +73,7 @@ const garden = {
       + (clock ? '    ld hl, wTick\n    inc [hl]\n    ld a, [hl]\n    and 31\n    jr nz, .same\n    ld a, [wHour]\n    cp 31\n    jr z, .same\n    inc a\n    ld [wHour], a\n    call EveningHour\n.same\n' : '')
       + (stop ? '    ld hl, wLeft\n    dec [hl]\n    call z, EveningStop\n' : ''));
     if (still) s = swap(s, '    ld   hl, hClock\n    inc  [hl]\n', '');
-    return s + '\nSECTION "Clock", WRAM0\nwHour: db\nwTick: db\nwLeft: db\nSECTION "Evening table", ROM0\nINCLUDE "garden_evening.inc"\n';
+    return s + '\nSECTION "Clock", WRAM0\nwHour: db\nwTick: db\nwLeft: db\nINCLUDE "garden_evening.inc"\n';
   },
 };
 const make = (kit, style, how) => build(kit, garden[kit]({ ...how, sky: style == 'sky' }), style, style == 'sky' ? 'evening_sky.c' : 'evening.c');

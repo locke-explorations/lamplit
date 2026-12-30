@@ -87,6 +87,9 @@ async function runTests() {
       assert.match(res.stdout, /preview/);
       assert.match(res.stdout, /bundle/);
       assert.match(res.stdout, /init/);
+      for (const [, f] of res.stdout.matchAll(/(kit\/[\w./-]+\.(?:js|gbc|table))/g)) {
+        assert.ok(fs.existsSync(path.join(REPO_ROOT, f)), `the help names ${f}, which isn't in the kit`);
+      }
       assert.throws(() => runCli(['--help'], true), /Expected failure/);
     });
 
@@ -108,6 +111,15 @@ async function runTests() {
       assert.match(res.stdout, /Lit:\s+yes/);
       assert.match(res.stdout, /Second Set:\s+enabled/);
       assert.match(res.stdout, /Header Checksum:.*valid/);
+    });
+
+    await check('preview warns about a game without the Color flag', async () => {
+      const rom = Buffer.from(fs.readFileSync(GLOW_ROM));
+      rom[0x143] = 0;
+      const gray = path.join(tmp, 'gray.gbc');
+      fs.writeFileSync(gray, rom);
+      assert.match(runCli(['preview', gray, '-o', path.join(tmp, 'gray.png')]).stdout, /WARNING: .*NOT marked CGB-compatible/);
+      assert.doesNotMatch(runCli(['preview', GLOW_ROM, '-o', path.join(tmp, 'color.png')]).stdout, /WARNING/);
     });
 
     await check('inspect synthetic non-CGB bad-header ROM warns clearly', async () => {

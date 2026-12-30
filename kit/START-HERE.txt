@@ -1,7 +1,7 @@
 Lamplit developer kit 2.0.0
 ===========================
 
-Real light for your own Game Boy Color game: lamps that glow, walls that cast shadows, fires that flicker, an evening
+Live light for your own Game Boy Color game: lamps that glow, walls that cast shadows, fires that flicker, an evening
 that passes. You say which colors shine and which block light. The light part of the console or the emulator does the rest.
 On a console without it, your game is made to look as it does now.
 
@@ -30,11 +30,13 @@ In a terminal, in this folder:
    node kit/lamplit.js init my-game --scene campfire    a project of your own, in C. Add --kit rgbds for assembly
    cd my-game
    make                                                 builds the game
-   make dev                                             opens it in the light editor, and shows each new build as you save
+   make dev                                             prints an address. Open it: the light editor, with your game in it
    make preview                                         writes a picture, half without the light and half with it
    make bundle                                          packs the game and its light into one file for the player
 
-If GBDK or RGBDS isn't found: make GBDK_HOME=/path/to/gbdk, or make RGBDS=/path/to/rgbds/ with the slash at the end.
+While make dev runs, each time you save a source file it builds the game and shows the new one.
+If GBDK or RGBDS isn't found, say where it is, once for each terminal window, with the slash at the end for RGBDS:
+   export GBDK_HOME=/path/to/gbdk          or          export RGBDS=/path/to/rgbds/
 init --list shows the scenes. init --blank starts with one lamp and two walls. Windows without make: run build.bat in
 your project. We haven't tried that yet, or "dev" on Windows.
 
