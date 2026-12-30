@@ -20,8 +20,8 @@ const apart = (a, b) => { let n = 0; for (let i = 0; i < a.length; i += 4) n += 
   await new Promise(r => server.listen(0, '127.0.0.1', r));
   const url = `http://127.0.0.1:${server.address().port}/index.html`, browser = await chromium.launch({ args: ['--no-sandbox'] });
   const faults = [];
-  const open = async options => {
-    const page = await (await browser.newContext(options)).newPage();
+  const open = async (options, before) => {
+    const page = await (await browser.newContext(options)).newPage(); if (before) await page.addInitScript(before);
     page.on('pageerror', e => faults.push(e.message)); page.on('requestfailed', q => faults.push('failed: ' + q.url()));
     page.on('response', a => { if (a.status() >= 400) faults.push(a.status() + ' ' + a.url()); });
     await page.goto(url);
@@ -30,14 +30,30 @@ const apart = (a, b) => { let n = 0; for (let i = 0; i < a.length; i += 4) n += 
   try {
     const page = await open({ viewport: { width: 1280, height: 900 }, reducedMotion: 'no-preference' });
     await page.waitForSelector('#hero canvas');
-    const a = await picture(page, '#hero'); await wait(500); const b = await picture(page, '#hero');
+    const a = await picture(page, '#hero'); assert(new Set(new Uint32Array(new Uint8Array(a).buffer)).size > 20, 'the page opens with an empty screen'); await wait(500); const b = await picture(page, '#hero');
     assert(apart(a, b) > 500, 'the campfire stands still');
     await page.locator('#cut').fill('160'); await wait(100); const plain = await picture(page, '#hero');
     await page.locator('#cut').fill('0'); await wait(100); const lit = await picture(page, '#hero');
     assert(apart(plain, lit) > 15000, 'the line changes nothing');
+    // the limit stands beside the promise: under the headline and in what a shared link shows
+    for (const said of [await page.textContent('#top .say'), await page.getAttribute('meta[property="og:description"]', 'content')]) assert.match(said, /console needs a changed chip/);
+    const words = () => page.$$eval('.half', l => l.map(e => Math.round(e.getBoundingClientRect().width / document.getElementById('hero').getBoundingClientRect().width * 100)).join());
+    assert.equal(await words(), '0,100'); assert.equal(await page.getAttribute('#cut', 'aria-valuetext'), '100% of the picture is lit');
+    await page.focus('#cut'); await page.keyboard.press('End'); assert.equal(await words(), '100,0'); assert.equal(await page.getAttribute('#cut', 'aria-valuetext'), '0% of the picture is lit');
+    await page.keyboard.press('Home');
     await page.click('#still'); await wait(100); const c = await picture(page, '#hero'); await wait(300);
     assert.equal(apart(c, await picture(page, '#hero')), 0, 'Pause does not pause');
     console.log('ok  the campfire moves, compares and pauses');
+
+    // a clock that is set back: the page goes on from there
+    const back = await open({ viewport: { width: 1280, height: 900 }, reducedMotion: 'no-preference' }, () => {
+      window.requestAnimationFrame = f => { window.next = f; return 1; }; window.drawn = 0;
+      const put = CanvasRenderingContext2D.prototype.putImageData;
+      CanvasRenderingContext2D.prototype.putImageData = function (...a) { window.drawn++; return put.apply(this, a); };
+    });
+    await back.waitForFunction(() => { if (window.next) next(performance.now()); return document.querySelector('#hero canvas'); }, null, { polling: 100 });
+    assert.deepEqual(await back.evaluate(() => [1e6, 1e6 + 17, 5, 22, 39].map(t => { const n = drawn; next(t); return drawn - n; })), [1, 1, 0, 1, 1], 'the clock was set back');
+    await back.context().close();
 
     const tiles = page.locator('.tiles button.screen'), count = await tiles.count();
     assert.equal(count, 6);
@@ -45,11 +61,13 @@ const apart = (a, b) => { let n = 0; for (let i = 0; i < a.length; i += 4) n += 
       await tiles.nth(i).click(); await page.waitForSelector(`.tiles li:nth-child(${i + 1}) canvas`);
       assert.equal(await page.locator('canvas').count(), 1, 'more than one console runs');
     }
+    assert.equal(await page.locator('.half:visible').count(), 0, 'the words stay on a picture that is all lit');
     await tiles.nth(5).focus(); await wait(300); const day = await picture(page, '.tiles');
     await page.keyboard.press('z', { delay: 120 }); await wait(900);
     assert(apart(day, await picture(page, '.tiles')) > 8000, 'the B button does not reach the garden');
     await page.keyboard.press('Escape'); await wait(100);
     assert.equal(await page.locator('canvas').count(), 0, 'Escape does not stop the game');
+    await page.locator('#cut').fill('80'); await page.waitForSelector('#hero canvas'); assert.equal(await page.locator('.half:visible').count(), 2, 'the line does not bring the campfire back');
     console.log('ok  all six examples play, with the keyboard');
 
     for (const href of await page.$$eval('a[href]', l => l.map(e => e.getAttribute('href')))) {
