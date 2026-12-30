@@ -5,7 +5,7 @@ part does the rest: the light spreads, mixes and casts soft shadows, for one lam
 about 300 bytes of ROM, no working memory and next to no processor time. On an ordinary Game Boy Color, the game
 is designed to keep its usual appearance. We have no test result on Nintendo hardware.
 
-You don't need a special console to start. [The light editor](https://locke-explorations.github.io/lamplit/kit/editor.html), `editor.html` in this folder, has the light part inside and shows what it would draw.
+You don't need a special console to start, or the whole repository: the [developer kit](https://github.com/locke-explorations/lamplit/releases/latest) (0.4 MB) has everything in this folder that a game needs. [The light editor](https://locke-explorations.github.io/lamplit/kit/editor.html), `editor.html` in this folder, has the light part inside and shows what it would draw.
 On a real console, the light part is a change to the chip of the ModRetro Chromatic. It has run on
 one real Chromatic, with a small game built into the chip, and on a real cartridge [with this kit's garden and with a full homebrew game](../TESTED.md#has-it-run-from-a-real-cartridge), once each.
 

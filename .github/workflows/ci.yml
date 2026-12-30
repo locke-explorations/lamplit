@@ -56,6 +56,8 @@ jobs:
         run: python3 chip/pins/test_verify.py
       - name: The light kit developer CLI and bundle format
         run: node kit/test_lamplit.js
+      - name: The developer kit download, unpacked and tried
+        run: python3 tools/test_dev_kit.py
 
   pages:
     name: The scene maker, player, light editor and USB page, in a browser
