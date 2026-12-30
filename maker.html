@@ -1272,6 +1272,7 @@ let S, chosen = 0, view = 'scene', tool = '', made = null, core = null, gb = nul
 /* ---- the scene */
 const fit = img => {
   const c = new OffscreenCanvas(W, H), x = c.getContext('2d'), k = Math.max(W / img.width, H / img.height), w = img.width * k, h = img.height * k
+  x.fillRect(0, 0, W, H) // black behind see-through parts. Without it, a faint dot would count as a solid one
   x.imageSmoothingEnabled = k < 1; x.imageSmoothingQuality = 'high'; x.drawImage(img, (W - w) / 2, (H - h) / 2, w, h)
   return x.getImageData(0, 0, W, H).data
 }

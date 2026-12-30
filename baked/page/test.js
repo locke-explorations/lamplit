@@ -232,6 +232,16 @@ const tests = {
     await p.click('#example'); await p.waitForFunction(() => !(maker.state.lake > 40)); await p.evaluate(() => { while (document.querySelectorAll('[data-w=drop]').length > 1) document.querySelector('[data-w=drop]').click(); }); await make(p);
     const plugin = await has('#plugin', [['plugins/lamplit/LICENSE', 'Copyright (c) 2019-2026 Chris Maltby'], ['plugins/lamplit_glow/LICENSE', 'belongs to whoever drew it']]); for (const d of ['lamplit', 'lamplit_glow']) is(JSON.parse(plugin[`plugins/${d}/plugin.json`]).license === 'MIT', `plugins/${d}/plugin.json names no license`); return 'one, and the whole text in every .zip';
   },
+  async 'see-through parts of a picture lie on black'(p, is) {
+    const file = await p.evaluate(async () => { // white with alpha 0, about 26 and 255
+      const c = new OffscreenCanvas(160, 144), x = c.getContext('2d'); [0, 0.1, 1].forEach((a, i) => { x.fillStyle = `rgba(255, 255, 255, ${a})`; x.fillRect(0, i * 48, 160, 48); });
+      return [...new Uint8Array(await (await c.convertToBlob({ type: 'image/png' })).arrayBuffer())];
+    });
+    await p.setInputFiles('#art', { name: 'dots.png', mimeType: 'image/png', buffer: Buffer.from(file) });
+    await p.waitForFunction(() => !maker.state.lamps.length);
+    const seen = await p.evaluate(() => [24, 72, 120].map(y => maker.state.art[(y * 160 + 80) * 3]));
+    is(seen[0] === 0 && Math.abs(seen[1] - 26) < 3 && seen[2] === 255, `alpha 0, 26 and 255 give ${seen}`); return seen.join(', ');
+  },
   async 'fits a phone'(p, is) {
     const r = []; for (const w of [320, 360, 390, 430, 820]) { await p.setViewportSize({ width: w, height: 800 }); const m = await p.evaluate(() => ({ wide: document.documentElement.scrollWidth, tall: document.querySelector('.left .row').offsetHeight })); is(m.wide <= w, `wider than ${w}`); r.push(`${w}: ${m.tall}`); } return 'height of the buttons, ' + r.join(', ');
   },

@@ -48,7 +48,7 @@ It writes `scene.gbc`, a preview picture, and the files for your own game. A sce
 
 | Entry | What it is |
 |---|---|
-| `art` | Your drawing as a PNG. Draw it in even daylight colors, the light comes from the lamps |
+| `art` | Your drawing as a PNG. Draw it in even daylight colors, the light comes from the lamps. See-through parts of any PNG here lie on black |
 | `walls` | A gray PNG: white stops light, black lets it through. You can leave it out |
 | `ambient` | The night's own light: one color, or a list from top to bottom like `[{"y": 0, "color": "#605c90"}, {"y": 143, "color": "#50506c"}]` |
 | `haze` | How much the air itself glows around a lamp, 0 to about 0.2 |
