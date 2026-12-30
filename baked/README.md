@@ -191,6 +191,14 @@ glow_start(LCDCF_OBJON);                   // screen on
 glow_stop();                               // when you leave the scene
 ```
 
+In your own build, two things are easy to miss:
+
+- **The banks.** Give `lcc` a cartridge type with banks and let it place them: `-Wm-yt0x19 -Wm-yoA -autobank -Wb-ext=.rel`, as in
+  [`gbdk/build.sh`](gbdk/build.sh). If your game saves, use `-Wm-yt0x1B -Wm-ya1` in place of `-Wm-yt0x19`.
+- **Other interrupts.** While a scene is on the screen, none of them may block the others for longer than about 60 machine cycles.
+  Install a timer handler with `ISR_NESTED_VECTOR`, or play the music from your main loop. Don't use `add_LCD()` or `stdio.h`.
+  [`glow.h`](gbdk/glow.h) lists everything your game has to promise.
+
 ### In GB Studio, without code
 
 [`player/gbstudio/`](player/gbstudio/) is a plugin for [GB Studio](https://www.gbstudio.dev/) 4.3.3, with a small example game. **Plugin for GB Studio** in the maker, or `--gbstudio` with

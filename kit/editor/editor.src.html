@@ -760,7 +760,7 @@ function sceneInstructions() {
   if (before) scene.push(...things.length ? [`${k} new since your last build.`, `${k} Keep the lines like these that you have.`] : [`${k} keep the lines you added before for`, `${k} tiles or sprites with marks of their own`], ...things.length ? [''] : [])
   if (tiles.length) {
     const nums = [...new Set(tiles.map(t => t.tile))].sort((a, b) => a - b)
-    scene.push(`${k} ${count(tiles.length, 'tile')} ${tiles.length > 1 ? 'have' : 'has'} marks of ${tiles.length > 1 ? 'their' : 'its'} own.`, `${k} Leave these lines out and those marks do nothing.`, `${k} Tile number${nums.length > 1 ? 's' : ''}: ${nums.slice(0, 10).join(', ')}${nums.length > 10 ? ' and more' : ''}`)
+    scene.push(`${k} ${count(tiles.length, 'tile')} ${tiles.length > 1 ? 'have' : 'has'} marks of ${tiles.length > 1 ? 'their' : 'its'} own.`, `${k} Leave these lines out and those marks do nothing.`, `${k} If your game draws ${tiles.length > 1 ? 'these tiles' : 'this tile'} again later, as when it scrolls,`, `${k} add | LIGHT_SECOND to the attributes there too.`, `${k} Tile number${nums.length > 1 ? 's' : ''}: ${nums.slice(0, 10).join(', ')}${nums.length > 10 ? ' and more' : ''}`)
     if (c) {
       const all = rectangles(tiles, true), many = all.some(o => o.w * o.h > 1)
       if (many) scene.push('VBK_REG = VBK_ATTRIBUTES;')
@@ -1230,7 +1230,7 @@ async function saveEverything() {
   const f = await sourceFile()
   if (!f.same) return
   save(n + '.zip', zip([['START-HERE.txt', about], [f.name, f.text], ...evening, ...code, ['LICENSE.txt', KITFILES.LICENSE]].map(([name, text]) => [n + '/' + name, text])))
-  if (f.now()) { if (!f.manual) kept(); $('saved').textContent = `Saved ${n}.zip to your downloads. Unpack it and read START-HERE.txt.` + (f.placed ? ` To edit again, open the same game, then ${f.name}.` : '') }
+  if (f.now()) { if (!f.manual) kept(); $('saved').textContent = `Saved ${n}.zip to your downloads. Unpack it, copy the files inside next to your source files and read START-HERE.txt.` + (f.placed ? ` To edit again, open the same game, then ${f.name}.` : '') }
   else $('saved').textContent = 'Downloaded the earlier marks. Download again for the latest changes.'
 }
 $('zip').onclick = () => saveEverything().catch(() => { $('saved').textContent = 'Couldn\u2019t make the .zip. Your edits are still here.' })
