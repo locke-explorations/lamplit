@@ -1,8 +1,8 @@
 Lamplit developer kit 1.3.0
 ===========================
 
-Real light for your own Game Boy Color game: lamps that glow, walls that cast shadows, an evening that passes.
-You say which colors shine and which block light. The light part of the console or the emulator does the rest.
+Real light for your own Game Boy Color game: lamps that glow, walls that cast shadows, fires that flicker, an evening
+that passes. You say which colors shine and which block light. The light part of the console or the emulator does the rest.
 On a console without it, your game is made to look as it does now.
 
 You see the light in the editor, in the player on our website, and on a changed ModRetro Chromatic. On a real
@@ -11,37 +11,41 @@ cartridge it has been seen on one Chromatic so far, with an experimental chip fi
 
 FIVE MINUTES, NOTHING TO INSTALL
 
-1. Open kit/editor.html in your browser. It works offline.
-2. Press "Open the garden example", or open your own .gbc file.
-3. Press "Freeze the picture", click a lamp, choose "Gives light". Click a wall, choose "Blocks light".
-4. Try "Dusk", and "Split" to see it with and without the light.
-5. Choose GBDK or RGBDS and save the light table. The editor shows the lines that go into your game.
+1. Open kit/editor.html in your browser. It works offline, and shows a small garden, lit.
+2. Choose "Open your game" and pick your .gbc file. Walk to a place with a lamp in it.
+3. Choose "Light it for me". It guesses the lamps, the walls and the text. It is only a guess.
+4. Choose "Freeze the picture" and click what it got wrong: "Gives light" for a lamp, "Blocks light" for a wall.
+   Under "Moves like", a lamp can flicker like a fire. "Split" shows your game with and without the light.
+5. Choose GBDK or RGBDS, then "Download everything for my game". The .zip has your light, the code it needs and the
+   lines that go into your game.
 
 
-INTO YOUR GAME
+A NEW GAME, FROM A SCENE THAT ALREADY GLOWS
+
+kit/scenes has five small games to play, take apart and build on: a campfire, fireflies, fireworks, a lantern street
+and a sunset. You need Node.js 18 or newer (https://nodejs.org), make, and GBDK-2020 or RGBDS.
+In a terminal, in this folder:
+
+   node kit/lamplit.js doctor                           says what is missing, and where to get it
+   node kit/lamplit.js init my-game --scene campfire    a project of your own, in C. Add --kit rgbds for assembly
+   cd my-game
+   make                                                 builds the game
+   make dev                                             opens it in the light editor, and shows each new build as you save
+   make preview                                         writes a picture, half without the light and half with it
+   make bundle                                          packs the game and its light into one file for the player
+
+If GBDK or RGBDS isn't found: make GBDK_HOME=/path/to/gbdk, or make RGBDS=/path/to/rgbds/ with the slash at the end.
+init --list shows the scenes. init --blank starts with one lamp and two walls. Windows without make: run build.bat in
+your project. We haven't tried that yet, or "dev" on Windows.
+
+
+BY HAND
 
 GBDK (C)           copy kit/gbdk/light.c and light.h next to your source. Then: light_set(&my_light);
 RGBDS (assembly)   copy kit/rgbds/light.asm and light.inc next to your source. Then: ld hl, my_light and call LightSet
 
-kit/README.md has your first lamp in nine steps, day and night, an evening that passes, and menus that stay readable.
-kit/example is a small garden, finished, for both.
-
-LIGHT THAT MOVES: kit/scenes has five small games to play, take apart and build on: a campfire, fireflies, fireworks,
-a lantern street and a sunset. Open kit/scenes/campfire/campfire.gbc in the editor to see one. One call gives a lamp its
-brightness for this moment, as fire, candle, pulse, firefly or flash.
-
-
-A NEW PROJECT, FROM THE COMMAND LINE
-
-You need Node.js 18 or newer (https://nodejs.org), and GBDK-2020 or RGBDS with make. In a terminal, in this folder:
-
-   node kit/lamplit.js init my-game --kit gbdk          or --kit rgbds
-   cd my-game
-   make GBDK_HOME=/path/to/gbdk                         or make RGBDS=/path/to/rgbds/
-   make preview                                         writes a picture, half without the light and half with it
-   make bundle                                          packs the game and its light into one file for the player
-
-node kit/lamplit.js --help lists the rest. Six light tables to start from are in kit/presets.
+kit/README.md has your first lamp in nine steps, lights that move, day and night, an evening that passes, and menus that
+stay readable. kit/example is a small garden, finished, for both. Six light tables to start from are in kit/presets.
 
 
 SHOW IT TO SOMEONE
@@ -52,8 +56,10 @@ It stays on your computer.
 
 GOOD TO KNOW
 
-- The light costs your game about 300 bytes of ROM and next to no processor time. An evening sky costs more.
-- Tested in emulators, with GBDK 4.4.0 and 4.5.0 and RGBDS 1.0.1 and 1.0.4.
+- The light costs your game about 300 bytes of ROM and next to no processor time. Lights that move take another
+  320 bytes. An evening sky costs more.
+- Tested in emulators, with GBDK 4.4.0 and 4.5.0 and RGBDS 1.0.1 and 1.0.4. Moving lights and the scenes: with
+  GBDK 4.5.0 and RGBDS 1.0.4.
 - Please don't put chip files you find or build on a console with a cartridge you care about.
 - For light on every Game Boy Color, without a changed console, there is baked light:
   https://locke-explorations.github.io/lamplit/maker.html
