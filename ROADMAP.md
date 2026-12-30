@@ -16,12 +16,21 @@ memory chip, and the Game Boy reads it from there. We read its source next to ou
 | **Its USB needs a permanent install** | ChromatiX says its USB only starts when the design is in the console's permanent memory. We promise never to write there | Send the game through the cable's other half, the programming port that already loads the chip file. The chip has a block for that (`GW_JTAG`), and LiteX can use it |
 | **The free tools don't know that block here** | Apicula knows where `GW_JTAG` sits in three other Gowin chips, not in this one | Find it, as was done for the others |
 | **Block memory is full** | All 56 blocks are in use. The virtual cartridge's cache needs about three | A smaller cache in lookup tables, of which a quarter is free, or three blocks saved elsewhere |
-| **Both want the same place** | The light and the virtual cartridge both start at `$400000` in the memory chip | Move the light down to `$200000`. It's one number, and nothing else in the source uses that range |
+| **Both want the same place** | The light and the virtual cartridge both start at `$400000` in the memory chip | Build the light with `BASE` set to `$200000`. In simulation it then stays between `$200000` and `$380000`, so the two no longer overlap. The files we publish keep `$400000` |
 
 **Steps**
 
-1. In simulation: both parts together, with a game that jumps around in its ROM a lot. The virtual cartridge goes first at the memory chip, so the light has to wait more.
-   **This ends the plan** if a light picture then takes longer than the 33.5 ms it has. Today it takes 29.8, so there are 3.7 ms to spare.
+1. **Done, in simulation:** the light and a virtual cartridge share the memory chip, with the cartridge always going first ([`vcart_budget.sh`](chip/engine/vcart_budget.sh)). The light has 33.49 ms for each picture.
+
+   | The cartridge keeps the memory busy | The light needs |
+   |---|---|
+   | Not at all | 29.71 ms |
+   | 1 to 5% of the time | 29.9 to 30.6 ms |
+   | 7 to 13% | 31.0 to 32.1 ms |
+   | 18% | 33.33 ms, only just in time |
+   | 21% | 34.25 ms, too late |
+
+   No dot was wrong in any run that was in time. The traffic is made up at a steady rate. **What a real game asks for has not been measured yet,** and that decides whether this fits.
 2. Find `GW_JTAG` in this chip and send one byte through it, in the simulated chip file first.
 3. A loader that sends the game, with the same safeguards as [the script](chromatic/README.md#what-the-script-does).
 4. The full safety check that every chip file here gets, then one console, with nothing in the slot.
