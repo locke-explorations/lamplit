@@ -5,7 +5,7 @@ A walk by a lake, from sunset to moonlight and back. It was made for the light p
 
 <picture><source media="(prefers-reduced-motion: reduce)" srcset="../../media/lakeside-first-still.webp"><img src="../../media/lakeside-first.webp" alt="The lakeside walk twice, without the light and with it"></picture>
 
-*From the emulator, at its real speed. Left: any Game Boy Color. Right: with the light part. [Longer film](../../media/lakeside.mp4)*
+*From the emulator, at its real speed. Left: without the light part. Right: with it. [Longer film](../../media/lakeside.mp4)*
 
 ## Play it in a browser
 

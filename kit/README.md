@@ -204,6 +204,7 @@ INCLUDE "effects.inc"
 - Two lamps with the same clock move together. Add a different number for each, such as `clock + 90`, and they don't.
 - What a mark blocks stays the same. The waves take 320 bytes of ROM and no working memory.
 - For one firework burst, start a clock at 0 when it goes off and stop at 124. It is dark by then.
+- **Keep big flashes to three a second or fewer.** Faster ones can cause seizures in people with photosensitive epilepsy. Stop a burst from starting when the one before is still fresh, and don't let quick presses switch a large light on and off faster than that.
 
 [The five scenes](scenes/README.md) use all of them.
 

@@ -4,6 +4,8 @@ Every scene is a finished cartridge file with its source beside it. Play most of
 
 Writing a file to a rewritable cartridge replaces the game on it and may erase its save.
 
+**Flashing light:** the meteor over the lake hits with a flash, and pressing A or Select quickly can make a picture flash more than three times a second. Don't do that if flashing light can harm you.
+
 **Only want cartridges?** Get `lamplit-cartridges.zip` (8 MB) and its checksum from [release 1.1](https://github.com/locke-explorations/lamplit/releases/tag/v1.1). The ZIP includes a guide to the buttons. Some examples below are separate. See [the packaging list](cartridges.py) or run `python3 cartridges.py` in this folder to rebuild it.
 
 ## For any Game Boy Color?
@@ -25,7 +27,7 @@ These scenes are designed to run without a lighting add-on. Several use colors c
 
 ## With the live light
 
-These scenes use the [light part](../emulator/README.md) in an emulator. [The Chromatic demo](../chromatic/README.md) has one game built in and requires an empty cartridge slot. We have no console result for live lighting from a physical cartridge.
+These scenes use the [light part](../emulator/README.md) in an emulator. [The Chromatic demo](../chromatic/README.md) has one game built in and requires an empty cartridge slot. On 29 December 2026 the kit's assembly garden glowed from a physical cartridge, on one Chromatic with [an experimental chip file that isn't public](../TESTED.md#has-it-run-from-a-real-cartridge).
 
 | Scene | What happens | Size | On a real console |
 |---|---|---|---|
@@ -33,7 +35,7 @@ These scenes use the [light part](../emulator/README.md) in an emulator. [The Ch
 | [Lakeside, the whole day](lakeside-day/README.md) | Sunset, a pink sky with sun rays, moon and fireflies, and back to sunrise. It runs by itself, with music | 32 KB | Not yet |
 | [Lakeside, the first one](lakeside/README.md) | The same walk, simpler | 32 KB | **Glowed on one Chromatic**, built into the chip file |
 | [Test garden](test-garden/) | A garden at night with lamps you can place. For testing, in assembly | 32 KB | Not yet |
-| [Two small gardens](../kit/README.md) | The kit's examples, one in C and one in assembly, to copy from, not in `play.html` | 32 KB | Not yet |
+| [Two small gardens](../kit/README.md) | The kit's examples, one in C and one in assembly, to copy from, not in `play.html` | 32 KB | The assembly one **glowed on one Chromatic**, from a cartridge |
 
 ## License
 

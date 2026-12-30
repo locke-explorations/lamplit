@@ -41,7 +41,7 @@ In Terminal, type `shasum -a 256` and a space, drag the ZIP into the window and 
 
 You can [share your result](https://github.com/locke-explorations/lamplit/issues) in a public issue. A short description is enough. Omit names, serial numbers, private paths and raw reports. Crop any optional photo to show only the relevant part of the screen.
 
-**What you see** is one small game built into the chip: [one night by a lake](../scenes/lakeside-night/README.md), with the moon, fireflies, a pink sunrise and a burning meteor that breaks apart over the water. Left and right walk, up and down turn the hour, A stops, B runs the time fast. The console's own menu is off.
+**What you see** is one small game built into the chip: [one night by a lake](../scenes/lakeside-night/README.md), with the moon, fireflies, a pink sunrise and a burning meteor that breaks apart over the water. When it hits, the picture flashes quickly for half a second. Left and right walk, up and down turn the hour, A stops, B runs the time fast. The console's own menu is off.
 
 ## What the script does
 

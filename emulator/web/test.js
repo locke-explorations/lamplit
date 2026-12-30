@@ -711,6 +711,12 @@ const fs = require('fs'), crypto = require('crypto'), path = require('path'), { 
     p.step()
     return error.includes('empty.lamplit') && message.textContent === error && p.lit === current && !current.isLit()
   }, JSON.stringify(makeBundle(glowRom, Buffer.alloc(68), { name: 'glow-off' })))
+  const unfinished = await bp.evaluate(async () => {
+    const p = player, current = p.lit
+    await p.take([new File([new Uint8Array(32768)], 'unfixed.gbc')])
+    return document.getElementById('message').textContent.startsWith('unfixed.gbc isn\u2019t a finished Game Boy game.') && p.lit === current
+  })
+  say(unfinished, 'a file of the right size that is no game says so, and the scene goes on')
   say(preserved, 'frame 240 keeps the newer file error when the loaded table turns lighting off')
 
   // Use a padded Garden cartridge with a matching 4 MiB header and checksums.

@@ -10,7 +10,7 @@
 <meta property="og:url" content="https://locke-explorations.github.io/lamplit/maker.html">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="viewport" content="width=device-width">
-<meta name="description" content="Open a picture, hang lamps in it, and get a cartridge file that glows, for an ordinary Game Boy Color. Everything runs in this page.">
+<meta name="description" content="Open a picture, hang lamps in it, and get a cartridge file that glows, made for an ordinary Game Boy Color and tested in emulators. Everything runs in this page.">
 <noscript><style>
 body{overflow-wrap:anywhere}
 header p,main>.left,main>.right,footer>p:first-child{display:none}
@@ -84,7 +84,7 @@ pre{white-space:pre-wrap;font-size:13px}
 }
 </style>
 </head><body>
-<header><h1>Lamplit: make a scene</h1><p>Hang lamps in a picture and get a cartridge that glows, for an ordinary Game Boy Color. Nothing to install, and your picture never leaves this page.</p></header>
+<header><h1>Lamplit: make a scene</h1><p>Hang lamps in a picture and get a cartridge file that glows, made for an ordinary Game Boy Color and tested in emulators. Nothing to install, and your picture never leaves this page.</p></header>
 <main>
 <noscript>The scene maker needs JavaScript. You can still <a href="https://github.com/locke-explorations/lamplit/blob/main/baked/README.md">read the scene guide</a>.</noscript>
 <div class="left">
@@ -142,7 +142,7 @@ pre{white-space:pre-wrap;font-size:13px}
 </main>
 <footer>
 <p>In the cartridge: left and right walk, A lights or puts out the nearest lamp, B all of them. Without a walker, hold left or right to get to another lamp. Here on the keyboard: arrow keys, <b>X</b> is A, <b>Z</b> is B.</p>
-<p>What this makes was tested in emulators (SameBoy, Gambatte and mGBA). One cartridge of this kind, the sunset, has run on a real Chromatic. Game Boy is a trademark of Nintendo, and this isn't made or endorsed by Nintendo.</p>
+<p>What this makes was tested in emulators (SameBoy, Gambatte and mGBA). No cartridge from this page has run on a console yet. An earlier build of our sunset, which shows its colors the same way, ran on one Chromatic. Game Boy is a trademark of Nintendo, and this isn't made or endorsed by Nintendo.</p>
 <p><a href="https://locke-explorations.github.io/lamplit/play.html">Play the finished scenes</a>, or see <a href="https://github.com/locke-explorations/lamplit">the whole project</a>: free, open source, and made with AI (Anthropic's Claude).</p>
 <details><summary>Licenses</summary><pre>/*LICENSE*/</pre></details>
 </footer>
@@ -483,8 +483,9 @@ async function look(v) {
 for (const k of ['scene', 'console', 'play']) $('t-' + k).onclick = e => { if (e.detail > 0) e.currentTarget.blur(); look(k) }
 let last = 0, owed = 0
 function loop(now, mine) {
-  if (mine !== turn) return; requestAnimationFrame(t => loop(t, mine)); owed = Math.min(owed + (last ? (now - last) / 1000 * 59.7275 : 1), 4); last = now
-  if (owed < 1) return; while (owed >= 1) { owed--; gb.setKeys(held | touched | padTap); padTap = 0; gb.frame(); gb.sound() } to.putImageData(new ImageData(gb.lit(), W, H), 0, 0)
+  if (mine !== turn) return; requestAnimationFrame(t => loop(t, mine)); owed += last ? (now - last) / 1000 * 59.7275 : 1; last = now
+  let n = Math.min(2, Math.floor(owed)); owed -= n; if (owed > 2 || owed < 0) owed = 0 // at most two at a time, so that a slow device still shows every second picture
+  if (n < 1) return; while (n-- > 0) { gb.setKeys(held | touched | padTap); padTap = 0; gb.frame(); gb.sound() } to.putImageData(new ImageData(gb.lit(), W, H), 0, 0)
 }
 const KEYS = {ArrowRight: 1, ArrowLeft: 2, ArrowDown: 8, KeyX: 16, KeyZ: 32, KeyY: 32}, INTERACTIVE = 'a[href],button,select,input,textarea,summary', down = new Set, fingers = new Map // fingers: each finger that came down on the pad, and the button it is over now
 function press() {

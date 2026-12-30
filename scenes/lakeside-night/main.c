@@ -48,6 +48,11 @@ static const int8_t WAVE[16] = {0, 0, 1, 1, 1, 1, 1, 0, 0, 0, -1, -1, -1, -1, -1
 static const int8_t SWAY[16] = {0, 1, 1, 2, 2, 2, 1, 1, 0, -1, -1, -2, -2, -2, -1, -1};
 static int8_t wave(uint8_t t) { return WAVE[t & 15]; }
 static int8_t sway(uint8_t t) { return SWAY[t & 15]; }
+#ifdef CHIP_FILE
+#define SHAKE (clock << 2)                         // as in the chip file of 24 December 2026. On a large screen it flashes far more than three times a second
+#else
+#define SHAKE (clock >> 1)
+#endif
 static const uint8_t FLIES[] = {20, 108, 52, 122, 84, 104, 112, 127, 140, 111, 34, 134, 100, 137, 150, 130};
 static const uint8_t STARS[] = {14, 30, 36, 23, 62, 27, 88, 18, 108, 42, 131, 13, 149, 36, 74, 30}; // every second one is the last line of its sprite, so that they don't fill the same lines
 
@@ -115,7 +120,7 @@ static void mix_air(void) { // the light at six heights first, then one event of
 static void scroll(uint8_t page) {
     uint8_t *e = (uint8_t *)((uint16_t)page << 8), i, y = 176 - (trunk_x >> 8), s, shock;
     for (i = 0; i != 6; i++) { *e = i < 2 ? y : y + (i < 4 ? wave((clock >> 4) - i) : sway((clock >> 4) - i)); e += 5; } // the crowns over your head move with the trunk, and the wind moves their leaves, the lowest ones most. They come first, because the screen starts with them
-    y = (clock >> 2) - 4; s = lake_x >> 8; if (splash && splash < 32) s += sway(clock << 2); // the ground shakes
+    y = (clock >> 2) - 4; s = lake_x >> 8; if (splash && splash < 32) s += sway(SHAKE); // the ground shakes
     shock = splash && splash < 160 ? splash >> 2 : 0;
     for (i = 14; i; i--) { *e = s; e += 5; }
     for (i = 0; i != 16; i++) { y += 4; *e = s; if (i) { *e += wave(y + (i & 2)); if (i < shock) *e += wave(y + y - clock); } e += 5; } // after the hit the waves are twice as high
