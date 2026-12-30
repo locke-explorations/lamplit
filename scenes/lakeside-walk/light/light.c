@@ -118,8 +118,6 @@ static const uint16_t bright_table[512] = {
     1023, 1023, 1023, 1023, 1023, 1023, 1023, 1023, 1023, 1023, 1023, 1023, 1023, 1023, 1023, 1023,
 };
 
-static inline void make_tables(void) {}
-
 /* ---- rounding, as the chip stores a value */
 static inline uint32_t smear(uint32_t v)
 {
