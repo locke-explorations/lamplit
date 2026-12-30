@@ -131,7 +131,12 @@ def new_files(patch): # the files a patch brings along, whole
     return out
 
 STARTER = 'baked/player/gbstudio/lamplit-gb-studio-starter-1.1.0.zip'
+KIT = 'kit/download/lamplit-dev-kit-2.0.0.zip'
 PINNED = (
+    ('README.md', KIT, False),
+    ('kit/README.md', KIT, False),
+    ('README.md', 'scenes/lamplit-cartridges.zip', False),
+    ('scenes/README.md', 'scenes/lamplit-cartridges.zip', False),
     ('chromatic/README.md', 'chromatic/lamplit-chromatic.zip', True),
     ('README.md', STARTER, False),
     ('baked/player/gbstudio/README.md', STARTER, False),

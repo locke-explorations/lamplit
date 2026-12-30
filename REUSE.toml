@@ -56,7 +56,7 @@ SPDX-License-Identifier = "GPL-3.0-only"
 
 # Pages and scripts with SameBoy inside
 [[annotations]]
-path = ["maker.html", "kit/editor.html", "emulator/core/lightcore.js", "emulator/sameboy-1.0.5-light.patch"]
+path = ["maker.html", "kit/editor.html", "kit/download/lamplit-dev-kit-*.zip", "emulator/core/lightcore.js", "emulator/sameboy-1.0.5-light.patch"]
 precedence = "override"
 SPDX-FileCopyrightText = ["2026 locke-explorations", "2015-2026 Lior Halphon"]
 SPDX-License-Identifier = "MIT"

@@ -6,7 +6,7 @@ Writing a file to a rewritable cartridge replaces the game on it and may erase i
 
 **Flashing light:** the meteor over the lake hits with a flash, and pressing A or Select quickly can make a picture flash more than three times a second. Don't do that if flashing light can harm you.
 
-**Only want cartridges?** Get `lamplit-cartridges.zip` (8 MB) and its checksum from [release 1.1](https://github.com/locke-explorations/lamplit/releases/tag/v1.1). The ZIP includes a guide to the buttons. Some examples below are separate. See [the packaging list](cartridges.py) or run `python3 cartridges.py` in this folder to rebuild it.
+**Only want cartridges?** Get [`lamplit-cartridges.zip`](https://github.com/locke-explorations/lamplit/raw/0615712f5b3922f14a279b583afa42d9d551fc53/scenes/lamplit-cartridges.zip) (8 MB). [Its checksum](../kit/download/SHA256SUMS.txt) is here. The ZIP includes a guide to the buttons. Some examples below are separate. See [the packaging list](cartridges.py) or run `python3 cartridges.py` in this folder to rebuild it.
 
 ## For any Game Boy Color?
 
