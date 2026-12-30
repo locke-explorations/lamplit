@@ -85,6 +85,8 @@ const apart = (a, b) => { let n = 0; for (let i = 0; i < a.length; i += 4) n += 
       assert.equal(await small.locator('canvas').count(), 0, 'it moves although reduced motion is on');
       await small.locator('.tiles button.screen').first().tap(); await small.waitForSelector('.tiles canvas');
       assert(await small.isVisible('#pad'), 'no buttons for fingers');
+      const keys = await small.$$eval('#pad button', all => all.map(b => { const r = b.getBoundingClientRect(); return [r.left, r.right]; }));
+      assert(keys.every(([left, right], i) => left >= (i ? keys[i - 1][1] : 0) && right <= width), `the buttons for fingers overlap or stick out at ${width}`);
       assert.equal(await small.evaluate(() => document.documentElement.scrollWidth - innerWidth), 0, 'the page scrolls sideways at ' + width);
       await small.context().close();
     }
