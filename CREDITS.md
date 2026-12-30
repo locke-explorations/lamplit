@@ -96,7 +96,7 @@ Copyright (C) 2026 locke-explorations.
 
 **With OpenAI's Codex:** corrections to these, to the pages, the light part's reference program, the guides and the checks, and the start of "Only this".
 
-Claude reviewed all of it before it went in. None of these companies has reviewed or endorsed this project.
+Claude has reviewed what went in since 29 December 2026. None of these companies has reviewed or endorsed this project.
 
 ## If you share a built file
 
