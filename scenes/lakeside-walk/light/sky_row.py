@@ -1,14 +1,9 @@
 # SPDX-License-Identifier: GPL-3.0-only
 # Copyright (C) 2026 locke-explorations
 """sky_row.py ../data/near.npz ../data/sky.npz : the crowns' last row of tiles, lines 16 to 23. Which of 5 lit palettes stands in which column, for every place and every 4 hours, and
-their colors for every hour. 'python3 sky_row.py light' comes first and works out the light behind it (row2_light.npy)"""
-import sys; A_=sys.argv[1:]; sys.argv=['x']; from scene import *; from multiprocessing import Pool
+their colors for every hour. sky_light.py comes first and works out the light behind it (row2_light.npy)"""
+import sys; A_=sys.argv[1:]; sys.argv=['x']; from scene import *
 W_=np.array([1,1.35,.85]); CROWN=[N['sky'],N['leaf1_n'],N['leaf2_n'],N['wood_n']]; H6=(82,83,84,128,129,130)
-def one(q): h,mark=q; return np.stack([light(h,4*j+2,mark=mark)[16:24] for j in range(64)])     # 64 x 8 x 160 x 3
-def make():
-    with Pool(4) as p: a=p.map(one,[(h,None) for h in range(256)]+[(h,0x40) for h in H6],4)
-    a=np.pad(np.array(a),((0,0),(0,0),(0,0),(8,8),(0,0)),'edge').reshape(262,64,2,4,22,8,3).mean((3,5)); np.save('row2_light.npy',a.astype(np.float32)) # hour, place, half, column, rgb
-if A_[0]=='light': make(); sys.exit()
 M=np.load('row2_light.npy').astype(float); R=np.load(A_[0])['colors']; own=lambda w:np.stack([w&31,w>>5&31,w>>10&31],-1).astype(float)
 hh=list(range(256))+list(H6); alb=np.array([colors(h)[0][CROWN] for h in hh]); n=np.array([(m[16:24]==i).sum() for i in CROWN],float); n/=n.sum(); print('sky, leaf, leaf, wood',n.round(2)); n[0]*=2
 t=np.minimum(31,alb[:,None,None,None]*M[...,None,:]) # hour, place, half, column, number, rgb

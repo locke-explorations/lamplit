@@ -76,7 +76,7 @@ and needs 1.1 GB of disk. After either of them the cartridge looks the same but 
 | `cart/` | The program: `main.c`, the fast parts `walk.s` and `fast.s`, the music `music.s`. The title comes from [`../title`](../title/README.md) |
 | `build.py` | Puts pictures, colors, tables and program into the cartridge |
 | `data/` | The finished light: 13 parts of the day for the far shore (`far-*.npz`), leaves, grass, trunk and sprites (`near.npz`), the sky under the leaves (`sky.npz`), how free the sun is of the far trees (`opened.npz`) |
-| `light/` | How that light is worked out: `scene.py` (any hour, any place, in the live light), `far.py`, `groups.py` and `fit.cpp` (far shore), `near.py`, `sky_row.py` and `opened.py` (the rest), `glitter.py` (the moon's path) |
+| `light/` | How that light is worked out: `scene.py` (any hour, any place, in the live light), `far.py`, `groups.py` and `fit.cpp` (far shore), `near.py`, `sky_light.py`, `sky_row.py` and `opened.py` (the rest), `glitter.py` (the moon's path) |
 | `src/` | Trees, trunk, sprites and the day's colors, the same files as in [`lakeside-day`](../lakeside-day/README.md) |
 
 ## What was tested

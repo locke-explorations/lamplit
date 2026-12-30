@@ -54,6 +54,7 @@ class Scene:
         if moon: q=s.paint(s.moon_base,lamps,haze,s.moon_color,s.moon_mark,False); q[s.moon_glow]=np.clip(s.moon_paint,0,1)[s.moon_glow]; o=(o**2.2*(1-moon)+q**2.2*moon)**(1/2.2)
         return o
 breath=lambda t,k:.35+.65*(.5+.5*math.cos(2*math.pi*(t/32*(1+k%2)+k*.37)))
+def start(): global S; S=Scene()   # every process of the Pool makes its own. Only Linux up to Python 3.13 hands them the one from the main program
 def one(i):
     if i<NX*NY: o=S.place(X0+i%NX*STEP,Y0+i//NX*STEP)
     elif i<NX*NY+24: # the friends light up one after the other, then the moon rises
@@ -62,6 +63,5 @@ def one(i):
     return (o*255+.5).astype(np.uint8)
 GROUPS=[[y*NX+x for y in range(BY[j],BY[j+1]) for x in range(BX[i],BX[i+1])] for j in range(5) for i in range(5)]+[list(range(525,535)),list(range(535,549)),list(range(549,581))]
 if __name__=='__main__':
-    S=Scene()
-    with Pool(4) as p: a=np.stack(p.map(one,range(581),8))
+    with Pool(4,start) as p: a=np.stack(p.map(one,range(581),8))
     a.tofile(W+'/looks.u8'); json.dump(GROUPS,open(HERE+'/../groups.json','w')); print(a.shape,len(GROUPS),'groups')
