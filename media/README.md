@@ -12,13 +12,13 @@ One film shows a real console: [the light on a real Chromatic](on-a-real-chromat
 | [The creature of light](light-creature.mp4) | It hatches, lights the trees, loses a piece and grows it again, from an ordinary cartridge | Emulator, [Creature of Light guide](../scenes/light-creature/README.md) |
 | [The sunset in the wind](sunset-wind.mp4) | A day and a night in 90 seconds, from an ordinary cartridge | Emulator, [sunset and wind guide](../scenes/sunset-wind/README.md) |
 | [Lanterns by a pond](pond.mp4) | Three lanterns, their light on the water, and a skipped stone, from an ordinary cartridge. No sound | Emulator, [pond cartridge folder](../baked/pond/) |
-| [Lakeside, the sunrise and the meteor](lakeside-night.mp4) | One night in 30 seconds with the live light | Emulator with the light part |
+| [Lakeside, the sunrise and the meteor](lakeside-night.mp4) | One night in 30 seconds with the live light. **Flashes quickly** for half a second when the meteor hits, at 22 seconds. The game itself is calmer now | Emulator with the light part |
 | [Lakeside, the whole day](lakeside-day.mp4) | 90 seconds with the live light | Emulator with the light part |
 | [Lakeside, the first one](lakeside.mp4) | The game that glowed on a real Chromatic, without and with the light | Emulator with the light part |
 | [One cartridge, two pictures](one-cartridge-two-pictures.mp4) | The test garden, without and with the light | Emulator with the light part |
 | [From the simulated chip](from-the-simulated-chip.mp4) | The same cartridge, every pixel from the simulated chip design | Chip simulation |
 | [What the screen would get](what-the-screen-would-get.mp4) | The colors the console would send to its screen | Emulator and the console's color math |
-| [uCity at night](ucity-at-night.mp4) | An existing game, not changed by one byte. This film is under CC BY-SA 4.0, see [the credits](../CREDITS.md) | Emulator with the light part |
+| [uCity at night](ucity-at-night.mp4) | An existing game, not changed by one byte. **Flashes quickly.** This film is under CC BY-SA 4.0, see [the credits](../CREDITS.md) | Emulator with the light part |
 
 `social-preview.png` is the picture that shows beside a link to this project: the live light at the lakeside, from the emulator.
 

@@ -134,11 +134,12 @@ body:fullscreen #stage{min-width:0;width:min(100%,111.11cqh)}
   </div>
 </main>
 <footer>
+  <p><b>Flashing light:</b> some scenes have a flash, and pressing A or Select quickly can make the picture flash more than three times a second. Don’t do that if flashing light can harm you, and use <b>Pause</b> or a small window when in doubt.</p>
   <p>Use Tab to reach the controls. On the divider, use arrow keys to compare both views. Outside full screen, press Escape on a control to send keys back to the game.</p>
   <p><kbd>Arrow keys</kbd> move, <kbd>X</kbd> is A, <kbd>Z</kbd> is B, <kbd>Enter</kbd> is Start. Tap <kbd>Shift</kbd> for Select or hold <kbd>Backspace</kbd> to keep it down. Gamepad support is experimental.</p>
   <div><p id="about"></p><p id="fixedNote" role="status"></p></div>
   <p>The <b>ordinary cartridges</b> run without a lighting add-on. Several use colors calculated in advance. An earlier version of the plain sunset ran on an unmodified Chromatic. We haven't confirmed these scenes on a Nintendo Game Boy Color.</p>
-  <p>With <b>the light part</b>, the emulator works out light while you play. On one Chromatic, a custom chip design ran a demo built into it, with the cartridge slot empty. <a href="https://github.com/locke-explorations/lamplit/blob/main/TESTED.md">See what was tested</a>. Your own files stay in this browser.</p>
+  <p>With <b>the light part</b>, the emulator works out light while you play. On one Chromatic, a custom chip design ran a demo built into it, with the cartridge slot empty. Your own lit game glows here and in the light editor, not on a console yet. <a href="https://github.com/locke-explorations/lamplit/blob/main/TESTED.md">See what was tested</a>. Your own files stay in this browser.</p>
   <p><a href="maker.html">Make your own scene</a>, <a href="kit/editor.html">open the light editor</a>, or see <a href="https://github.com/locke-explorations/lamplit">the whole project</a>: free, open source, and made with AI (Anthropic's Claude).</p>
   <p>Built on <a href="https://github.com/LIJI32/SameBoy">SameBoy</a> 1.0.5 by Lior Halphon (Expat license). Not made by or connected to ModRetro or Nintendo.</p>
 </footer>
@@ -284,7 +285,7 @@ async function open(i) {
   start(next)
 }
 /* every scene has its own address, such as play.html#turning-island, to link to it */
-const find = id => GAMES.findIndex(g => g.id == id), named = () => { const i = find(location.hash.slice(1)); return i < 0 ? find('lakeside-night') : i } // without a name: one of the small ones inside this file
+const find = id => GAMES.findIndex(g => g.id == id), named = () => { const i = find(location.hash.slice(1)); return i < 0 ? find('lakeside-day') : i } // without a name: a small one inside this file, and a calm one
 function link(g) { try { history.replaceState(null, '', g.own ? location.href.split('#')[0] : '#' + g.id) } catch {} }
 function choose(i) { link(GAMES[i]); return open(i) }
 addEventListener('hashchange', () => open(named()))
@@ -459,6 +460,7 @@ async function take(files) {
     } else if (/\.table$/i.test(f.name)) return say(f.name + ' must be a 68- or 132-byte light table.')
     else if (b.length >= 0x8000 && b.length <= 0x800000) rom = {name: f.name.replace(/\.(?:gbc?|cgb)$/i, ''), rom: b, own: true}
     else return say(f.name + ' is not a Game Boy game or a light table.')
+    if (rom && !validRomHeader(rom.rom)) return say(f.name + ' isn’t a finished Game Boy game. Open the .gbc file that your build makes. With RGBDS, that is after rgbfix -v.')
   }
   if (rom) {
     await ready
@@ -626,9 +628,10 @@ function loop(now) {
     }
     last = now; return
   }
-  due = Math.min(due + (now - last) / 1000 * RATE, 4); last = now
-  let fresh = false
-  while (due >= 1) { due--; fresh = step() || fresh }
+  due += (now - last) / 1000 * RATE; last = now
+  let fresh = false, n = Math.min(2, Math.floor(due)) // at most two at a time, so that a slow device still shows every second picture
+  due -= n; if (due > 2 || due < 0) due = 0 // too slow, back from a pause, or the clock was set back: let the time go
+  while (n-- > 0) fresh = step() || fresh
   if (fresh) draw()
 }
 

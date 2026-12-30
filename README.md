@@ -63,6 +63,8 @@ A game without light, and the light editor in a browser: **Light it for me,** th
 
 Playing, making a scene and lighting a game all work in your browser, with nothing to install.
 
+> **Flashing light:** some scenes flash. Pressing A or Select quickly can make the picture flash more than three times a second, so don't do that if flashing light can harm you. Two of [the films](media/README.md) flash quickly too.
+
 1. **Play.** [Open the player](https://locke-explorations.github.io/lamplit/play.html) and choose a scene. The player starts muted. With reduced motion turned on, press **Play** to start. We checked phone-size layouts in Chromium on Linux. We still need results from physical phones.
 2. **Try an ordinary cartridge.** For games designed for Game Boy Color, try [the lakeside walk](scenes/lakeside-walk/lakeside-walk.gbc),
    [be the firefly](scenes/firefly/firefly.gbc) and [the turning island](scenes/turning-island/turning-island.gbc) (4 MB each), [sunset by the lake](baked/sunset-water/sunset.gbc) (1 MB) and [lanterns by a pond](baked/pond/pond.gbc) (256 KB).
