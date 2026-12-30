@@ -2150,7 +2150,7 @@ addEventListener('drop', async e => { e.preventDefault(); document.body.classLis
 try { if (localStorage.lightKit) $('kit').querySelector(`[value=${localStorage.lightKit}]`).checked = true } catch {}
 saveName()
 createLightCore().then(c => { core = c; openGarden(); fromAddress(); requestAnimationFrame(t => { last = t; run(t) }) })
-  .catch(() => $('say').textContent = 'This browser is too old for the picture part. Chrome 91, Firefox 89 and Safari 16.4 or newer work.')
+  .catch(() => $('say').textContent = 'This browser is too old for the picture part. It needs at least Chrome 91, Firefox 89 or Safari 16.4.')
 window.desk = {state: () => ({edits, splits, moves: [...moves], clock, shownTable: moved(table()), selected, table: table(), gbTable: gb ? gb.getTable() : null, text: tableText(), how: steps().map(s => s.join('\n')).join('\n\n'), dirty, night: nightText(), evening: eveningOn() ? eveningText() : '', pinned: !!pinned, splitX, view: viewMode(), romSize: romBytes ? romBytes.length : 0}), step: n => { for (let i = 0; i < n; i++) { gb.frame(); clock++; follow() } if (n > 0) pinnedView = null; look(); draw() }, keys: k => gb.setKeys(k)}
 }
 </script>
