@@ -1,7 +1,7 @@
 # A cartridge in the slot, simulated
 
 `slot_top.v` joins the Game Boy core, ModRetro's cartridge switch-on sequence (`cartridge_interface.v`) and the light part. `tb_slot.cpp` plays the level shifter
-and a cartridge with up to 8 MB and 128 KB of its own memory. **Digital simulation only. No console has run this path with the light**, and it says nothing about voltages, heat or a real cartridge's timing.
+and a cartridge with up to 8 MB and 128 KB of its own memory. **Digital simulation only.** It says nothing about voltages, heat or a real cartridge's timing. One console has run this path with the light, [once](../../../TESTED.md#has-it-run-from-a-real-cartridge).
 
 ```sh
 ./run.sh /path/to/chromatix ../../../kit/example/rgbds/garden.gbc 40        # ChromatiX with ../../patch applied

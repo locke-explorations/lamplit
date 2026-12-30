@@ -29,7 +29,7 @@ One moment, three views. The film shows the built-in demo on one ModRetro Chroma
 **Make a scene or a game for Game Boy Color.** Hang lamps in a picture and get a cartridge file, in your browser, without code. The light is *baked*: lamps switch, dim and flicker and water moves, but the lamps stay where they are. There is a plugin for GB Studio, and code for C and assembly. MIT license, including commercial games.<br>
 **[Open the scene maker](https://locke-explorations.github.io/lamplit/maker.html)** · **[GB Studio starter kit](https://github.com/locke-explorations/lamplit/raw/5681efc331e9d80001a81dafc3a129b7c637f2b5/baked/player/gbstudio/lamplit-gb-studio-starter-1.1.0.zip)** (0.2 MB) · [Scene maker guide](baked/README.md)
 
-**Explore the live light, an experiment for the ModRetro Chromatic and emulators.** Say which colors glow and which block light, and an engine in the console's FPGA does the rest. Everything can move: lamps, walls, shadows, the view. In simulation it finishes 30 light pictures a second. It takes about 300 bytes in your game and almost no processor time. **No cartridge game has shown this light on a real console yet.** One has in simulation. MIT license for the code in your game, GPL-3.0 for the chip.<br>
+**Explore the live light, an experiment for the ModRetro Chromatic and emulators.** Say which colors glow and which block light, and an engine in the console's FPGA does the rest. Everything can move: lamps, walls, shadows, the view. In simulation it finishes 30 light pictures a second. It takes about 300 bytes in your game and almost no processor time. **On 29 December 2026 a small game on a real cartridge showed this light for the first time,** on one Chromatic with an experimental chip file. [What was seen](TESTED.md#has-it-run-from-a-real-cartridge). That file isn't in the download, and no full-size game has done it yet. MIT license for the code in your game, GPL-3.0 for the chip.<br>
 **[Open the light editor](https://locke-explorations.github.io/lamplit/kit/editor.html)** · [Live lighting guide](kit/README.md) · [On a Chromatic](chromatic/README.md)
 
 ## Start here
@@ -143,9 +143,9 @@ Its limits: the light has an 80×72 grid for the 160×144 screen, it doesn't bou
 
 | Coverage | On a real console | In emulators or simulation |
 |---|---|---|
-| **Live light** | One Chromatic, with a game built into the chip. The owner observed the glow, shadows and controls | Simulated chip output matched the reference model in the recorded checks. So did a game read through [a simulated cartridge slot](chip/sim/slot/README.md). [The emulator can differ when light changes during a frame](emulator/README.md#what-was-checked) |
+| **Live light** | One Chromatic. With a game built into the chip, and once with [the kit's garden on a real cartridge](TESTED.md#has-it-run-from-a-real-cartridge). The owner observed the glow, shadows and controls | Simulated chip output matched the reference model in the recorded checks. So did a game read through [a simulated cartridge slot](chip/sim/slot/README.md). [The emulator can differ when light changes during a frame](emulator/README.md#what-was-checked) |
 | **Baked light** | One unmodified Chromatic with an earlier build of [the plain sunset](baked/sunset/README.md) on a rewritable cartridge | [Scene-by-scene emulator results and known differences](TESTED.md) |
-| **Not tested** | A Game Boy Color made by Nintendo, a second Chromatic, cartridge games with the live light, hours of play | |
+| **Not tested** | A Game Boy Color made by Nintendo, a second Chromatic, a full-size cartridge game with the live light, hours of play | |
 
 [Read the test record](TESTED.md) for methods and limits. The Checks badge follows pushes to `main`. Each [open pull request](https://github.com/locke-explorations/lamplit/pulls) has its own checks. [Get help or report a problem](SUPPORT.md).
 
