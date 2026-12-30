@@ -45,8 +45,11 @@ If you got stuck, [find the right guide or report a problem](SUPPORT.md) using a
   | Player (browser) | `node emulator/web/test.js` |
   | Light editor (browser) | `node kit/editor/test.js` and `node kit/editor/test_editor.js` |
   | The kit's evening, built for both toolkits (RGBDS and GBDK) | `RGBDS=/path/to/rgbds/ GBDK_HOME=/path/to/gbdk node kit/test_evening.js` |
+  | Lights that move, from the editor to a built game, for both toolkits | `RGBDS=/path/to/rgbds/ GBDK_HOME=/path/to/gbdk node kit/test_moving_light.js` |
+  | The five scenes and the moving lights | `node kit/scenes/test_scenes.js` and `node kit/test_effects.js`. With `RGBDS` and `GBDK_HOME` set they build them too |
+  | First page (browser) | `node tools/test_front_page.js` |
   | "Only this object", from the editor to a built game, for both toolkits | `RGBDS=/path/to/rgbds/ GBDK_HOME=/path/to/gbdk node kit/test_only_this.js` |
-  | Command-line tool and light table presets | `node kit/test_lamplit.js` and `python3 kit/presets/test_presets.py` |
+  | Command-line tool and light table presets | `node kit/test_lamplit.js`, `node kit/test_dev.js` and `python3 kit/presets/test_presets.py` |
   | USB detection with a simulated device (browser) | `node chromatic/test/usb_page.js` |
   | Chromatic instructions and script with a stand-in loader | `python3 chromatic/test/wording.py` and `sh chromatic/test/trials.sh` |
   | Music composer, builder and engine | `python3 music/test_composer.py`, `python3 music/test_build.py` and `python3 music/test_engine.py` |
