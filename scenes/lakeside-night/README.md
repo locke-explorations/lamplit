@@ -5,7 +5,9 @@ on the second drop a burning meteor hits the lake. It breaks into pieces that fl
 
 <picture><source media="(prefers-reduced-motion: reduce)" srcset="../../media/lakeside-night-still.webp"><img src="../../media/lakeside-night.webp" alt="The moon, the sunrise and the meteor, twice, without the light and with it"></picture>
 
-*From the emulator, a part of it, at its real speed. Left: any Game Boy Color. Right: with the light part. [The whole night with music](../../media/lakeside-night.mp4), 30 seconds.*
+*From the emulator, a part of it, at its real speed. Left: without the light part. Right: with it. [The whole night with music](../../media/lakeside-night.mp4), 30 seconds. **That film flashes quickly** for half a second at 22 seconds, when the meteor hits.*
+
+**Calmer since 30 December 2026:** the ground used to shake so fast after the hit that a large picture flashed about ten times a second. Now it shakes eight times slower, and our own estimate stays below three flashes a second up to about five times the console's size. It isn't a certified test. The film, and the chip file you can download, still have the fast shake.
 
 **[Play it now](https://locke-explorations.github.io/lamplit/play.html#lakeside-night)** in your browser.
 
@@ -27,7 +29,7 @@ also fits inside the Chromatic's chip: `build.sh` also writes `light_demo.hex`, 
 
 ## Build
 
-`GBDK_HOME=/path/to/gbdk sh build.sh` draws the art, packs it, builds the cartridge and compares it with the one here. With GBDK 4.5.0 the result is the same to the last byte.
+`GBDK_HOME=/path/to/gbdk sh build.sh` draws the art, packs it, builds the cartridge and compares it with the one here. With GBDK 4.5.0 the result is the same to the last byte. `DEF=-DCHIP_FILE` in front gives the version inside the chip file, with the fast shake.
 It needs python3 with numpy and Pillow.
 
 | File | What |
