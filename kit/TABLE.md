@@ -105,7 +105,7 @@ To pause a scene with two sets, use `LIGHT_OFF_TWO` and then `LIGHT_ON_TWO`. Wit
 of the second set lose their marks while the scene is paused, and the first picture after the pause is lit without them.
 In a scene with one set, go on with `LIGHT_ON_ONE`. After `LightOn`, tiles and sprites with bit 4 set would use the second set.
 
-To test the kit, run `python3 kit/test_lifecycle.py` from the top folder (it needs gcc), and
+To test the kit in the repository, run `python3 kit/test_lifecycle.py` from the top folder (it needs gcc), and
 `python3 kit/rgbds/test_table.py` with RGBDS on your path.
 
 ## What it can't do

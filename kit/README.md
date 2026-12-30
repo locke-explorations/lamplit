@@ -237,7 +237,7 @@ The editor's preview and the emulator agree, except on the first line of each ba
 There the largest difference we found was 17 of 255. Without the light part, the garden example looked the same in all 900 pictures we compared.
 
 This has only been tested in an emulator, with RGBDS 1.0.4 and GBDK 4.5.0. It hasn't run on a console or from a cartridge.
-To repeat the tests, run `RGBDS=/path/to/rgbds/ GBDK_HOME=/path/to/gbdk node kit/test_evening.js` from the top folder.
+To repeat the tests, run `RGBDS=/path/to/rgbds/ GBDK_HOME=/path/to/gbdk node kit/test_evening.js` in the repository.
 
 ## Good to know
 

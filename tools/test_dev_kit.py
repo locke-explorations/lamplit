@@ -28,10 +28,16 @@ with tempfile.TemporaryDirectory() as tmp:
     for f in here.rglob('*.md'):
         for target in re.findall(r'\]\(([^)\s]+)\)', re.sub(r'^```.*?^```', '', f.read_text(encoding='utf-8'), flags=re.S | re.M)):
             if not re.match(r'[a-z]+:|#', target) and not (f.parent / target.partition('#')[0]).exists(): sys.exit(f'FAILED: {f.name} links to {target}, which is not in the kit')
+    for f in here.rglob('*.md'):  # a command runs a file that is here, or the guide says it is for the repository
+        said = ''
+        for part in f.read_text(encoding='utf-8').split('\n\n'):
+            for name in re.findall(r'\b(?:node|python3) ((?:kit|tools|baked|emulator)/[\w./-]*\w)', part):
+                if not (here / name).is_file() and 'in the repository' not in (said + part).lower(): sys.exit(f'FAILED: {f.relative_to(here)} says to run {name}, which is not in the kit')
+            said = part
     start = (here / 'START-HERE.txt').read_text(encoding='utf-8')
     for name in re.findall(r'\bkit/[\w./-]*\w', start):
         if not (here / name).exists(): sys.exit(f'FAILED: START-HERE.txt names {name}, which is not in the kit')
-    say('every link in the guides and every file in START-HERE.txt is there')
+    say('every link and every command in the guides, and every file in START-HERE.txt, is there')
 
     node = shutil.which('node') or sys.exit('Needs Node.js'); cli = here / 'kit/lamplit.js'
     if not cli.stat().st_mode & stat.S_IXUSR: sys.exit('FAILED: lamplit.js is not executable')

@@ -11,7 +11,7 @@ GBDK=$GBDK_HOME; export GBDK
 cd "$(dirname "$0")"
 if [ "$1" = light ] || [ "$1" = all ]; then
     ${CC:-gcc} -O2 -ffp-contract=off -shared -fPIC -o light/field.so light/field.c -lm
-    python3 light/opened.py; python3 light/near.py; (cd light; python3 sky_row.py light; python3 sky_row.py ../data/near.npz ../data/sky.npz)
+    python3 light/opened.py; python3 light/near.py; (cd light; python3 sky_light.py; python3 sky_row.py ../data/near.npz ../data/sky.npz)
 fi
 if [ "$1" = all ]; then
     ${CXX:-g++} -O3 -march=native -ffast-math -fopenmp -o light/fit light/fit.cpp
