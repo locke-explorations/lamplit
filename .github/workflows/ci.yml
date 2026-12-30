@@ -92,6 +92,10 @@ jobs:
         run: python3 tools/check_recordings.py
       - name: A baked scene, every picture as the maker promised
         run: node baked/check.js
+      - name: Lights that move, the same in C and assembly
+        run: node kit/test_effects.js
+      - name: The five scenes, lit and unlit, with their buttons
+        run: node kit/scenes/test_scenes.js
       - name: The web emulator wrapper and its safety checks
         run: node emulator/web/test_api.js
       - name: A saved state brings the light back, in the core the pages use

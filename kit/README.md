@@ -14,8 +14,9 @@ one real Chromatic, with a small game built into the chip, and on a real cartrid
 | `editor.html` | [open it in your browser](https://locke-explorations.github.io/lamplit/kit/editor.html): play your game, click a lamp, save the light. Works offline |
 | `lamplit.js` | the [command-line tool](#command-line-tool-lamplitjs): start a project, check a game, convert light tables, make pictures and pack a game with its light into one file |
 | `presets/` | six [ready-made light tables](presets/README.md) to start from: torches, a moonlit garden, fireworks, a neon street, a sunset and candles |
-| `gbdk/` | `light.c` and `light.h`, for games in C with GBDK. Tested with 4.4.0 and 4.5.0 |
-| `rgbds/` | `light.asm` and `light.inc`, for games in assembly with RGBDS. Tested with 1.0.1 and 1.0.4. Optional [binary tables](TABLE.md#using-a-binary-table-in-rgbds) use `light_table.inc` |
+| `gbdk/` | `light.c` and `light.h`, for games in C with GBDK. Tested with 4.4.0 and 4.5.0. `effects.c` makes [lights that move](#lights-that-move) |
+| `rgbds/` | `light.asm` and `light.inc`, for games in assembly with RGBDS. Tested with 1.0.1 and 1.0.4. `effects.asm` makes [lights that move](#lights-that-move). Optional [binary tables](TABLE.md#using-a-binary-table-in-rgbds) use `light_table.inc` |
+| `scenes/` | [five small scenes](scenes/README.md) with moving light to take apart and build on: a campfire, fireflies, fireworks, a lantern street and a sunset |
 | `example/` | a small garden, written for both: run `make GBDK_HOME=/path/to/gbdk` in `example/gbdk/`, or `make RGBDS=/path/to/rgbds/` in `example/rgbds/` |
 | `test_evening.js` | builds the garden with [an evening](#an-evening-that-passes) in it and checks it in the emulator. You don't need it |
 | `test_only_this.js` | lights one of two matching objects in the editor, builds the game and compares it with the preview. You don't need it |
@@ -150,6 +151,46 @@ itself ignores that bit. "Only this" in the editor uses it, so a lamp can shine 
 - **Day to night:** draw your colors as they look by day. `255, 255, 255` is full day and `9, 12, 26` a moonlit night. Change it a little each picture to fade.
 - **Night on ordinary consoles:** they show your day colors. If you want night there too, press "Save night colors" in the editor, under "Other files", and load those palettes when `light_found()` says no.
 - **Best moment to change marks:** right after VBlank starts. It works at any time, but halfway down the screen it can show for one picture.
+
+## Lights that move
+
+One line gives a lamp its brightness for this moment. Call it once per picture, right after VBlank starts.
+
+GBDK, with `effects.c` in your build:
+
+```c
+#include "effects.h"
+
+light_mark(LIGHT_BKG(2, 1), light_wave(LIGHT_FIRE, clock, LIGHT_GLOW(11)));
+```
+
+RGBDS, with `effects.asm` in your build:
+
+```asm
+INCLUDE "effects.inc"
+
+    ld   a, [wClock]
+    ld   b, LIGHT_FIRE
+    ld   c, LIGHT_GLOW*11
+    call LightWave             ; c = its mark now
+    ld   b, LIGHT_BG + 2*4 + 1
+    call LightMark
+```
+
+| Wave | What it looks like |
+|---|---|
+| `LIGHT_FIRE` | a campfire or a torch: restless |
+| `LIGHT_CANDLE` | steady, with a small dip now and then |
+| `LIGHT_PULSE` | breathes slowly |
+| `LIGHT_FIREFLY` | glows twice, and is dark in between |
+| `LIGHT_FLASH` | a burst that dies away, for fireworks |
+
+- `clock` is a byte of your own that goes up by one every picture. A wave takes 256 pictures, a little over 4 seconds, and starts again.
+- Two lamps with the same clock move together. Add a different number for each, such as `clock + 90`, and they don't.
+- What a mark blocks stays the same. The waves take 320 bytes of ROM and no working memory.
+- For one firework burst, start a clock at 0 when it goes off and stop at 124. It is dark by then.
+
+[The five scenes](scenes/README.md) use all of them.
 
 ## An evening that passes
 

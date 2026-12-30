@@ -1,0 +1,142 @@
+[
+  {
+    "id": "campfire",
+    "title": "Campfire",
+    "line": "Flames flicker, sparks rise and the camper throws a long shadow.",
+    "controls": "Left and right: walk. A: put wood on the fire.",
+    "uses": [
+      "light",
+      "effects"
+    ],
+    "files": [
+      "art/attributes.bin",
+      "art/map.bin",
+      "art/palettes.bin",
+      "art/picture.png",
+      "art/sprite_palettes.bin",
+      "art/sprites.bin",
+      "art/tiles.bin",
+      "art/tiles2.bin",
+      "campfire.gbc",
+      "gbdk/Makefile",
+      "gbdk/campfire_light.h",
+      "gbdk/main.c",
+      "rgbds/Makefile",
+      "rgbds/campfire_light.inc",
+      "rgbds/main.asm"
+    ]
+  },
+  {
+    "id": "fireflies",
+    "title": "Fireflies",
+    "line": "Ten fireflies glow in turn over a meadow. The jar shines brighter with each one you catch.",
+    "controls": "D-pad: walk into fireflies to catch them. A: let them go.",
+    "uses": [
+      "light",
+      "effects"
+    ],
+    "files": [
+      "art/attributes.bin",
+      "art/map.bin",
+      "art/palettes.bin",
+      "art/path.bin",
+      "art/picture.png",
+      "art/sprite_palettes.bin",
+      "art/sprites.bin",
+      "art/tiles.bin",
+      "art/tiles2.bin",
+      "fireflies.gbc",
+      "gbdk/Makefile",
+      "gbdk/fireflies_light.h",
+      "gbdk/main.c",
+      "rgbds/Makefile",
+      "rgbds/fireflies_light.inc",
+      "rgbds/main.asm"
+    ]
+  },
+  {
+    "id": "fireworks",
+    "title": "Fireworks",
+    "line": "Every burst lights the sky and the town, and shows in the water.",
+    "controls": "Left and right: walk. A: launch.",
+    "uses": [
+      "light",
+      "effects"
+    ],
+    "files": [
+      "art/attributes.bin",
+      "art/map.bin",
+      "art/palettes.bin",
+      "art/picture.png",
+      "art/spread.bin",
+      "art/sprite_palettes.bin",
+      "art/sprites.bin",
+      "art/tiles.bin",
+      "art/tiles2.bin",
+      "fireworks.gbc",
+      "gbdk/Makefile",
+      "gbdk/fireworks_light.h",
+      "gbdk/main.c",
+      "rgbds/Makefile",
+      "rgbds/fireworks_light.inc",
+      "rgbds/main.asm"
+    ]
+  },
+  {
+    "id": "lanterns",
+    "title": "Lantern street",
+    "line": "Five paper lanterns, each with its own color. Light them or put them out.",
+    "controls": "Left and right: walk. A: light a lantern, or put it out.",
+    "uses": [
+      "light",
+      "effects"
+    ],
+    "files": [
+      "art/attributes.bin",
+      "art/map.bin",
+      "art/palettes.bin",
+      "art/picture.png",
+      "art/sprite_palettes.bin",
+      "art/sprites.bin",
+      "art/tiles.bin",
+      "art/tiles2.bin",
+      "gbdk/Makefile",
+      "gbdk/lanterns_light.h",
+      "gbdk/main.c",
+      "lanterns.gbc",
+      "rgbds/Makefile",
+      "rgbds/lanterns_light.inc",
+      "rgbds/main.asm"
+    ]
+  },
+  {
+    "id": "sunset",
+    "title": "Sunset by the sea",
+    "line": "The sun sinks, the sky changes color and a lighthouse comes on.",
+    "controls": "Left and right: turn the clock. A: the lighthouse.",
+    "uses": [
+      "light",
+      "effects",
+      "evening_sky"
+    ],
+    "files": [
+      "art/attributes.bin",
+      "art/map.bin",
+      "art/palettes.bin",
+      "art/picture.png",
+      "art/sprite_palettes.bin",
+      "art/sprites.bin",
+      "art/tiles.bin",
+      "art/tiles2.bin",
+      "gbdk/Makefile",
+      "gbdk/main.c",
+      "gbdk/sunset_evening.h",
+      "gbdk/sunset_light.h",
+      "rgbds/Makefile",
+      "rgbds/main.asm",
+      "rgbds/sunset_evening.inc",
+      "rgbds/sunset_light.inc",
+      "sunset.gbc"
+    ]
+  }
+]
